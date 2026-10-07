@@ -1,35 +1,51 @@
 ---
 name: Bug report
-about: Báo lỗi trong hệ thống
+about: Report an issue or unexpected behavior in the system
 title: "[BUG] "
 labels: bug
-assignees: ''
+assignees: ""
 ---
 
-## Mô tả lỗi
+## Bug Description
 
-<!-- Mô tả ngắn gọn lỗi là gì -->
+<!-- A clear and concise description of the bug and the unexpected behavior encountered. -->
 
-## Các bước tái hiện
+## Steps to Reproduce
 
-1.
-2.
-3.
+1. Navigate to '...'
+2. Perform action '...'
+3. Click or submit '...'
+4. See error '...'
 
-## Kết quả mong đợi
+## Expected Behavior
 
-<!-- Lẽ ra hệ thống phải làm gì -->
+<!-- A clear and concise description of what should have occurred according to the system specifications and business rules. -->
 
-## Kết quả thực tế
+## Actual Behavior
 
-<!-- Hệ thống đang làm gì (kèm ảnh chụp màn hình/log nếu có) -->
+<!-- What actually occurred. Include screenshots, HTTP status codes, error response payloads, or backend stack traces. -->
 
-## Môi trường
+## Environment & Actor Context
 
-- Vai trò: (Khách hàng / Nhân viên / Admin)
-- Trình duyệt / thiết bị:
-- Nhánh/commit:
+- **User Role:**
+  - [ ] Customer (`CUSTOMER`)
+  - [ ] Cashier (`CASHIER`)
+  - [ ] Store Manager (`STORE_MANAGER`)
+  - [ ] Administrator (`ADMIN`)
+- **Store ID (if Cashier / Store Manager):**
+- **Client Platform / Browser:**
+- **Branch / Commit Hash:**
+- **Environment:**
+  - [ ] Local development
+  - [ ] Docker Compose
+  - [ ] Staging / Demo
 
-## Luồng nghiệp vụ liên quan
+## Related Business Flow
 
-- [ ] Luồng A / B / C / D
+- [ ] Flow A — Member Registration & Identification
+- [ ] Flow B — POS Invoicing & Point Accumulation
+- [ ] Flow C — Tier Progression & Management
+- [ ] Flow D — Point Redemption for Vouchers
+- [ ] Flow E — Voucher Application at POS
+- [ ] Flow F — Admin Configuration, Audit & Reporting
+- [ ] Cross-cutting / Infrastructure / Security

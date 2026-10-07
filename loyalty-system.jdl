@@ -52,6 +52,10 @@ enum CategoryStatus {
     ACTIVE, INACTIVE
 }
 
+enum ProductStatus {
+   ACTIVE, INACTIVE
+}
+
 enum RuleStatus {
     ACTIVE, INACTIVE
 }
@@ -73,7 +77,7 @@ entity Product {
     code String required unique
     name String required
     price BigDecimal required
-    status CategoryStatus required
+    status ProductStatus required
 }
 
 // ---------------------------------------------------------------------
@@ -126,7 +130,7 @@ entity MembershipTier {
     name String required unique
     rankOrder Integer required unique
     threshold BigDecimal required
-    pointMultiplier Double required
+    pointMultiplier BigDecimal required
     evaluationMonths Integer required
     benefits String
     isActive Boolean required
@@ -168,7 +172,8 @@ entity Reward {
 }
 
 entity Voucher {
-    code String required unique
+    // Random, non-sequential voucher identifier; PostgreSQL can store this as a native UUID.
+    code UUID required unique
     discountType DiscountType required
     discountValue BigDecimal required
     minInvoiceAmount BigDecimal
@@ -191,13 +196,14 @@ entity Invoice {
     grossTotal BigDecimal required
     discountAmount BigDecimal
     total BigDecimal required
-    multiplierSnapshot Double
+    multiplierSnapshot BigDecimal
     createdAt Instant required
     paidAt Instant
 }
 
 entity InvoiceItem {
     productName String required
+    categoryName String required
     unitPrice BigDecimal required
     quantity Integer required
     lineTotal BigDecimal required
@@ -210,8 +216,8 @@ entity InvoiceItem {
 entity EarningRule {
     name String required
     amountPerPoint BigDecimal required
-    timeFrom String
-    timeTo String
+    timeFrom LocalTime
+    timeTo LocalTime
     validFrom LocalDate
     validTo LocalDate
     status RuleStatus required
@@ -242,6 +248,9 @@ entity LedgerAllocation {
 // System & Monitoring
 // ---------------------------------------------------------------------
 
+// PostgreSQL note: standard JDL does not expose a native json/jsonb field type.
+// Keep these as TextBlob for JDL generation, then map the database columns to
+// PostgreSQL jsonb in a Liquibase/Flyway migration if native JSONB is required.
 entity AuditLog {
     action String required
     reason String
@@ -252,6 +261,11 @@ entity AuditLog {
     createdAt Instant required
 }
 
+// PostgreSQL design note: config_key should be the database primary key.
+// JDL does not directly support declaring a custom field as the entity PK;
+// JHipster will generate its own id. Keep configKey unique here and replace
+// the generated PK with config_key in the final Liquibase/Flyway migration
+// if the database schema must exactly match the ERD.
 entity SystemConfig {
     configKey String required unique
     configValue String required
@@ -296,7 +310,8 @@ relationship ManyToOne {
     Invoice{cashier(email) required} to UserAccount
     InvoiceItem{invoice(invoiceNo) required} to Invoice
     InvoiceItem{product(code) required} to Product
-    InvoiceItem{category(name) required} to ProductCategory
+    // InvoiceItem.categoryName is a historical snapshot; there is intentionally
+    // no live ProductCategory relationship from InvoiceItem.
     EarningRule{category(name)} to ProductCategory
     InvoiceRuleHit{invoice(invoiceNo) required} to Invoice
     InvoiceRuleHit{rule(name) required} to EarningRule
@@ -321,8 +336,8 @@ application {
         packageName vn.edu.uit.loyalty
         authenticationType jwt
         databaseType sql
-        devDatabaseType mysql
-        prodDatabaseType mysql
+        devDatabaseType postgresql
+        prodDatabaseType postgresql
         cacheProvider ehcache
         clientFramework react
         clientTheme none

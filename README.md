@@ -18,7 +18,7 @@ Website hỗ trợ các cửa hàng bán lẻ quản lý chương trình khách 
 |---|---|
 | Backend | Spring Boot, Spring Data JPA, Spring Security, JWT |
 | Frontend | React, TypeScript |
-| CSDL | MySQL |
+| CSDL | PostgreSQL |
 | Cache / Lock | Redis + Redisson |
 | Boilerplate | [JHipster](https://www.jhipster.tech/) |
 | Build | Maven |

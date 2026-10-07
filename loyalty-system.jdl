@@ -1,0 +1,175 @@
+// =====================================================================
+// loyalty-system.jdl
+// Mo hinh entity cho He thong quan ly diem thuong & khach hang than thiet
+// Chay: jhipster jdl loyalty-system.jdl  (sau khi da khoi tao project JHipster)
+// Luu y: dung User co san cua JHipster cho dang nhap/phan quyen (ROLE_CUSTOMER,
+// ROLE_STAFF, ROLE_ADMIN qua Authority) thay vi tu viet lai bang NguoiDung.
+// =====================================================================
+
+enum ChucVu {
+    THU_NGAN, QUAN_LY
+}
+
+enum LoaiGiaoDichDiem {
+    EARN, REDEEM, ADJUST, EXPIRE, REVOKE
+}
+
+enum TrangThaiDiem {
+    PENDING, AVAILABLE, RESERVED, REDEEMED, EXPIRED, REVOKED
+}
+
+enum TrangThaiHoaDon {
+    HOAN_TAT, DA_HUY, DA_HOAN_TIEN
+}
+
+enum TrangThaiQuyTac {
+    ACTIVE, INACTIVE
+}
+
+enum LoaiQuaTang {
+    VOUCHER, QUA_VAT_LY
+}
+
+enum TrangThaiQuaTang {
+    DANG_BAN, HET_HANG, NGUNG
+}
+
+enum TrangThaiMaGiamGia {
+    AVAILABLE, ASSIGNED, USED, EXPIRED
+}
+
+enum TrangThaiDoiQua {
+    DANG_XU_LY, THANH_CONG, THAT_BAI, DA_HOAN_DIEM
+}
+
+entity HangThe {
+    tenHang String required
+    dieuKienDiemToiThieu Integer required
+    heSoNhanDiem Double required
+    quyenLoiMoTa String
+    thuTuHang Integer
+}
+
+entity KhachHang {
+    maTheThanhVien String required unique
+    maQr String unique
+    tongChiTieuLuyKe BigDecimal
+    ngayThamGia LocalDate
+}
+
+entity CuaHang {
+    tenCuaHang String required
+    diaChi String
+}
+
+entity NhanVien {
+    chucVu ChucVu required
+}
+
+entity QuyTacTinhDiem {
+    tenQuyTac String required
+    dieuKienJson String
+    soDiemTren1000d BigDecimal required
+    ngayBatDau LocalDate
+    ngayKetThuc LocalDate
+    trangThai TrangThaiQuyTac required
+}
+
+entity HoaDon {
+    maHoaDon String required unique
+    tongTien BigDecimal required
+    trangThai TrangThaiHoaDon required
+    ngayTao Instant required
+}
+
+entity ChiTietHoaDon {
+    tenSanPham String required
+    soLuong Integer required
+    donGia BigDecimal required
+}
+
+entity PointLedger {
+    loaiGiaoDich LoaiGiaoDichDiem required
+    soDiem Integer required
+    trangThai TrangThaiDiem required
+    ngayTao Instant required
+    ngayHetHan Instant
+    ghiChu String
+}
+
+// Bang cache so du + version, dung cho optimistic/pessimistic lock khi doi diem.
+// Khong thay the PointLedger - PointLedger van la nguon su that (append-only).
+entity PointWallet {
+    soDiemKhaDung Integer required
+    version Integer required
+    ngayCapNhat Instant
+}
+
+entity QuaTang {
+    tenQua String required
+    moTa String
+    diemCanDoi Integer required
+    soLuongTonKho Integer required
+    loai LoaiQuaTang required
+    trangThai TrangThaiQuaTang required
+}
+
+entity MaGiamGia {
+    maCode String required unique
+    trangThai TrangThaiMaGiamGia required
+    ngayHetHan Instant
+    ngaySuDung Instant
+}
+
+entity LichSuDoiQua {
+    soDiemDaSuDung Integer required
+    trangThai TrangThaiDoiQua required
+    ngayDoi Instant required
+}
+
+relationship OneToOne {
+    KhachHang{user(login) required} to User with builtInEntity
+    NhanVien{user(login) required} to User with builtInEntity
+    PointWallet{khachHang required} to KhachHang
+    LichSuDoiQua{pointLedger required} to PointLedger
+    LichSuDoiQua{maGiamGia required} to MaGiamGia
+}
+
+relationship ManyToOne {
+    KhachHang{hangThe required} to HangThe
+    NhanVien{cuaHang required} to CuaHang
+    HoaDon{khachHang required} to KhachHang
+    HoaDon{nhanVien required} to NhanVien
+    HoaDon{cuaHang required} to CuaHang
+    ChiTietHoaDon{hoaDon required} to HoaDon
+    PointLedger{khachHang required} to KhachHang
+    PointLedger{hoaDon} to HoaDon
+    PointLedger{quyTac} to QuyTacTinhDiem
+    MaGiamGia{quaTang required} to QuaTang
+    MaGiamGia{khachHang} to KhachHang
+    LichSuDoiQua{khachHang required} to KhachHang
+    LichSuDoiQua{quaTang required} to QuaTang
+}
+
+dto * with mapstruct
+service * with serviceImpl
+paginate HoaDon, PointLedger, MaGiamGia, LichSuDoiQua, QuaTang with pagination
+filter *
+
+application {
+    config {
+        applicationType monolith
+        baseName loyaltySystem
+        packageName vn.edu.uit.loyalty
+        authenticationType jwt
+        databaseType sql
+        devDatabaseType mysql
+        prodDatabaseType mysql
+        cacheProvider ehcache
+        clientFramework react
+        clientTheme none
+        buildTool maven
+        testFrameworks [cypress]
+    }
+    entities *
+}

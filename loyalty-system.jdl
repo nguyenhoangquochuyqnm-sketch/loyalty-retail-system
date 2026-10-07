@@ -338,7 +338,7 @@ application {
         databaseType sql
         devDatabaseType postgresql
         prodDatabaseType postgresql
-        cacheProvider ehcache
+        cacheProvider redis
         clientFramework react
         clientTheme none
         buildTool maven

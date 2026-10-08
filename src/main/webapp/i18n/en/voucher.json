@@ -1,0 +1,38 @@
+{
+  "loyaltySystemApp": {
+    "voucher": {
+      "home": {
+        "title": "Vouchers",
+        "refreshListLabel": "Refresh list",
+        "createLabel": "Create a new Voucher",
+        "createOrEditLabel": "Create or edit a Voucher",
+        "notFound": "No Vouchers found"
+      },
+      "created": "A new Voucher is created with identifier {{ param }}",
+      "updated": "A Voucher is updated with identifier {{ param }}",
+      "deleted": "A Voucher is deleted with identifier {{ param }}",
+      "delete": {
+        "question": "Are you sure you want to delete Voucher {{ id }}?"
+      },
+      "detail": {
+        "title": "Voucher"
+      },
+      "id": "ID",
+      "code": "Code",
+      "discountType": "Discount Type",
+      "discountValue": "Discount Value",
+      "minInvoiceAmount": "Min Invoice Amount",
+      "status": "Status",
+      "issuedAt": "Issued At",
+      "expiryDate": "Expiry Date",
+      "idempotencyKey": "Idempotency Key",
+      "lockedAt": "Locked At",
+      "lockExpiresAt": "Lock Expires At",
+      "usedAt": "Used At",
+      "reward": "Reward",
+      "member": "Member",
+      "invoice": "Invoice",
+      "cancelledBy": "Cancelled By"
+    }
+  }
+}

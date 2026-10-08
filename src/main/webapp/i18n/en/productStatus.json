@@ -1,0 +1,9 @@
+{
+  "loyaltySystemApp": {
+    "ProductStatus": {
+      "null": "",
+      "ACTIVE": "ACTIVE",
+      "INACTIVE": "INACTIVE"
+    }
+  }
+}

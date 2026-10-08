@@ -1,0 +1,9 @@
+{
+  "loyaltySystemApp": {
+    "CategoryStatus": {
+      "null": "",
+      "ACTIVE": "ACTIVE",
+      "INACTIVE": "INACTIVE"
+    }
+  }
+}

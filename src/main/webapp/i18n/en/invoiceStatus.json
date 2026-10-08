@@ -1,0 +1,10 @@
+{
+  "loyaltySystemApp": {
+    "InvoiceStatus": {
+      "null": "",
+      "DRAFT": "DRAFT",
+      "PAID": "PAID",
+      "CANCELLED": "CANCELLED"
+    }
+  }
+}

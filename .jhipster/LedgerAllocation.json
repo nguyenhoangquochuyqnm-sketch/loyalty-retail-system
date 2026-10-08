@@ -1,0 +1,32 @@
+{
+  "annotations": {
+    "changelogDate": "20231226064334"
+  },
+  "applications": ["loyaltySystem"],
+  "dto": "mapstruct",
+  "fields": [
+    {
+      "fieldName": "points",
+      "fieldType": "Integer",
+      "fieldValidateRules": ["required"]
+    }
+  ],
+  "jpaMetamodelFiltering": true,
+  "name": "LedgerAllocation",
+  "relationships": [
+    {
+      "otherEntityName": "ledger",
+      "relationshipName": "spendLedger",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one"
+    },
+    {
+      "otherEntityName": "ledger",
+      "relationshipName": "earnLedger",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one"
+    }
+  ],
+  "searchEngine": "no",
+  "service": "serviceImpl"
+}

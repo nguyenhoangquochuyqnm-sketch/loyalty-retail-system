@@ -1,0 +1,27 @@
+{
+  "loyaltySystemApp": {
+    "invoiceRuleHit": {
+      "home": {
+        "title": "Invoice Rule Hits",
+        "refreshListLabel": "Refresh list",
+        "createLabel": "Create a new Invoice Rule Hit",
+        "createOrEditLabel": "Create or edit a Invoice Rule Hit",
+        "notFound": "No Invoice Rule Hits found"
+      },
+      "created": "A new Invoice Rule Hit is created with identifier {{ param }}",
+      "updated": "A Invoice Rule Hit is updated with identifier {{ param }}",
+      "deleted": "A Invoice Rule Hit is deleted with identifier {{ param }}",
+      "delete": {
+        "question": "Are you sure you want to delete Invoice Rule Hit {{ id }}?"
+      },
+      "detail": {
+        "title": "Invoice Rule Hit"
+      },
+      "id": "ID",
+      "matchedAmount": "Matched Amount",
+      "rawPoints": "Raw Points",
+      "invoice": "Invoice",
+      "rule": "Rule"
+    }
+  }
+}

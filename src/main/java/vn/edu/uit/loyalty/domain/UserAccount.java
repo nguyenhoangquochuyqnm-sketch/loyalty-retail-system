@@ -72,6 +72,13 @@ public class UserAccount implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
+    @PrePersist
+    public void prePersist() {
+        if (this.createdAt == null) {
+            this.createdAt = Instant.now();
+        }
+    }
+
     public UserAccount id(Long id) {
         this.setId(id);
         return this;

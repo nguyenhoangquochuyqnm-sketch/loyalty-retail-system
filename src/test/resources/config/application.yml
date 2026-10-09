@@ -22,6 +22,12 @@ spring:
         write-durations-as-timestamps: false
   mail:
     host: localhost
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
   main:
     allow-bean-definition-overriding: true
   messages:

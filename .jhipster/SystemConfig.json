@@ -1,0 +1,37 @@
+{
+  "annotations": {
+    "changelogDate": "20231226064534"
+  },
+  "applications": ["loyaltySystem"],
+  "dto": "mapstruct",
+  "fields": [
+    {
+      "fieldName": "configKey",
+      "fieldType": "String",
+      "fieldValidateRules": ["required", "unique"]
+    },
+    {
+      "fieldName": "configValue",
+      "fieldType": "String",
+      "fieldValidateRules": ["required"]
+    },
+    {
+      "fieldName": "updatedAt",
+      "fieldType": "Instant",
+      "fieldValidateRules": ["required"]
+    }
+  ],
+  "jpaMetamodelFiltering": true,
+  "name": "SystemConfig",
+  "relationships": [
+    {
+      "otherEntityField": "email",
+      "otherEntityName": "userAccount",
+      "relationshipName": "updatedBy",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one"
+    }
+  ],
+  "searchEngine": "no",
+  "service": "serviceImpl"
+}

@@ -1,0 +1,9 @@
+{
+  "loyaltySystemApp": {
+    "RewardStatus": {
+      "null": "",
+      "ACTIVE": "ACTIVE",
+      "INACTIVE": "INACTIVE"
+    }
+  }
+}

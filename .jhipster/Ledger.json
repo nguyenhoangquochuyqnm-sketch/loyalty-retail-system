@@ -1,0 +1,64 @@
+{
+  "annotations": {
+    "changelogDate": "20231226064234"
+  },
+  "applications": ["loyaltySystem"],
+  "dto": "mapstruct",
+  "fields": [
+    {
+      "fieldName": "entryType",
+      "fieldType": "LedgerEntryType",
+      "fieldValidateRules": ["required"],
+      "fieldValues": "EARN,REDEEM,EXPIRE"
+    },
+    {
+      "fieldName": "pointsDelta",
+      "fieldType": "Integer",
+      "fieldValidateRules": ["required"]
+    },
+    {
+      "fieldName": "expiresAt",
+      "fieldType": "Instant"
+    },
+    {
+      "fieldName": "createdAt",
+      "fieldType": "Instant",
+      "fieldValidateRules": ["required"]
+    }
+  ],
+  "jpaMetamodelFiltering": true,
+  "name": "Ledger",
+  "pagination": "pagination",
+  "relationships": [
+    {
+      "otherEntityField": "id",
+      "otherEntityName": "wallet",
+      "relationshipName": "wallet",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one",
+      "relationshipValidateRules": "required"
+    },
+    {
+      "otherEntityField": "invoiceNo",
+      "otherEntityName": "invoice",
+      "relationshipName": "invoice",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one"
+    },
+    {
+      "otherEntityField": "code",
+      "otherEntityName": "voucher",
+      "relationshipName": "voucher",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one"
+    },
+    {
+      "otherEntityName": "ledger",
+      "relationshipName": "referenceLedger",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one"
+    }
+  ],
+  "searchEngine": "no",
+  "service": "serviceImpl"
+}

@@ -1,0 +1,10 @@
+{
+  "loyaltySystemApp": {
+    "LedgerEntryType": {
+      "null": "",
+      "EARN": "EARN",
+      "REDEEM": "REDEEM",
+      "EXPIRE": "EXPIRE"
+    }
+  }
+}

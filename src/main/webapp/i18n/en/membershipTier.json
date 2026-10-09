@@ -1,0 +1,31 @@
+{
+  "loyaltySystemApp": {
+    "membershipTier": {
+      "home": {
+        "title": "Membership Tiers",
+        "refreshListLabel": "Refresh list",
+        "createLabel": "Create a new Membership Tier",
+        "createOrEditLabel": "Create or edit a Membership Tier",
+        "notFound": "No Membership Tiers found"
+      },
+      "created": "A new Membership Tier is created with identifier {{ param }}",
+      "updated": "A Membership Tier is updated with identifier {{ param }}",
+      "deleted": "A Membership Tier is deleted with identifier {{ param }}",
+      "delete": {
+        "question": "Are you sure you want to delete Membership Tier {{ id }}?"
+      },
+      "detail": {
+        "title": "Membership Tier"
+      },
+      "id": "ID",
+      "name": "Name",
+      "rankOrder": "Rank Order",
+      "threshold": "Threshold",
+      "pointMultiplier": "Point Multiplier",
+      "evaluationMonths": "Evaluation Months",
+      "benefits": "Benefits",
+      "isActive": "Is Active",
+      "version": "Version"
+    }
+  }
+}

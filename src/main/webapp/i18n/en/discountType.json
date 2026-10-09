@@ -1,0 +1,9 @@
+{
+  "loyaltySystemApp": {
+    "DiscountType": {
+      "null": "",
+      "PERCENT": "PERCENT",
+      "FIXED": "FIXED"
+    }
+  }
+}

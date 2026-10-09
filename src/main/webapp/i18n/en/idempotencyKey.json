@@ -1,0 +1,28 @@
+{
+  "loyaltySystemApp": {
+    "idempotencyKey": {
+      "home": {
+        "title": "Idempotency Keys",
+        "refreshListLabel": "Refresh list",
+        "createLabel": "Create a new Idempotency Key",
+        "createOrEditLabel": "Create or edit a Idempotency Key",
+        "notFound": "No Idempotency Keys found"
+      },
+      "created": "A new Idempotency Key is created with identifier {{ param }}",
+      "updated": "A Idempotency Key is updated with identifier {{ param }}",
+      "deleted": "A Idempotency Key is deleted with identifier {{ param }}",
+      "delete": {
+        "question": "Are you sure you want to delete Idempotency Key {{ id }}?"
+      },
+      "detail": {
+        "title": "Idempotency Key"
+      },
+      "id": "ID",
+      "idKey": "Id Key",
+      "responseSnapshot": "Response Snapshot",
+      "createdAt": "Created At",
+      "expiresAt": "Expires At",
+      "member": "Member"
+    }
+  }
+}

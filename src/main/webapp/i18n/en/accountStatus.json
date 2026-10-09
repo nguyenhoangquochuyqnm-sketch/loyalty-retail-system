@@ -1,0 +1,9 @@
+{
+  "loyaltySystemApp": {
+    "AccountStatus": {
+      "null": "",
+      "ACTIVE": "ACTIVE",
+      "LOCKED": "LOCKED"
+    }
+  }
+}

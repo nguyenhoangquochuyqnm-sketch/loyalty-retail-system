@@ -1,0 +1,9 @@
+{
+  "loyaltySystemApp": {
+    "RuleStatus": {
+      "null": "",
+      "ACTIVE": "ACTIVE",
+      "INACTIVE": "INACTIVE"
+    }
+  }
+}

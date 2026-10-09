@@ -1,0 +1,54 @@
+{
+  "annotations": {
+    "changelogDate": "20231226063434"
+  },
+  "applications": ["loyaltySystem"],
+  "dto": "mapstruct",
+  "fields": [
+    {
+      "fieldName": "reason",
+      "fieldType": "TierChangeReason",
+      "fieldValidateRules": ["required"],
+      "fieldValues": "UPGRADE,DOWNGRADE,REEVALUATION"
+    },
+    {
+      "fieldName": "periodSpending",
+      "fieldType": "BigDecimal",
+      "fieldValidateRules": ["required"]
+    },
+    {
+      "fieldName": "changedAt",
+      "fieldType": "Instant",
+      "fieldValidateRules": ["required"]
+    }
+  ],
+  "jpaMetamodelFiltering": true,
+  "name": "TierHistory",
+  "relationships": [
+    {
+      "otherEntityField": "qrCode",
+      "otherEntityName": "member",
+      "relationshipName": "member",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one",
+      "relationshipValidateRules": "required"
+    },
+    {
+      "otherEntityField": "name",
+      "otherEntityName": "membershipTier",
+      "relationshipName": "fromTier",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one"
+    },
+    {
+      "otherEntityField": "name",
+      "otherEntityName": "membershipTier",
+      "relationshipName": "toTier",
+      "relationshipSide": "left",
+      "relationshipType": "many-to-one",
+      "relationshipValidateRules": "required"
+    }
+  ],
+  "searchEngine": "no",
+  "service": "serviceImpl"
+}

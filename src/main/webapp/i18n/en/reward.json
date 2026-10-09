@@ -1,0 +1,32 @@
+{
+  "loyaltySystemApp": {
+    "reward": {
+      "home": {
+        "title": "Rewards",
+        "refreshListLabel": "Refresh list",
+        "createLabel": "Create a new Reward",
+        "createOrEditLabel": "Create or edit a Reward",
+        "notFound": "No Rewards found"
+      },
+      "created": "A new Reward is created with identifier {{ param }}",
+      "updated": "A Reward is updated with identifier {{ param }}",
+      "deleted": "A Reward is deleted with identifier {{ param }}",
+      "delete": {
+        "question": "Are you sure you want to delete Reward {{ id }}?"
+      },
+      "detail": {
+        "title": "Reward"
+      },
+      "id": "ID",
+      "name": "Name",
+      "discountType": "Discount Type",
+      "discountValue": "Discount Value",
+      "minInvoiceAmount": "Min Invoice Amount",
+      "pointsRequired": "Points Required",
+      "stockQuantity": "Stock Quantity",
+      "validityDays": "Validity Days",
+      "status": "Status",
+      "version": "Version"
+    }
+  }
+}

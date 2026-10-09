@@ -1,0 +1,29 @@
+{
+  "loyaltySystemApp": {
+    "tierHistory": {
+      "home": {
+        "title": "Tier Histories",
+        "refreshListLabel": "Refresh list",
+        "createLabel": "Create a new Tier History",
+        "createOrEditLabel": "Create or edit a Tier History",
+        "notFound": "No Tier Histories found"
+      },
+      "created": "A new Tier History is created with identifier {{ param }}",
+      "updated": "A Tier History is updated with identifier {{ param }}",
+      "deleted": "A Tier History is deleted with identifier {{ param }}",
+      "delete": {
+        "question": "Are you sure you want to delete Tier History {{ id }}?"
+      },
+      "detail": {
+        "title": "Tier History"
+      },
+      "id": "ID",
+      "reason": "Reason",
+      "periodSpending": "Period Spending",
+      "changedAt": "Changed At",
+      "member": "Member",
+      "fromTier": "From Tier",
+      "toTier": "To Tier"
+    }
+  }
+}

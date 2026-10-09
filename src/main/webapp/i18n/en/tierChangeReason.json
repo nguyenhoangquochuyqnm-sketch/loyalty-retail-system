@@ -1,0 +1,10 @@
+{
+  "loyaltySystemApp": {
+    "TierChangeReason": {
+      "null": "",
+      "UPGRADE": "UPGRADE",
+      "DOWNGRADE": "DOWNGRADE",
+      "REEVALUATION": "REEVALUATION"
+    }
+  }
+}

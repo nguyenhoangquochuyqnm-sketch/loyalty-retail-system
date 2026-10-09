@@ -1,0 +1,26 @@
+{
+  "loyaltySystemApp": {
+    "ledgerAllocation": {
+      "home": {
+        "title": "Ledger Allocations",
+        "refreshListLabel": "Refresh list",
+        "createLabel": "Create a new Ledger Allocation",
+        "createOrEditLabel": "Create or edit a Ledger Allocation",
+        "notFound": "No Ledger Allocations found"
+      },
+      "created": "A new Ledger Allocation is created with identifier {{ param }}",
+      "updated": "A Ledger Allocation is updated with identifier {{ param }}",
+      "deleted": "A Ledger Allocation is deleted with identifier {{ param }}",
+      "delete": {
+        "question": "Are you sure you want to delete Ledger Allocation {{ id }}?"
+      },
+      "detail": {
+        "title": "Ledger Allocation"
+      },
+      "id": "ID",
+      "points": "Points",
+      "spendLedger": "Spend Ledger",
+      "earnLedger": "Earn Ledger"
+    }
+  }
+}

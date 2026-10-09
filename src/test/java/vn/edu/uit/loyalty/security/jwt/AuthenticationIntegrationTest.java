@@ -39,7 +39,7 @@ public @interface AuthenticationIntegrationTest {
     @RequestMapping("/api")
     class AuthenticateController {
 
-        @GetMapping("/authenticate")
+        @GetMapping("/test-authenticate")
         public ResponseEntity<Void> isAuthenticated(Principal principal) {
             return ResponseEntity.status(principal == null ? HttpStatus.UNAUTHORIZED : HttpStatus.NO_CONTENT).build();
         }

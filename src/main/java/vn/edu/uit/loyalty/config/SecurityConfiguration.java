@@ -59,7 +59,7 @@ public class SecurityConfiguration {
                     .requestMatchers("/assets/**").permitAll()
                     .requestMatchers("/swagger-ui/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/authenticate", "/api/auth/login").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/authenticate", "/api/auth/check").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/authenticate", "/api/auth/check", "/api/test-authenticate").permitAll()
                     .requestMatchers("/api/register", "/api/auth/register").permitAll()
                     .requestMatchers("/api/activate").permitAll()
                     .requestMatchers("/api/account/reset-password/init").permitAll()

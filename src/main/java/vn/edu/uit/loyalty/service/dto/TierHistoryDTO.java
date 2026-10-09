@@ -5,11 +5,15 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 import vn.edu.uit.loyalty.domain.enumeration.TierChangeReason;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.TierHistory} entity.
  */
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class TierHistoryDTO implements Serializable {
 
@@ -31,62 +35,6 @@ public class TierHistoryDTO implements Serializable {
 
     @NotNull
     private MembershipTierDTO toTier;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public TierChangeReason getReason() {
-        return reason;
-    }
-
-    public void setReason(TierChangeReason reason) {
-        this.reason = reason;
-    }
-
-    public BigDecimal getPeriodSpending() {
-        return periodSpending;
-    }
-
-    public void setPeriodSpending(BigDecimal periodSpending) {
-        this.periodSpending = periodSpending;
-    }
-
-    public Instant getChangedAt() {
-        return changedAt;
-    }
-
-    public void setChangedAt(Instant changedAt) {
-        this.changedAt = changedAt;
-    }
-
-    public MemberDTO getMember() {
-        return member;
-    }
-
-    public void setMember(MemberDTO member) {
-        this.member = member;
-    }
-
-    public MembershipTierDTO getFromTier() {
-        return fromTier;
-    }
-
-    public void setFromTier(MembershipTierDTO fromTier) {
-        this.fromTier = fromTier;
-    }
-
-    public MembershipTierDTO getToTier() {
-        return toTier;
-    }
-
-    public void setToTier(MembershipTierDTO toTier) {
-        this.toTier = toTier;
-    }
 
     @Override
     public boolean equals(Object o) {

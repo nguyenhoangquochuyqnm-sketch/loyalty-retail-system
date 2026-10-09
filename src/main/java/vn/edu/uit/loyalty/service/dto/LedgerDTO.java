@@ -4,11 +4,15 @@ import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.Ledger} entity.
  */
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class LedgerDTO implements Serializable {
 
@@ -33,78 +37,6 @@ public class LedgerDTO implements Serializable {
     private VoucherDTO voucher;
 
     private LedgerDTO referenceLedger;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public LedgerEntryType getEntryType() {
-        return entryType;
-    }
-
-    public void setEntryType(LedgerEntryType entryType) {
-        this.entryType = entryType;
-    }
-
-    public Integer getPointsDelta() {
-        return pointsDelta;
-    }
-
-    public void setPointsDelta(Integer pointsDelta) {
-        this.pointsDelta = pointsDelta;
-    }
-
-    public Instant getExpiresAt() {
-        return expiresAt;
-    }
-
-    public void setExpiresAt(Instant expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public WalletDTO getWallet() {
-        return wallet;
-    }
-
-    public void setWallet(WalletDTO wallet) {
-        this.wallet = wallet;
-    }
-
-    public InvoiceDTO getInvoice() {
-        return invoice;
-    }
-
-    public void setInvoice(InvoiceDTO invoice) {
-        this.invoice = invoice;
-    }
-
-    public VoucherDTO getVoucher() {
-        return voucher;
-    }
-
-    public void setVoucher(VoucherDTO voucher) {
-        this.voucher = voucher;
-    }
-
-    public LedgerDTO getReferenceLedger() {
-        return referenceLedger;
-    }
-
-    public void setReferenceLedger(LedgerDTO referenceLedger) {
-        this.referenceLedger = referenceLedger;
-    }
 
     @Override
     public boolean equals(Object o) {

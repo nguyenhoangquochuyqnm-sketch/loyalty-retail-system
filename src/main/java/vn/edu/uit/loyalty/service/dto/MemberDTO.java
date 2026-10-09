@@ -4,10 +4,14 @@ import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.Member} entity.
  */
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class MemberDTO implements Serializable {
 
@@ -26,54 +30,6 @@ public class MemberDTO implements Serializable {
 
     @NotNull
     private MembershipTierDTO tier;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getQrCode() {
-        return qrCode;
-    }
-
-    public void setQrCode(String qrCode) {
-        this.qrCode = qrCode;
-    }
-
-    public Instant getTierChangedAt() {
-        return tierChangedAt;
-    }
-
-    public void setTierChangedAt(Instant tierChangedAt) {
-        this.tierChangedAt = tierChangedAt;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public UserAccountDTO getUser() {
-        return user;
-    }
-
-    public void setUser(UserAccountDTO user) {
-        this.user = user;
-    }
-
-    public MembershipTierDTO getTier() {
-        return tier;
-    }
-
-    public void setTier(MembershipTierDTO tier) {
-        this.tier = tier;
-    }
 
     @Override
     public boolean equals(Object o) {

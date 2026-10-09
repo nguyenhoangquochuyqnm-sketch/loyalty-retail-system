@@ -7,6 +7,8 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.TierChangeReason;
@@ -17,6 +19,8 @@ import vn.edu.uit.loyalty.domain.enumeration.TierChangeReason;
 @Entity
 @Table(name = "tier_history")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class TierHistory implements Serializable {
 
@@ -56,21 +60,9 @@ public class TierHistory implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public TierHistory id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public TierChangeReason getReason() {
-        return this.reason;
     }
 
     public TierHistory reason(TierChangeReason reason) {
@@ -78,25 +70,9 @@ public class TierHistory implements Serializable {
         return this;
     }
 
-    public void setReason(TierChangeReason reason) {
-        this.reason = reason;
-    }
-
-    public BigDecimal getPeriodSpending() {
-        return this.periodSpending;
-    }
-
     public TierHistory periodSpending(BigDecimal periodSpending) {
         this.setPeriodSpending(periodSpending);
         return this;
-    }
-
-    public void setPeriodSpending(BigDecimal periodSpending) {
-        this.periodSpending = periodSpending;
-    }
-
-    public Instant getChangedAt() {
-        return this.changedAt;
     }
 
     public TierHistory changedAt(Instant changedAt) {
@@ -104,42 +80,14 @@ public class TierHistory implements Serializable {
         return this;
     }
 
-    public void setChangedAt(Instant changedAt) {
-        this.changedAt = changedAt;
-    }
-
-    public Member getMember() {
-        return this.member;
-    }
-
-    public void setMember(Member member) {
-        this.member = member;
-    }
-
     public TierHistory member(Member member) {
         this.setMember(member);
         return this;
     }
 
-    public MembershipTier getFromTier() {
-        return this.fromTier;
-    }
-
-    public void setFromTier(MembershipTier membershipTier) {
-        this.fromTier = membershipTier;
-    }
-
     public TierHistory fromTier(MembershipTier membershipTier) {
         this.setFromTier(membershipTier);
         return this;
-    }
-
-    public MembershipTier getToTier() {
-        return this.toTier;
-    }
-
-    public void setToTier(MembershipTier membershipTier) {
-        this.toTier = membershipTier;
     }
 
     public TierHistory toTier(MembershipTier membershipTier) {

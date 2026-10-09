@@ -4,10 +4,14 @@ import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.SystemConfig} entity.
  */
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class SystemConfigDTO implements Serializable {
 
@@ -23,46 +27,6 @@ public class SystemConfigDTO implements Serializable {
     private Instant updatedAt;
 
     private UserAccountDTO updatedBy;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getConfigKey() {
-        return configKey;
-    }
-
-    public void setConfigKey(String configKey) {
-        this.configKey = configKey;
-    }
-
-    public String getConfigValue() {
-        return configValue;
-    }
-
-    public void setConfigValue(String configValue) {
-        this.configValue = configValue;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    public UserAccountDTO getUpdatedBy() {
-        return updatedBy;
-    }
-
-    public void setUpdatedBy(UserAccountDTO updatedBy) {
-        this.updatedBy = updatedBy;
-    }
 
     @Override
     public boolean equals(Object o) {

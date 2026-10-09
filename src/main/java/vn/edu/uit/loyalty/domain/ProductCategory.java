@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
@@ -14,6 +16,8 @@ import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 @Entity
 @Table(name = "product_category")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class ProductCategory implements Serializable {
 
@@ -37,21 +41,9 @@ public class ProductCategory implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public ProductCategory id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return this.name;
     }
 
     public ProductCategory name(String name) {
@@ -59,21 +51,9 @@ public class ProductCategory implements Serializable {
         return this;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public CategoryStatus getStatus() {
-        return this.status;
-    }
-
     public ProductCategory status(CategoryStatus status) {
         this.setStatus(status);
         return this;
-    }
-
-    public void setStatus(CategoryStatus status) {
-        this.status = status;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

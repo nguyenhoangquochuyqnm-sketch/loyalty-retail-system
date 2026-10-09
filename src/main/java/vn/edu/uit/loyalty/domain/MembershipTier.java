@@ -5,6 +5,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -14,6 +16,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "membership_tier")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class MembershipTier implements Serializable {
 
@@ -58,21 +62,9 @@ public class MembershipTier implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public MembershipTier id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return this.name;
     }
 
     public MembershipTier name(String name) {
@@ -80,25 +72,9 @@ public class MembershipTier implements Serializable {
         return this;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public Integer getRankOrder() {
-        return this.rankOrder;
-    }
-
     public MembershipTier rankOrder(Integer rankOrder) {
         this.setRankOrder(rankOrder);
         return this;
-    }
-
-    public void setRankOrder(Integer rankOrder) {
-        this.rankOrder = rankOrder;
-    }
-
-    public BigDecimal getThreshold() {
-        return this.threshold;
     }
 
     public MembershipTier threshold(BigDecimal threshold) {
@@ -106,25 +82,9 @@ public class MembershipTier implements Serializable {
         return this;
     }
 
-    public void setThreshold(BigDecimal threshold) {
-        this.threshold = threshold;
-    }
-
-    public BigDecimal getPointMultiplier() {
-        return this.pointMultiplier;
-    }
-
     public MembershipTier pointMultiplier(BigDecimal pointMultiplier) {
         this.setPointMultiplier(pointMultiplier);
         return this;
-    }
-
-    public void setPointMultiplier(BigDecimal pointMultiplier) {
-        this.pointMultiplier = pointMultiplier;
-    }
-
-    public Integer getEvaluationMonths() {
-        return this.evaluationMonths;
     }
 
     public MembershipTier evaluationMonths(Integer evaluationMonths) {
@@ -132,25 +92,9 @@ public class MembershipTier implements Serializable {
         return this;
     }
 
-    public void setEvaluationMonths(Integer evaluationMonths) {
-        this.evaluationMonths = evaluationMonths;
-    }
-
-    public String getBenefits() {
-        return this.benefits;
-    }
-
     public MembershipTier benefits(String benefits) {
         this.setBenefits(benefits);
         return this;
-    }
-
-    public void setBenefits(String benefits) {
-        this.benefits = benefits;
-    }
-
-    public Boolean getIsActive() {
-        return this.isActive;
     }
 
     public MembershipTier isActive(Boolean isActive) {
@@ -158,21 +102,9 @@ public class MembershipTier implements Serializable {
         return this;
     }
 
-    public void setIsActive(Boolean isActive) {
-        this.isActive = isActive;
-    }
-
-    public Long getVersion() {
-        return this.version;
-    }
-
     public MembershipTier version(Long version) {
         this.setVersion(version);
         return this;
-    }
-
-    public void setVersion(Long version) {
-        this.version = version;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

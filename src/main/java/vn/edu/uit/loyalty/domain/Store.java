@@ -5,6 +5,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
@@ -15,6 +17,8 @@ import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 @Entity
 @Table(name = "store")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class Store implements Serializable {
 
@@ -48,21 +52,9 @@ public class Store implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public Store id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return this.name;
     }
 
     public Store name(String name) {
@@ -70,25 +62,9 @@ public class Store implements Serializable {
         return this;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public String getAddress() {
-        return this.address;
-    }
-
     public Store address(String address) {
         this.setAddress(address);
         return this;
-    }
-
-    public void setAddress(String address) {
-        this.address = address;
-    }
-
-    public String getPhone() {
-        return this.phone;
     }
 
     public Store phone(String phone) {
@@ -96,34 +72,14 @@ public class Store implements Serializable {
         return this;
     }
 
-    public void setPhone(String phone) {
-        this.phone = phone;
-    }
-
-    public StoreStatus getStatus() {
-        return this.status;
-    }
-
     public Store status(StoreStatus status) {
         this.setStatus(status);
         return this;
     }
 
-    public void setStatus(StoreStatus status) {
-        this.status = status;
-    }
-
-    public Instant getCreatedAt() {
-        return this.createdAt;
-    }
-
     public Store createdAt(Instant createdAt) {
         this.setCreatedAt(createdAt);
         return this;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -15,6 +17,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "audit_log")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class AuditLog implements Serializable {
 
@@ -60,21 +64,9 @@ public class AuditLog implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public AuditLog id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getAction() {
-        return this.action;
     }
 
     public AuditLog action(String action) {
@@ -82,25 +74,9 @@ public class AuditLog implements Serializable {
         return this;
     }
 
-    public void setAction(String action) {
-        this.action = action;
-    }
-
-    public String getReason() {
-        return this.reason;
-    }
-
     public AuditLog reason(String reason) {
         this.setReason(reason);
         return this;
-    }
-
-    public void setReason(String reason) {
-        this.reason = reason;
-    }
-
-    public String getEntityType() {
-        return this.entityType;
     }
 
     public AuditLog entityType(String entityType) {
@@ -108,25 +84,9 @@ public class AuditLog implements Serializable {
         return this;
     }
 
-    public void setEntityType(String entityType) {
-        this.entityType = entityType;
-    }
-
-    public Long getEntityId() {
-        return this.entityId;
-    }
-
     public AuditLog entityId(Long entityId) {
         this.setEntityId(entityId);
         return this;
-    }
-
-    public void setEntityId(Long entityId) {
-        this.entityId = entityId;
-    }
-
-    public String getOldValue() {
-        return this.oldValue;
     }
 
     public AuditLog oldValue(String oldValue) {
@@ -134,42 +94,14 @@ public class AuditLog implements Serializable {
         return this;
     }
 
-    public void setOldValue(String oldValue) {
-        this.oldValue = oldValue;
-    }
-
-    public String getNewValue() {
-        return this.newValue;
-    }
-
     public AuditLog newValue(String newValue) {
         this.setNewValue(newValue);
         return this;
     }
 
-    public void setNewValue(String newValue) {
-        this.newValue = newValue;
-    }
-
-    public Instant getCreatedAt() {
-        return this.createdAt;
-    }
-
     public AuditLog createdAt(Instant createdAt) {
         this.setCreatedAt(createdAt);
         return this;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public UserAccount getActor() {
-        return this.actor;
-    }
-
-    public void setActor(UserAccount userAccount) {
-        this.actor = userAccount;
     }
 
     public AuditLog actor(UserAccount userAccount) {

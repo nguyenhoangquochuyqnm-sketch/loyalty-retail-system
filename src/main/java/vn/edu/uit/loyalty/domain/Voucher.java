@@ -8,6 +8,8 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
@@ -19,6 +21,8 @@ import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 @Entity
 @Table(name = "voucher")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class Voucher implements Serializable {
 
@@ -91,21 +95,9 @@ public class Voucher implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public Voucher id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public UUID getCode() {
-        return this.code;
     }
 
     public Voucher code(UUID code) {
@@ -113,25 +105,9 @@ public class Voucher implements Serializable {
         return this;
     }
 
-    public void setCode(UUID code) {
-        this.code = code;
-    }
-
-    public DiscountType getDiscountType() {
-        return this.discountType;
-    }
-
     public Voucher discountType(DiscountType discountType) {
         this.setDiscountType(discountType);
         return this;
-    }
-
-    public void setDiscountType(DiscountType discountType) {
-        this.discountType = discountType;
-    }
-
-    public BigDecimal getDiscountValue() {
-        return this.discountValue;
     }
 
     public Voucher discountValue(BigDecimal discountValue) {
@@ -139,25 +115,9 @@ public class Voucher implements Serializable {
         return this;
     }
 
-    public void setDiscountValue(BigDecimal discountValue) {
-        this.discountValue = discountValue;
-    }
-
-    public BigDecimal getMinInvoiceAmount() {
-        return this.minInvoiceAmount;
-    }
-
     public Voucher minInvoiceAmount(BigDecimal minInvoiceAmount) {
         this.setMinInvoiceAmount(minInvoiceAmount);
         return this;
-    }
-
-    public void setMinInvoiceAmount(BigDecimal minInvoiceAmount) {
-        this.minInvoiceAmount = minInvoiceAmount;
-    }
-
-    public VoucherStatus getStatus() {
-        return this.status;
     }
 
     public Voucher status(VoucherStatus status) {
@@ -165,25 +125,9 @@ public class Voucher implements Serializable {
         return this;
     }
 
-    public void setStatus(VoucherStatus status) {
-        this.status = status;
-    }
-
-    public Instant getIssuedAt() {
-        return this.issuedAt;
-    }
-
     public Voucher issuedAt(Instant issuedAt) {
         this.setIssuedAt(issuedAt);
         return this;
-    }
-
-    public void setIssuedAt(Instant issuedAt) {
-        this.issuedAt = issuedAt;
-    }
-
-    public Instant getExpiryDate() {
-        return this.expiryDate;
     }
 
     public Voucher expiryDate(Instant expiryDate) {
@@ -191,25 +135,9 @@ public class Voucher implements Serializable {
         return this;
     }
 
-    public void setExpiryDate(Instant expiryDate) {
-        this.expiryDate = expiryDate;
-    }
-
-    public String getIdempotencyKey() {
-        return this.idempotencyKey;
-    }
-
     public Voucher idempotencyKey(String idempotencyKey) {
         this.setIdempotencyKey(idempotencyKey);
         return this;
-    }
-
-    public void setIdempotencyKey(String idempotencyKey) {
-        this.idempotencyKey = idempotencyKey;
-    }
-
-    public Instant getLockedAt() {
-        return this.lockedAt;
     }
 
     public Voucher lockedAt(Instant lockedAt) {
@@ -217,25 +145,9 @@ public class Voucher implements Serializable {
         return this;
     }
 
-    public void setLockedAt(Instant lockedAt) {
-        this.lockedAt = lockedAt;
-    }
-
-    public Instant getLockExpiresAt() {
-        return this.lockExpiresAt;
-    }
-
     public Voucher lockExpiresAt(Instant lockExpiresAt) {
         this.setLockExpiresAt(lockExpiresAt);
         return this;
-    }
-
-    public void setLockExpiresAt(Instant lockExpiresAt) {
-        this.lockExpiresAt = lockExpiresAt;
-    }
-
-    public Instant getUsedAt() {
-        return this.usedAt;
     }
 
     public Voucher usedAt(Instant usedAt) {
@@ -243,29 +155,9 @@ public class Voucher implements Serializable {
         return this;
     }
 
-    public void setUsedAt(Instant usedAt) {
-        this.usedAt = usedAt;
-    }
-
-    public Reward getReward() {
-        return this.reward;
-    }
-
-    public void setReward(Reward reward) {
-        this.reward = reward;
-    }
-
     public Voucher reward(Reward reward) {
         this.setReward(reward);
         return this;
-    }
-
-    public Member getMember() {
-        return this.member;
-    }
-
-    public void setMember(Member member) {
-        this.member = member;
     }
 
     public Voucher member(Member member) {
@@ -273,25 +165,9 @@ public class Voucher implements Serializable {
         return this;
     }
 
-    public Invoice getInvoice() {
-        return this.invoice;
-    }
-
-    public void setInvoice(Invoice invoice) {
-        this.invoice = invoice;
-    }
-
     public Voucher invoice(Invoice invoice) {
         this.setInvoice(invoice);
         return this;
-    }
-
-    public UserAccount getCancelledBy() {
-        return this.cancelledBy;
-    }
-
-    public void setCancelledBy(UserAccount userAccount) {
-        this.cancelledBy = userAccount;
     }
 
     public Voucher cancelledBy(UserAccount userAccount) {

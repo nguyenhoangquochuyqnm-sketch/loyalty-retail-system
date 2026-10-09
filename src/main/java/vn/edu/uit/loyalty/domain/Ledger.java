@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
@@ -16,6 +18,8 @@ import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 @Entity
 @Table(name = "ledger")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class Ledger implements Serializable {
 
@@ -63,21 +67,9 @@ public class Ledger implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public Ledger id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public LedgerEntryType getEntryType() {
-        return this.entryType;
     }
 
     public Ledger entryType(LedgerEntryType entryType) {
@@ -85,25 +77,9 @@ public class Ledger implements Serializable {
         return this;
     }
 
-    public void setEntryType(LedgerEntryType entryType) {
-        this.entryType = entryType;
-    }
-
-    public Integer getPointsDelta() {
-        return this.pointsDelta;
-    }
-
     public Ledger pointsDelta(Integer pointsDelta) {
         this.setPointsDelta(pointsDelta);
         return this;
-    }
-
-    public void setPointsDelta(Integer pointsDelta) {
-        this.pointsDelta = pointsDelta;
-    }
-
-    public Instant getExpiresAt() {
-        return this.expiresAt;
     }
 
     public Ledger expiresAt(Instant expiresAt) {
@@ -111,29 +87,9 @@ public class Ledger implements Serializable {
         return this;
     }
 
-    public void setExpiresAt(Instant expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    public Instant getCreatedAt() {
-        return this.createdAt;
-    }
-
     public Ledger createdAt(Instant createdAt) {
         this.setCreatedAt(createdAt);
         return this;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public Wallet getWallet() {
-        return this.wallet;
-    }
-
-    public void setWallet(Wallet wallet) {
-        this.wallet = wallet;
     }
 
     public Ledger wallet(Wallet wallet) {
@@ -141,38 +97,14 @@ public class Ledger implements Serializable {
         return this;
     }
 
-    public Invoice getInvoice() {
-        return this.invoice;
-    }
-
-    public void setInvoice(Invoice invoice) {
-        this.invoice = invoice;
-    }
-
     public Ledger invoice(Invoice invoice) {
         this.setInvoice(invoice);
         return this;
     }
 
-    public Voucher getVoucher() {
-        return this.voucher;
-    }
-
-    public void setVoucher(Voucher voucher) {
-        this.voucher = voucher;
-    }
-
     public Ledger voucher(Voucher voucher) {
         this.setVoucher(voucher);
         return this;
-    }
-
-    public Ledger getReferenceLedger() {
-        return this.referenceLedger;
-    }
-
-    public void setReferenceLedger(Ledger ledger) {
-        this.referenceLedger = ledger;
     }
 
     public Ledger referenceLedger(Ledger ledger) {

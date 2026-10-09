@@ -3,10 +3,14 @@ package vn.edu.uit.loyalty.service.dto;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.LedgerAllocation} entity.
  */
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class LedgerAllocationDTO implements Serializable {
 
@@ -18,38 +22,6 @@ public class LedgerAllocationDTO implements Serializable {
     private LedgerDTO spendLedger;
 
     private LedgerDTO earnLedger;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public Integer getPoints() {
-        return points;
-    }
-
-    public void setPoints(Integer points) {
-        this.points = points;
-    }
-
-    public LedgerDTO getSpendLedger() {
-        return spendLedger;
-    }
-
-    public void setSpendLedger(LedgerDTO spendLedger) {
-        this.spendLedger = spendLedger;
-    }
-
-    public LedgerDTO getEarnLedger() {
-        return earnLedger;
-    }
-
-    public void setEarnLedger(LedgerDTO earnLedger) {
-        this.earnLedger = earnLedger;
-    }
 
     @Override
     public boolean equals(Object o) {

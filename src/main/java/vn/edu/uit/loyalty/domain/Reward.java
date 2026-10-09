@@ -5,6 +5,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
@@ -16,6 +18,8 @@ import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
 @Entity
 @Table(name = "reward")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class Reward implements Serializable {
 
@@ -66,21 +70,9 @@ public class Reward implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public Reward id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return this.name;
     }
 
     public Reward name(String name) {
@@ -88,25 +80,9 @@ public class Reward implements Serializable {
         return this;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public DiscountType getDiscountType() {
-        return this.discountType;
-    }
-
     public Reward discountType(DiscountType discountType) {
         this.setDiscountType(discountType);
         return this;
-    }
-
-    public void setDiscountType(DiscountType discountType) {
-        this.discountType = discountType;
-    }
-
-    public BigDecimal getDiscountValue() {
-        return this.discountValue;
     }
 
     public Reward discountValue(BigDecimal discountValue) {
@@ -114,25 +90,9 @@ public class Reward implements Serializable {
         return this;
     }
 
-    public void setDiscountValue(BigDecimal discountValue) {
-        this.discountValue = discountValue;
-    }
-
-    public BigDecimal getMinInvoiceAmount() {
-        return this.minInvoiceAmount;
-    }
-
     public Reward minInvoiceAmount(BigDecimal minInvoiceAmount) {
         this.setMinInvoiceAmount(minInvoiceAmount);
         return this;
-    }
-
-    public void setMinInvoiceAmount(BigDecimal minInvoiceAmount) {
-        this.minInvoiceAmount = minInvoiceAmount;
-    }
-
-    public Integer getPointsRequired() {
-        return this.pointsRequired;
     }
 
     public Reward pointsRequired(Integer pointsRequired) {
@@ -140,25 +100,9 @@ public class Reward implements Serializable {
         return this;
     }
 
-    public void setPointsRequired(Integer pointsRequired) {
-        this.pointsRequired = pointsRequired;
-    }
-
-    public Integer getStockQuantity() {
-        return this.stockQuantity;
-    }
-
     public Reward stockQuantity(Integer stockQuantity) {
         this.setStockQuantity(stockQuantity);
         return this;
-    }
-
-    public void setStockQuantity(Integer stockQuantity) {
-        this.stockQuantity = stockQuantity;
-    }
-
-    public Integer getValidityDays() {
-        return this.validityDays;
     }
 
     public Reward validityDays(Integer validityDays) {
@@ -166,34 +110,14 @@ public class Reward implements Serializable {
         return this;
     }
 
-    public void setValidityDays(Integer validityDays) {
-        this.validityDays = validityDays;
-    }
-
-    public RewardStatus getStatus() {
-        return this.status;
-    }
-
     public Reward status(RewardStatus status) {
         this.setStatus(status);
         return this;
     }
 
-    public void setStatus(RewardStatus status) {
-        this.status = status;
-    }
-
-    public Long getVersion() {
-        return this.version;
-    }
-
     public Reward version(Long version) {
         this.setVersion(version);
         return this;
-    }
-
-    public void setVersion(Long version) {
-        this.version = version;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

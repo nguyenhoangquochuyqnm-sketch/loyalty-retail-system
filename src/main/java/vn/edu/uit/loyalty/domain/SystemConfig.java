@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -15,6 +17,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "system_config")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class SystemConfig implements Serializable {
 
@@ -45,21 +49,9 @@ public class SystemConfig implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public SystemConfig id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getConfigKey() {
-        return this.configKey;
     }
 
     public SystemConfig configKey(String configKey) {
@@ -67,42 +59,14 @@ public class SystemConfig implements Serializable {
         return this;
     }
 
-    public void setConfigKey(String configKey) {
-        this.configKey = configKey;
-    }
-
-    public String getConfigValue() {
-        return this.configValue;
-    }
-
     public SystemConfig configValue(String configValue) {
         this.setConfigValue(configValue);
         return this;
     }
 
-    public void setConfigValue(String configValue) {
-        this.configValue = configValue;
-    }
-
-    public Instant getUpdatedAt() {
-        return this.updatedAt;
-    }
-
     public SystemConfig updatedAt(Instant updatedAt) {
         this.setUpdatedAt(updatedAt);
         return this;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    public UserAccount getUpdatedBy() {
-        return this.updatedBy;
-    }
-
-    public void setUpdatedBy(UserAccount userAccount) {
-        this.updatedBy = userAccount;
     }
 
     public SystemConfig updatedBy(UserAccount userAccount) {

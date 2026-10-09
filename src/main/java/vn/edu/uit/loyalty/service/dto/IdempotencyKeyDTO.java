@@ -5,10 +5,14 @@ import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.IdempotencyKey} entity.
  */
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class IdempotencyKeyDTO implements Serializable {
 
@@ -28,54 +32,6 @@ public class IdempotencyKeyDTO implements Serializable {
 
     @NotNull
     private MemberDTO member;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getIdKey() {
-        return idKey;
-    }
-
-    public void setIdKey(String idKey) {
-        this.idKey = idKey;
-    }
-
-    public String getResponseSnapshot() {
-        return responseSnapshot;
-    }
-
-    public void setResponseSnapshot(String responseSnapshot) {
-        this.responseSnapshot = responseSnapshot;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public Instant getExpiresAt() {
-        return expiresAt;
-    }
-
-    public void setExpiresAt(Instant expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    public MemberDTO getMember() {
-        return member;
-    }
-
-    public void setMember(MemberDTO member) {
-        this.member = member;
-    }
 
     @Override
     public boolean equals(Object o) {

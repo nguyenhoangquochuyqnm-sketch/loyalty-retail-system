@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -15,6 +17,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "invoice_rule_hit")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class InvoiceRuleHit implements Serializable {
 
@@ -47,21 +51,9 @@ public class InvoiceRuleHit implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public InvoiceRuleHit id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public BigDecimal getMatchedAmount() {
-        return this.matchedAmount;
     }
 
     public InvoiceRuleHit matchedAmount(BigDecimal matchedAmount) {
@@ -69,42 +61,14 @@ public class InvoiceRuleHit implements Serializable {
         return this;
     }
 
-    public void setMatchedAmount(BigDecimal matchedAmount) {
-        this.matchedAmount = matchedAmount;
-    }
-
-    public BigDecimal getRawPoints() {
-        return this.rawPoints;
-    }
-
     public InvoiceRuleHit rawPoints(BigDecimal rawPoints) {
         this.setRawPoints(rawPoints);
         return this;
     }
 
-    public void setRawPoints(BigDecimal rawPoints) {
-        this.rawPoints = rawPoints;
-    }
-
-    public Invoice getInvoice() {
-        return this.invoice;
-    }
-
-    public void setInvoice(Invoice invoice) {
-        this.invoice = invoice;
-    }
-
     public InvoiceRuleHit invoice(Invoice invoice) {
         this.setInvoice(invoice);
         return this;
-    }
-
-    public EarningRule getRule() {
-        return this.rule;
-    }
-
-    public void setRule(EarningRule earningRule) {
-        this.rule = earningRule;
     }
 
     public InvoiceRuleHit rule(EarningRule earningRule) {

@@ -5,6 +5,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -14,6 +16,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "ledger_allocation")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class LedgerAllocation implements Serializable {
 
@@ -40,21 +44,9 @@ public class LedgerAllocation implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public LedgerAllocation id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public Integer getPoints() {
-        return this.points;
     }
 
     public LedgerAllocation points(Integer points) {
@@ -62,29 +54,9 @@ public class LedgerAllocation implements Serializable {
         return this;
     }
 
-    public void setPoints(Integer points) {
-        this.points = points;
-    }
-
-    public Ledger getSpendLedger() {
-        return this.spendLedger;
-    }
-
-    public void setSpendLedger(Ledger ledger) {
-        this.spendLedger = ledger;
-    }
-
     public LedgerAllocation spendLedger(Ledger ledger) {
         this.setSpendLedger(ledger);
         return this;
-    }
-
-    public Ledger getEarnLedger() {
-        return this.earnLedger;
-    }
-
-    public void setEarnLedger(Ledger ledger) {
-        this.earnLedger = ledger;
     }
 
     public LedgerAllocation earnLedger(Ledger ledger) {

@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -15,6 +17,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "refresh_token")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class RefreshToken implements Serializable {
 
@@ -45,21 +49,9 @@ public class RefreshToken implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public RefreshToken id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getTokenHash() {
-        return this.tokenHash;
     }
 
     public RefreshToken tokenHash(String tokenHash) {
@@ -67,42 +59,14 @@ public class RefreshToken implements Serializable {
         return this;
     }
 
-    public void setTokenHash(String tokenHash) {
-        this.tokenHash = tokenHash;
-    }
-
-    public Instant getExpiresAt() {
-        return this.expiresAt;
-    }
-
     public RefreshToken expiresAt(Instant expiresAt) {
         this.setExpiresAt(expiresAt);
         return this;
     }
 
-    public void setExpiresAt(Instant expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    public Instant getRevokedAt() {
-        return this.revokedAt;
-    }
-
     public RefreshToken revokedAt(Instant revokedAt) {
         this.setRevokedAt(revokedAt);
         return this;
-    }
-
-    public void setRevokedAt(Instant revokedAt) {
-        this.revokedAt = revokedAt;
-    }
-
-    public UserAccount getUser() {
-        return this.user;
-    }
-
-    public void setUser(UserAccount userAccount) {
-        this.user = userAccount;
     }
 
     public RefreshToken user(UserAccount userAccount) {

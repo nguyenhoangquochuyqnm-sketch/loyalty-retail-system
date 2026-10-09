@@ -5,6 +5,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -14,6 +16,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "otp_verification")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class OtpVerification implements Serializable {
 
@@ -55,21 +59,9 @@ public class OtpVerification implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public OtpVerification id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getEmail() {
-        return this.email;
     }
 
     public OtpVerification email(String email) {
@@ -77,25 +69,9 @@ public class OtpVerification implements Serializable {
         return this;
     }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getName() {
-        return this.name;
-    }
-
     public OtpVerification name(String name) {
         this.setName(name);
         return this;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public String getPasswordHash() {
-        return this.passwordHash;
     }
 
     public OtpVerification passwordHash(String passwordHash) {
@@ -103,25 +79,9 @@ public class OtpVerification implements Serializable {
         return this;
     }
 
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
-    }
-
-    public String getOtpHash() {
-        return this.otpHash;
-    }
-
     public OtpVerification otpHash(String otpHash) {
         this.setOtpHash(otpHash);
         return this;
-    }
-
-    public void setOtpHash(String otpHash) {
-        this.otpHash = otpHash;
-    }
-
-    public Integer getAttempts() {
-        return this.attempts;
     }
 
     public OtpVerification attempts(Integer attempts) {
@@ -129,34 +89,14 @@ public class OtpVerification implements Serializable {
         return this;
     }
 
-    public void setAttempts(Integer attempts) {
-        this.attempts = attempts;
-    }
-
-    public Instant getExpiresAt() {
-        return this.expiresAt;
-    }
-
     public OtpVerification expiresAt(Instant expiresAt) {
         this.setExpiresAt(expiresAt);
         return this;
     }
 
-    public void setExpiresAt(Instant expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    public Instant getConsumedAt() {
-        return this.consumedAt;
-    }
-
     public OtpVerification consumedAt(Instant consumedAt) {
         this.setConsumedAt(consumedAt);
         return this;
-    }
-
-    public void setConsumedAt(Instant consumedAt) {
-        this.consumedAt = consumedAt;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

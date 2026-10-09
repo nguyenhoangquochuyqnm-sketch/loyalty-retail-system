@@ -4,11 +4,15 @@ import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 import vn.edu.uit.loyalty.domain.enumeration.ProductStatus;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.Product} entity.
  */
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class ProductDTO implements Serializable {
 
@@ -28,54 +32,6 @@ public class ProductDTO implements Serializable {
 
     @NotNull
     private ProductCategoryDTO category;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getCode() {
-        return code;
-    }
-
-    public void setCode(String code) {
-        this.code = code;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public BigDecimal getPrice() {
-        return price;
-    }
-
-    public void setPrice(BigDecimal price) {
-        this.price = price;
-    }
-
-    public ProductStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(ProductStatus status) {
-        this.status = status;
-    }
-
-    public ProductCategoryDTO getCategory() {
-        return category;
-    }
-
-    public void setCategory(ProductCategoryDTO category) {
-        this.category = category;
-    }
 
     @Override
     public boolean equals(Object o) {

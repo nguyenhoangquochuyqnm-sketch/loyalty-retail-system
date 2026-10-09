@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -15,6 +17,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "idempotency_key")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class IdempotencyKey implements Serializable {
 
@@ -50,21 +54,9 @@ public class IdempotencyKey implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public IdempotencyKey id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getIdKey() {
-        return this.idKey;
     }
 
     public IdempotencyKey idKey(String idKey) {
@@ -72,25 +64,9 @@ public class IdempotencyKey implements Serializable {
         return this;
     }
 
-    public void setIdKey(String idKey) {
-        this.idKey = idKey;
-    }
-
-    public String getResponseSnapshot() {
-        return this.responseSnapshot;
-    }
-
     public IdempotencyKey responseSnapshot(String responseSnapshot) {
         this.setResponseSnapshot(responseSnapshot);
         return this;
-    }
-
-    public void setResponseSnapshot(String responseSnapshot) {
-        this.responseSnapshot = responseSnapshot;
-    }
-
-    public Instant getCreatedAt() {
-        return this.createdAt;
     }
 
     public IdempotencyKey createdAt(Instant createdAt) {
@@ -98,29 +74,9 @@ public class IdempotencyKey implements Serializable {
         return this;
     }
 
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public Instant getExpiresAt() {
-        return this.expiresAt;
-    }
-
     public IdempotencyKey expiresAt(Instant expiresAt) {
         this.setExpiresAt(expiresAt);
         return this;
-    }
-
-    public void setExpiresAt(Instant expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    public Member getMember() {
-        return this.member;
-    }
-
-    public void setMember(Member member) {
-        this.member = member;
     }
 
     public IdempotencyKey member(Member member) {

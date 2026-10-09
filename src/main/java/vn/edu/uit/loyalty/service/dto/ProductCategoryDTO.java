@@ -3,11 +3,15 @@ package vn.edu.uit.loyalty.service.dto;
 import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.ProductCategory} entity.
  */
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class ProductCategoryDTO implements Serializable {
 
@@ -18,30 +22,6 @@ public class ProductCategoryDTO implements Serializable {
 
     @NotNull
     private CategoryStatus status;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public CategoryStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(CategoryStatus status) {
-        this.status = status;
-    }
 
     @Override
     public boolean equals(Object o) {

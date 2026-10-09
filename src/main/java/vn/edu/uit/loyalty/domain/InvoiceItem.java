@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -15,6 +17,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "invoice_item")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class InvoiceItem implements Serializable {
 
@@ -59,21 +63,9 @@ public class InvoiceItem implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public InvoiceItem id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getProductName() {
-        return this.productName;
     }
 
     public InvoiceItem productName(String productName) {
@@ -81,25 +73,9 @@ public class InvoiceItem implements Serializable {
         return this;
     }
 
-    public void setProductName(String productName) {
-        this.productName = productName;
-    }
-
-    public String getCategoryName() {
-        return this.categoryName;
-    }
-
     public InvoiceItem categoryName(String categoryName) {
         this.setCategoryName(categoryName);
         return this;
-    }
-
-    public void setCategoryName(String categoryName) {
-        this.categoryName = categoryName;
-    }
-
-    public BigDecimal getUnitPrice() {
-        return this.unitPrice;
     }
 
     public InvoiceItem unitPrice(BigDecimal unitPrice) {
@@ -107,25 +83,9 @@ public class InvoiceItem implements Serializable {
         return this;
     }
 
-    public void setUnitPrice(BigDecimal unitPrice) {
-        this.unitPrice = unitPrice;
-    }
-
-    public Integer getQuantity() {
-        return this.quantity;
-    }
-
     public InvoiceItem quantity(Integer quantity) {
         this.setQuantity(quantity);
         return this;
-    }
-
-    public void setQuantity(Integer quantity) {
-        this.quantity = quantity;
-    }
-
-    public BigDecimal getLineTotal() {
-        return this.lineTotal;
     }
 
     public InvoiceItem lineTotal(BigDecimal lineTotal) {
@@ -133,29 +93,9 @@ public class InvoiceItem implements Serializable {
         return this;
     }
 
-    public void setLineTotal(BigDecimal lineTotal) {
-        this.lineTotal = lineTotal;
-    }
-
-    public Invoice getInvoice() {
-        return this.invoice;
-    }
-
-    public void setInvoice(Invoice invoice) {
-        this.invoice = invoice;
-    }
-
     public InvoiceItem invoice(Invoice invoice) {
         this.setInvoice(invoice);
         return this;
-    }
-
-    public Product getProduct() {
-        return this.product;
-    }
-
-    public void setProduct(Product product) {
-        this.product = product;
     }
 
     public InvoiceItem product(Product product) {

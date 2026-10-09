@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
@@ -17,6 +19,8 @@ import vn.edu.uit.loyalty.domain.enumeration.Role;
 @Entity
 @Table(name = "user_account")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class UserAccount implements Serializable {
 
@@ -68,21 +72,9 @@ public class UserAccount implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public UserAccount id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getEmail() {
-        return this.email;
     }
 
     public UserAccount email(String email) {
@@ -90,25 +82,9 @@ public class UserAccount implements Serializable {
         return this;
     }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getPasswordHash() {
-        return this.passwordHash;
-    }
-
     public UserAccount passwordHash(String passwordHash) {
         this.setPasswordHash(passwordHash);
         return this;
-    }
-
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
-    }
-
-    public String getName() {
-        return this.name;
     }
 
     public UserAccount name(String name) {
@@ -116,25 +92,9 @@ public class UserAccount implements Serializable {
         return this;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public Role getRole() {
-        return this.role;
-    }
-
     public UserAccount role(Role role) {
         this.setRole(role);
         return this;
-    }
-
-    public void setRole(Role role) {
-        this.role = role;
-    }
-
-    public AccountStatus getStatus() {
-        return this.status;
     }
 
     public UserAccount status(AccountStatus status) {
@@ -142,25 +102,9 @@ public class UserAccount implements Serializable {
         return this;
     }
 
-    public void setStatus(AccountStatus status) {
-        this.status = status;
-    }
-
-    public Boolean getEmailVerified() {
-        return this.emailVerified;
-    }
-
     public UserAccount emailVerified(Boolean emailVerified) {
         this.setEmailVerified(emailVerified);
         return this;
-    }
-
-    public void setEmailVerified(Boolean emailVerified) {
-        this.emailVerified = emailVerified;
-    }
-
-    public Instant getCreatedAt() {
-        return this.createdAt;
     }
 
     public UserAccount createdAt(Instant createdAt) {
@@ -168,25 +112,9 @@ public class UserAccount implements Serializable {
         return this;
     }
 
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public Store getStore() {
-        return this.store;
-    }
-
-    public void setStore(Store store) {
-        this.store = store;
-    }
-
     public UserAccount store(Store store) {
         this.setStore(store);
         return this;
-    }
-
-    public Member getMember() {
-        return this.member;
     }
 
     public void setMember(Member member) {

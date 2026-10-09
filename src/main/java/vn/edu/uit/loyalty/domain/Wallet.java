@@ -6,6 +6,8 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -15,6 +17,8 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @Entity
 @Table(name = "wallet")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
+@Getter
+@Setter
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class Wallet implements Serializable {
 
@@ -46,21 +50,9 @@ public class Wallet implements Serializable {
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
-    public Long getId() {
-        return this.id;
-    }
-
     public Wallet id(Long id) {
         this.setId(id);
         return this;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public Integer getBalanceCache() {
-        return this.balanceCache;
     }
 
     public Wallet balanceCache(Integer balanceCache) {
@@ -68,42 +60,14 @@ public class Wallet implements Serializable {
         return this;
     }
 
-    public void setBalanceCache(Integer balanceCache) {
-        this.balanceCache = balanceCache;
-    }
-
-    public Long getVersion() {
-        return this.version;
-    }
-
     public Wallet version(Long version) {
         this.setVersion(version);
         return this;
     }
 
-    public void setVersion(Long version) {
-        this.version = version;
-    }
-
-    public Instant getUpdatedAt() {
-        return this.updatedAt;
-    }
-
     public Wallet updatedAt(Instant updatedAt) {
         this.setUpdatedAt(updatedAt);
         return this;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    public Member getMember() {
-        return this.member;
-    }
-
-    public void setMember(Member member) {
-        this.member = member;
     }
 
     public Wallet member(Member member) {

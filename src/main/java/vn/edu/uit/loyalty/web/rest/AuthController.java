@@ -121,7 +121,6 @@ public class AuthController {
         userAccount.setRole(Role.CUSTOMER);
         userAccount.setStatus(AccountStatus.ACTIVE);
         userAccount.setEmailVerified(false);
-        userAccount.setCreatedAt(Instant.now());
 
         userAccountRepository.save(userAccount);
     }
@@ -162,7 +161,7 @@ public class AuthController {
 
         if (userAccountDTO.getEmail() != null && !userAccount.getEmail().equalsIgnoreCase(userAccountDTO.getEmail())) {
             Optional<UserAccount> existing = userAccountRepository.findOneByEmailIgnoreCase(userAccountDTO.getEmail());
-            if (existing.isPresent() && !existing.get().getId().equals(userAccount.getId())) {
+            if (existing.isPresent() && !existing.orElseThrow().getId().equals(userAccount.getId())) {
                 throw new EmailAlreadyUsedException();
             }
             userAccount.setEmail(userAccountDTO.getEmail().toLowerCase());

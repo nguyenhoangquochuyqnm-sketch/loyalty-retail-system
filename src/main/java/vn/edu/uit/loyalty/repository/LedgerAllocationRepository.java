@@ -7,6 +7,5 @@ import vn.edu.uit.loyalty.domain.LedgerAllocation;
 /**
  * Spring Data JPA repository for the LedgerAllocation entity.
  */
-@SuppressWarnings("unused")
 @Repository
 public interface LedgerAllocationRepository extends JpaRepository<LedgerAllocation, Long>, JpaSpecificationExecutor<LedgerAllocation> {}

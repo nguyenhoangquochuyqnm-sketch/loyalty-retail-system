@@ -3,6 +3,7 @@ package vn.edu.uit.loyalty.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.time.Instant;
 import java.util.Locale;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -10,127 +11,120 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.uit.loyalty.IntegrationTest;
-import vn.edu.uit.loyalty.domain.User;
-import vn.edu.uit.loyalty.repository.UserRepository;
-import vn.edu.uit.loyalty.service.UserService;
+import vn.edu.uit.loyalty.domain.UserAccount;
+import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
+import vn.edu.uit.loyalty.domain.enumeration.Role;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.DomainUserDetailsService.UserAccountWithId;
 
 /**
- * Integrations tests for {@link DomainUserDetailsService}.
+ * Integration tests for {@link DomainUserDetailsService}.
  */
 @Transactional
 @IntegrationTest
 class DomainUserDetailsServiceIT {
 
-    private static final String USER_ONE_LOGIN = "test-user-one";
     private static final String USER_ONE_EMAIL = "test-user-one@localhost";
-    private static final String USER_TWO_LOGIN = "test-user-two";
     private static final String USER_TWO_EMAIL = "test-user-two@localhost";
-    private static final String USER_THREE_LOGIN = "test-user-three";
-    private static final String USER_THREE_EMAIL = "test-user-three@localhost";
+    private static final String USER_LOCKED_EMAIL = "test-user-locked@localhost";
 
     @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private UserService userService;
+    private UserAccountRepository userAccountRepository;
 
     @Autowired
     @Qualifier("userDetailsService")
     private UserDetailsService domainUserDetailsService;
 
-    public User getUserOne() {
-        User userOne = new User();
-        userOne.setLogin(USER_ONE_LOGIN);
-        userOne.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
-        userOne.setActivated(true);
-        userOne.setEmail(USER_ONE_EMAIL);
-        userOne.setFirstName("userOne");
-        userOne.setLastName("doe");
-        userOne.setLangKey("en");
-        return userOne;
+    private UserAccount userOne;
+
+    public UserAccount createUserOne() {
+        return new UserAccount()
+            .email(USER_ONE_EMAIL)
+            .passwordHash(RandomStringUtils.insecure().nextAlphanumeric(60))
+            .name("User One")
+            .role(Role.CUSTOMER)
+            .status(AccountStatus.ACTIVE)
+            .emailVerified(true)
+            .createdAt(Instant.now());
     }
 
-    public User getUserTwo() {
-        User userTwo = new User();
-        userTwo.setLogin(USER_TWO_LOGIN);
-        userTwo.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
-        userTwo.setActivated(true);
-        userTwo.setEmail(USER_TWO_EMAIL);
-        userTwo.setFirstName("userTwo");
-        userTwo.setLastName("doe");
-        userTwo.setLangKey("en");
-        return userTwo;
+    public UserAccount createUserTwo() {
+        return new UserAccount()
+            .email(USER_TWO_EMAIL)
+            .passwordHash(RandomStringUtils.insecure().nextAlphanumeric(60))
+            .name("User Two")
+            .role(Role.ADMIN)
+            .status(AccountStatus.ACTIVE)
+            .emailVerified(true)
+            .createdAt(Instant.now());
     }
 
-    public User getUserThree() {
-        User userThree = new User();
-        userThree.setLogin(USER_THREE_LOGIN);
-        userThree.setPassword(RandomStringUtils.insecure().nextAlphanumeric(60));
-        userThree.setActivated(false);
-        userThree.setEmail(USER_THREE_EMAIL);
-        userThree.setFirstName("userThree");
-        userThree.setLastName("doe");
-        userThree.setLangKey("en");
-        return userThree;
+    public UserAccount createUserLocked() {
+        return new UserAccount()
+            .email(USER_LOCKED_EMAIL)
+            .passwordHash(RandomStringUtils.insecure().nextAlphanumeric(60))
+            .name("User Locked")
+            .role(Role.CUSTOMER)
+            .status(AccountStatus.LOCKED)
+            .emailVerified(false)
+            .createdAt(Instant.now());
     }
 
     @BeforeEach
     void init() {
-        userRepository.save(getUserOne());
-        userRepository.save(getUserTwo());
-        userRepository.save(getUserThree());
+        userOne = userAccountRepository.saveAndFlush(createUserOne());
+        userAccountRepository.saveAndFlush(createUserTwo());
+        userAccountRepository.saveAndFlush(createUserLocked());
     }
 
     @AfterEach
     void cleanup() {
-        userService.deleteUser(USER_ONE_LOGIN);
-        userService.deleteUser(USER_TWO_LOGIN);
-        userService.deleteUser(USER_THREE_LOGIN);
+        userAccountRepository.deleteAll();
     }
 
     @Test
-    void assertThatUserCanBeFoundByLogin() {
-        UserDetails userDetails = domainUserDetailsService.loadUserByUsername(USER_ONE_LOGIN);
-        assertThat(userDetails).isNotNull();
-        assertThat(userDetails.getUsername()).isEqualTo(USER_ONE_LOGIN);
-    }
-
-    @Test
-    void assertThatUserCanBeFoundByLoginIgnoreCase() {
-        UserDetails userDetails = domainUserDetailsService.loadUserByUsername(USER_ONE_LOGIN.toUpperCase(Locale.ENGLISH));
-        assertThat(userDetails).isNotNull();
-        assertThat(userDetails.getUsername()).isEqualTo(USER_ONE_LOGIN);
-    }
-
-    @Test
-    void assertThatUserCanBeFoundByEmail() {
-        UserDetails userDetails = domainUserDetailsService.loadUserByUsername(USER_TWO_EMAIL);
-        assertThat(userDetails).isNotNull();
-        assertThat(userDetails.getUsername()).isEqualTo(USER_TWO_LOGIN);
-    }
-
-    @Test
-    void assertThatUserCanBeFoundByEmailIgnoreCase() {
-        UserDetails userDetails = domainUserDetailsService.loadUserByUsername(USER_TWO_EMAIL.toUpperCase(Locale.ENGLISH));
-        assertThat(userDetails).isNotNull();
-        assertThat(userDetails.getUsername()).isEqualTo(USER_TWO_LOGIN);
-    }
-
-    @Test
-    void assertThatEmailIsPrioritizedOverLogin() {
+    void assertThatUserAccountCanBeFoundByEmail() {
         UserDetails userDetails = domainUserDetailsService.loadUserByUsername(USER_ONE_EMAIL);
         assertThat(userDetails).isNotNull();
-        assertThat(userDetails.getUsername()).isEqualTo(USER_ONE_LOGIN);
+        assertThat(userDetails.getUsername()).isEqualTo(USER_ONE_EMAIL);
+        assertThat(userDetails.getAuthorities()).extracting(GrantedAuthority::getAuthority).containsExactly("ROLE_CUSTOMER");
+
+        assertThat(userDetails).isInstanceOf(UserAccountWithId.class);
+        UserAccountWithId userAccountWithId = (UserAccountWithId) userDetails;
+        assertThat(userAccountWithId.getId()).isEqualTo(userOne.getId());
     }
 
     @Test
-    void assertThatUserNotActivatedExceptionIsThrownForNotActivatedUsers() {
+    void assertThatUserAccountCanBeFoundByEmailIgnoreCase() {
+        UserDetails userDetails = domainUserDetailsService.loadUserByUsername(USER_ONE_EMAIL.toUpperCase(Locale.ROOT));
+        assertThat(userDetails).isNotNull();
+        assertThat(userDetails.getUsername()).isEqualTo(USER_ONE_EMAIL);
+    }
+
+    @Test
+    void assertThatAdminRoleIsMappedCorrectly() {
+        UserDetails userDetails = domainUserDetailsService.loadUserByUsername(USER_TWO_EMAIL);
+        assertThat(userDetails).isNotNull();
+        assertThat(userDetails.getAuthorities()).extracting(GrantedAuthority::getAuthority).containsExactly("ROLE_ADMIN");
+    }
+
+    @Test
+    void assertThatUserNotActivatedExceptionIsThrownForLockedUsers() {
         assertThatExceptionOfType(UserNotActivatedException.class).isThrownBy(() ->
-            domainUserDetailsService.loadUserByUsername(USER_THREE_LOGIN)
+            domainUserDetailsService.loadUserByUsername(USER_LOCKED_EMAIL)
+        );
+    }
+
+    @Test
+    void assertThatUsernameNotFoundExceptionIsThrownForNonExistingUsers() {
+        assertThatExceptionOfType(UsernameNotFoundException.class).isThrownBy(() ->
+            domainUserDetailsService.loadUserByUsername("non-existing@localhost")
         );
     }
 }

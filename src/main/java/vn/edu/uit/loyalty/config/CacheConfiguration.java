@@ -70,11 +70,6 @@ public class CacheConfiguration {
     @Bean
     public JCacheManagerCustomizer cacheManagerCustomizer(javax.cache.configuration.Configuration<Object, Object> jcacheConfiguration) {
         return cm -> {
-            createCache(cm, vn.edu.uit.loyalty.repository.UserRepository.USERS_BY_LOGIN_CACHE, jcacheConfiguration);
-            createCache(cm, vn.edu.uit.loyalty.repository.UserRepository.USERS_BY_EMAIL_CACHE, jcacheConfiguration);
-            createCache(cm, vn.edu.uit.loyalty.domain.User.class.getName(), jcacheConfiguration);
-            createCache(cm, vn.edu.uit.loyalty.domain.Authority.class.getName(), jcacheConfiguration);
-            createCache(cm, vn.edu.uit.loyalty.domain.User.class.getName() + ".authorities", jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.ProductCategory.class.getName(), jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.Product.class.getName(), jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.Store.class.getName(), jcacheConfiguration);

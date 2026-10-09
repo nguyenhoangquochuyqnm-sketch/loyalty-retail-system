@@ -7,6 +7,5 @@ import vn.edu.uit.loyalty.domain.ProductCategory;
 /**
  * Spring Data JPA repository for the ProductCategory entity.
  */
-@SuppressWarnings("unused")
 @Repository
 public interface ProductCategoryRepository extends JpaRepository<ProductCategory, Long>, JpaSpecificationExecutor<ProductCategory> {}

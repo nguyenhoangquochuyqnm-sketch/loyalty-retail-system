@@ -4,13 +4,18 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.security.Principal;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import tech.jhipster.config.JHipsterProperties;
 import vn.edu.uit.loyalty.config.SecurityConfiguration;
 import vn.edu.uit.loyalty.config.SecurityJwtConfiguration;
 import vn.edu.uit.loyalty.config.WebConfigurer;
 import vn.edu.uit.loyalty.management.SecurityMetersService;
-import vn.edu.uit.loyalty.web.rest.AuthenticateController;
 
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -25,8 +30,18 @@ import vn.edu.uit.loyalty.web.rest.AuthenticateController;
         SecurityConfiguration.class,
         SecurityJwtConfiguration.class,
         SecurityMetersService.class,
-        AuthenticateController.class,
+        AuthenticationIntegrationTest.AuthenticateController.class,
         JwtAuthenticationTestUtils.class,
     }
 )
-public @interface AuthenticationIntegrationTest {}
+public @interface AuthenticationIntegrationTest {
+    @RestController
+    @RequestMapping("/api")
+    class AuthenticateController {
+
+        @GetMapping("/authenticate")
+        public ResponseEntity<Void> isAuthenticated(Principal principal) {
+            return ResponseEntity.status(principal == null ? HttpStatus.UNAUTHORIZED : HttpStatus.NO_CONTENT).build();
+        }
+    }
+}

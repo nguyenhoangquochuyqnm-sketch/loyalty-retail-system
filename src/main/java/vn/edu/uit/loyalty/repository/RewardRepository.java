@@ -7,6 +7,5 @@ import vn.edu.uit.loyalty.domain.Reward;
 /**
  * Spring Data JPA repository for the Reward entity.
  */
-@SuppressWarnings("unused")
 @Repository
 public interface RewardRepository extends JpaRepository<Reward, Long>, JpaSpecificationExecutor<Reward> {}

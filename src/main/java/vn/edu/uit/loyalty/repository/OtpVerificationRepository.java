@@ -7,6 +7,5 @@ import vn.edu.uit.loyalty.domain.OtpVerification;
 /**
  * Spring Data JPA repository for the OtpVerification entity.
  */
-@SuppressWarnings("unused")
 @Repository
 public interface OtpVerificationRepository extends JpaRepository<OtpVerification, Long>, JpaSpecificationExecutor<OtpVerification> {}

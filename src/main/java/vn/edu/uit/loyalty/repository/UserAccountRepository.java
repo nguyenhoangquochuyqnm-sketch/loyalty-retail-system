@@ -14,6 +14,8 @@ import vn.edu.uit.loyalty.domain.UserAccount;
  */
 @Repository
 public interface UserAccountRepository extends JpaRepository<UserAccount, Long>, JpaSpecificationExecutor<UserAccount> {
+    Optional<UserAccount> findOneByEmailIgnoreCase(String email);
+
     default Optional<UserAccount> findOneWithEagerRelationships(Long id) {
         return this.findOneWithToOneRelationships(id);
     }

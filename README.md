@@ -1,12 +1,11 @@
 # Retail Loyalty & Reward Points Management System
 
-A web-based customer loyalty and reward points management system designed for retail chains — Graduation Thesis, University of Information Technology, Vietnam National University Ho Chi Minh City (UIT - VNU-HCM).
+A web-based customer loyalty and reward points management system designed for retail chains.
 
-|                |                                              |
-| -------------- | -------------------------------------------- |
-| **Author**     | Nguyen Hoang Quoc Huy — Student ID: 24520678 |
-| **Supervisor** | M.Sc. Vo Tuan Kiet                           |
-| **Status**     | 🚧 In Development                            |
+|            |                       |
+| ---------- | --------------------- |
+| **Author** | Nguyen Hoang Quoc Huy |
+| **Status** | 🚧 In Development     |
 
 ---
 
@@ -91,6 +90,7 @@ The platform enables retail store chains to manage customer loyalty programs: me
 ### Installation Steps
 
 **Yêu cầu trước khi bắt đầu:**
+
 - JDK 17
 - Node.js 20.x
 - Docker & Docker Compose

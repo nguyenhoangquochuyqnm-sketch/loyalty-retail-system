@@ -234,7 +234,6 @@ class WalletResourceIT {
             .andExpect(jsonPath("$.[*].updatedAt").value(hasItem(DEFAULT_UPDATED_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllWalletsWithEagerRelationshipsIsEnabled() throws Exception {
         when(walletServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -243,7 +242,6 @@ class WalletResourceIT {
         verify(walletServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllWalletsWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(walletServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

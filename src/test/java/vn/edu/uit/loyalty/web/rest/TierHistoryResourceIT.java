@@ -280,7 +280,6 @@ class TierHistoryResourceIT {
             .andExpect(jsonPath("$.[*].changedAt").value(hasItem(DEFAULT_CHANGED_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllTierHistoriesWithEagerRelationshipsIsEnabled() throws Exception {
         when(tierHistoryServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -289,7 +288,6 @@ class TierHistoryResourceIT {
         verify(tierHistoryServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllTierHistoriesWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(tierHistoryServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

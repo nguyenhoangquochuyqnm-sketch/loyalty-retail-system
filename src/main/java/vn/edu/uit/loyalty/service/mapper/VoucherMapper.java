@@ -15,7 +15,7 @@ import vn.edu.uit.loyalty.service.dto.VoucherDTO;
 /**
  * Mapper for the entity {@link Voucher} and its DTO {@link VoucherDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface VoucherMapper extends EntityMapper<VoucherDTO, Voucher> {
     @Mapping(target = "reward", source = "reward", qualifiedByName = "rewardName")
     @Mapping(target = "member", source = "member", qualifiedByName = "memberQrCode")

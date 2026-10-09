@@ -9,7 +9,7 @@ import vn.edu.uit.loyalty.service.dto.ProductCategoryDTO;
 /**
  * Mapper for the entity {@link EarningRule} and its DTO {@link EarningRuleDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface EarningRuleMapper extends EntityMapper<EarningRuleDTO, EarningRule> {
     @Mapping(target = "category", source = "category", qualifiedByName = "productCategoryName")
     EarningRuleDTO toDto(EarningRule s);

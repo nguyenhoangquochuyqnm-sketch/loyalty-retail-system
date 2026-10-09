@@ -11,7 +11,7 @@ import vn.edu.uit.loyalty.service.dto.TierHistoryDTO;
 /**
  * Mapper for the entity {@link TierHistory} and its DTO {@link TierHistoryDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface TierHistoryMapper extends EntityMapper<TierHistoryDTO, TierHistory> {
     @Mapping(target = "member", source = "member", qualifiedByName = "memberQrCode")
     @Mapping(target = "fromTier", source = "fromTier", qualifiedByName = "membershipTierName")

@@ -327,7 +327,6 @@ class UserAccountResourceIT {
             .andExpect(jsonPath("$.[*].createdAt").value(hasItem(DEFAULT_CREATED_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllUserAccountsWithEagerRelationshipsIsEnabled() throws Exception {
         when(userAccountServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -336,7 +335,6 @@ class UserAccountResourceIT {
         verify(userAccountServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllUserAccountsWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(userAccountServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

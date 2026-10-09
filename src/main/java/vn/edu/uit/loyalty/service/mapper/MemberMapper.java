@@ -11,7 +11,7 @@ import vn.edu.uit.loyalty.service.dto.UserAccountDTO;
 /**
  * Mapper for the entity {@link Member} and its DTO {@link MemberDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface MemberMapper extends EntityMapper<MemberDTO, Member> {
     @Mapping(target = "user", source = "user", qualifiedByName = "userAccountEmail")
     @Mapping(target = "tier", source = "tier", qualifiedByName = "membershipTierName")

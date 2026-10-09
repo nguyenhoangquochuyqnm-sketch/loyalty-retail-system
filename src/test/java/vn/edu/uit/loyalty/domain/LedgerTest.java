@@ -3,7 +3,6 @@ package vn.edu.uit.loyalty.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static vn.edu.uit.loyalty.domain.InvoiceTestSamples.*;
 import static vn.edu.uit.loyalty.domain.LedgerTestSamples.*;
-import static vn.edu.uit.loyalty.domain.LedgerTestSamples.*;
 import static vn.edu.uit.loyalty.domain.VoucherTestSamples.*;
 import static vn.edu.uit.loyalty.domain.WalletTestSamples.*;
 

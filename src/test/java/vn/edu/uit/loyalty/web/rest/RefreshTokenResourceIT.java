@@ -238,7 +238,6 @@ class RefreshTokenResourceIT {
             .andExpect(jsonPath("$.[*].revokedAt").value(hasItem(DEFAULT_REVOKED_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllRefreshTokensWithEagerRelationshipsIsEnabled() throws Exception {
         when(refreshTokenServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -247,7 +246,6 @@ class RefreshTokenResourceIT {
         verify(refreshTokenServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllRefreshTokensWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(refreshTokenServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

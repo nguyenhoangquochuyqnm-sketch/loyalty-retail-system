@@ -273,7 +273,6 @@ class ProductResourceIT {
             .andExpect(jsonPath("$.[*].status").value(hasItem(DEFAULT_STATUS.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllProductsWithEagerRelationshipsIsEnabled() throws Exception {
         when(productServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -282,7 +281,6 @@ class ProductResourceIT {
         verify(productServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllProductsWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(productServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

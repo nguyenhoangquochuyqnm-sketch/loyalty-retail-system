@@ -253,7 +253,6 @@ class MemberResourceIT {
             .andExpect(jsonPath("$.[*].createdAt").value(hasItem(DEFAULT_CREATED_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllMembersWithEagerRelationshipsIsEnabled() throws Exception {
         when(memberServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -262,7 +261,6 @@ class MemberResourceIT {
         verify(memberServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllMembersWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(memberServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

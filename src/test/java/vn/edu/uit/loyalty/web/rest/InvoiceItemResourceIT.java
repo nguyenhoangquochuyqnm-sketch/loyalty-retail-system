@@ -326,7 +326,6 @@ class InvoiceItemResourceIT {
             .andExpect(jsonPath("$.[*].lineTotal").value(hasItem(sameNumber(DEFAULT_LINE_TOTAL))));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllInvoiceItemsWithEagerRelationshipsIsEnabled() throws Exception {
         when(invoiceItemServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -335,7 +334,6 @@ class InvoiceItemResourceIT {
         verify(invoiceItemServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllInvoiceItemsWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(invoiceItemServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

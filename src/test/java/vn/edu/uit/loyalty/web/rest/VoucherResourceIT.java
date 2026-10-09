@@ -385,18 +385,16 @@ class VoucherResourceIT {
             .andExpect(jsonPath("$.[*].usedAt").value(hasItem(DEFAULT_USED_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllVouchersWithEagerRelationshipsIsEnabled() throws Exception {
-        when(voucherServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+        when(voucherServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl<>(new ArrayList<>()));
 
         restVoucherMockMvc.perform(get(ENTITY_API_URL + "?eagerload=true")).andExpect(status().isOk());
 
         verify(voucherServiceMock, times(1)).findAllWithEagerRelationships(any());
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllVouchersWithEagerRelationshipsIsNotEnabled() throws Exception {
-        when(voucherServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+        when(voucherServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl<>(new ArrayList<>()));
 
         restVoucherMockMvc.perform(get(ENTITY_API_URL + "?eagerload=false")).andExpect(status().isOk());
         verify(voucherRepositoryMock, times(1)).findAll(any(Pageable.class));

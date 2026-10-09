@@ -23,6 +23,7 @@ import tech.jhipster.config.JHipsterProperties;
 public class CacheConfiguration {
 
     @Bean
+    @SuppressWarnings("deprecation")
     public javax.cache.configuration.Configuration<Object, Object> jcacheConfiguration(JHipsterProperties jHipsterProperties) {
         MutableConfiguration<Object, Object> jcacheConfig = new MutableConfiguration<>();
 

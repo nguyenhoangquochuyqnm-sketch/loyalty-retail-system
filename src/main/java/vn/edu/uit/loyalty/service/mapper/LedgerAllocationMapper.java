@@ -9,7 +9,7 @@ import vn.edu.uit.loyalty.service.dto.LedgerDTO;
 /**
  * Mapper for the entity {@link LedgerAllocation} and its DTO {@link LedgerAllocationDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface LedgerAllocationMapper extends EntityMapper<LedgerAllocationDTO, LedgerAllocation> {
     @Mapping(target = "spendLedger", source = "spendLedger", qualifiedByName = "ledgerId")
     @Mapping(target = "earnLedger", source = "earnLedger", qualifiedByName = "ledgerId")

@@ -9,7 +9,7 @@ import vn.edu.uit.loyalty.service.dto.UserAccountDTO;
 /**
  * Mapper for the entity {@link UserAccount} and its DTO {@link UserAccountDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface UserAccountMapper extends EntityMapper<UserAccountDTO, UserAccount> {
     @Mapping(target = "store", source = "store", qualifiedByName = "storeName")
     UserAccountDTO toDto(UserAccount s);

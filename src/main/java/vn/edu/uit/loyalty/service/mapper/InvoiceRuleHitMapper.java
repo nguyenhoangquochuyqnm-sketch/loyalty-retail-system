@@ -11,7 +11,7 @@ import vn.edu.uit.loyalty.service.dto.InvoiceRuleHitDTO;
 /**
  * Mapper for the entity {@link InvoiceRuleHit} and its DTO {@link InvoiceRuleHitDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface InvoiceRuleHitMapper extends EntityMapper<InvoiceRuleHitDTO, InvoiceRuleHit> {
     @Mapping(target = "invoice", source = "invoice", qualifiedByName = "invoiceInvoiceNo")
     @Mapping(target = "rule", source = "rule", qualifiedByName = "earningRuleName")

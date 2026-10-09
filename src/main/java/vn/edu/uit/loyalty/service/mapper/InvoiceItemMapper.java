@@ -11,7 +11,7 @@ import vn.edu.uit.loyalty.service.dto.ProductDTO;
 /**
  * Mapper for the entity {@link InvoiceItem} and its DTO {@link InvoiceItemDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface InvoiceItemMapper extends EntityMapper<InvoiceItemDTO, InvoiceItem> {
     @Mapping(target = "invoice", source = "invoice", qualifiedByName = "invoiceInvoiceNo")
     @Mapping(target = "product", source = "product", qualifiedByName = "productCode")

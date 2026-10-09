@@ -252,7 +252,6 @@ class InvoiceRuleHitResourceIT {
             .andExpect(jsonPath("$.[*].rawPoints").value(hasItem(sameNumber(DEFAULT_RAW_POINTS))));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllInvoiceRuleHitsWithEagerRelationshipsIsEnabled() throws Exception {
         when(invoiceRuleHitServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -261,7 +260,6 @@ class InvoiceRuleHitResourceIT {
         verify(invoiceRuleHitServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllInvoiceRuleHitsWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(invoiceRuleHitServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

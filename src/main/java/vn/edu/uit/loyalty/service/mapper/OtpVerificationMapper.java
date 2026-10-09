@@ -7,5 +7,5 @@ import vn.edu.uit.loyalty.service.dto.OtpVerificationDTO;
 /**
  * Mapper for the entity {@link OtpVerification} and its DTO {@link OtpVerificationDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface OtpVerificationMapper extends EntityMapper<OtpVerificationDTO, OtpVerification> {}

@@ -261,7 +261,6 @@ class IdempotencyKeyResourceIT {
             .andExpect(jsonPath("$.[*].expiresAt").value(hasItem(DEFAULT_EXPIRES_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllIdempotencyKeysWithEagerRelationshipsIsEnabled() throws Exception {
         when(idempotencyKeyServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -270,7 +269,6 @@ class IdempotencyKeyResourceIT {
         verify(idempotencyKeyServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllIdempotencyKeysWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(idempotencyKeyServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

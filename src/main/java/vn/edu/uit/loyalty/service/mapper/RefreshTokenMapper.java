@@ -9,7 +9,7 @@ import vn.edu.uit.loyalty.service.dto.UserAccountDTO;
 /**
  * Mapper for the entity {@link RefreshToken} and its DTO {@link RefreshTokenDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface RefreshTokenMapper extends EntityMapper<RefreshTokenDTO, RefreshToken> {
     @Mapping(target = "user", source = "user", qualifiedByName = "userAccountEmail")
     RefreshTokenDTO toDto(RefreshToken s);

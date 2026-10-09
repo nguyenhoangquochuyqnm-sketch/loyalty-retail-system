@@ -9,7 +9,7 @@ import vn.edu.uit.loyalty.service.dto.ProductDTO;
 /**
  * Mapper for the entity {@link Product} and its DTO {@link ProductDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface ProductMapper extends EntityMapper<ProductDTO, Product> {
     @Mapping(target = "category", source = "category", qualifiedByName = "productCategoryName")
     ProductDTO toDto(Product s);

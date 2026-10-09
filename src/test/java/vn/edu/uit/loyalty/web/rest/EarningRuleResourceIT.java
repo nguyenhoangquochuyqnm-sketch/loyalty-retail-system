@@ -275,18 +275,16 @@ class EarningRuleResourceIT {
             .andExpect(jsonPath("$.[*].version").value(hasItem(DEFAULT_VERSION.intValue())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllEarningRulesWithEagerRelationshipsIsEnabled() throws Exception {
-        when(earningRuleServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+        when(earningRuleServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl<>(new ArrayList<>()));
 
         restEarningRuleMockMvc.perform(get(ENTITY_API_URL + "?eagerload=true")).andExpect(status().isOk());
 
         verify(earningRuleServiceMock, times(1)).findAllWithEagerRelationships(any());
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllEarningRulesWithEagerRelationshipsIsNotEnabled() throws Exception {
-        when(earningRuleServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+        when(earningRuleServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl<>(new ArrayList<>()));
 
         restEarningRuleMockMvc.perform(get(ENTITY_API_URL + "?eagerload=false")).andExpect(status().isOk());
         verify(earningRuleRepositoryMock, times(1)).findAll(any(Pageable.class));

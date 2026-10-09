@@ -9,7 +9,7 @@ import vn.edu.uit.loyalty.service.dto.MemberDTO;
 /**
  * Mapper for the entity {@link IdempotencyKey} and its DTO {@link IdempotencyKeyDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface IdempotencyKeyMapper extends EntityMapper<IdempotencyKeyDTO, IdempotencyKey> {
     @Mapping(target = "member", source = "member", qualifiedByName = "memberQrCode")
     IdempotencyKeyDTO toDto(IdempotencyKey s);

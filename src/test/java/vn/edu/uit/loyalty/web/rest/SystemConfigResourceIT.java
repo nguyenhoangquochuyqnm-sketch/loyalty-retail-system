@@ -227,7 +227,6 @@ class SystemConfigResourceIT {
             .andExpect(jsonPath("$.[*].updatedAt").value(hasItem(DEFAULT_UPDATED_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllSystemConfigsWithEagerRelationshipsIsEnabled() throws Exception {
         when(systemConfigServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 
@@ -236,7 +235,6 @@ class SystemConfigResourceIT {
         verify(systemConfigServiceMock, times(1)).findAllWithEagerRelationships();
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllSystemConfigsWithEagerRelationshipsIsNotEnabled() throws Exception {
         when(systemConfigServiceMock.findAllWithEagerRelationships()).thenReturn(new ArrayList<>());
 

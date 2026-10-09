@@ -31,7 +31,6 @@ import tools.jackson.databind.ObjectMapper;
 import vn.edu.uit.loyalty.IntegrationTest;
 import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.Ledger;
-import vn.edu.uit.loyalty.domain.Ledger;
 import vn.edu.uit.loyalty.domain.Voucher;
 import vn.edu.uit.loyalty.domain.Wallet;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
@@ -267,18 +266,16 @@ class LedgerResourceIT {
             .andExpect(jsonPath("$.[*].createdAt").value(hasItem(DEFAULT_CREATED_AT.toString())));
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllLedgersWithEagerRelationshipsIsEnabled() throws Exception {
-        when(ledgerServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+        when(ledgerServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl<>(new ArrayList<>()));
 
         restLedgerMockMvc.perform(get(ENTITY_API_URL + "?eagerload=true")).andExpect(status().isOk());
 
         verify(ledgerServiceMock, times(1)).findAllWithEagerRelationships(any());
     }
 
-    @SuppressWarnings({ "unchecked" })
     void getAllLedgersWithEagerRelationshipsIsNotEnabled() throws Exception {
-        when(ledgerServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+        when(ledgerServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl<>(new ArrayList<>()));
 
         restLedgerMockMvc.perform(get(ENTITY_API_URL + "?eagerload=false")).andExpect(status().isOk());
         verify(ledgerRepositoryMock, times(1)).findAll(any(Pageable.class));

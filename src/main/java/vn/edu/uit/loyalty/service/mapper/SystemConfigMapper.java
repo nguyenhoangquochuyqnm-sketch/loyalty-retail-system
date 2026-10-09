@@ -9,7 +9,7 @@ import vn.edu.uit.loyalty.service.dto.UserAccountDTO;
 /**
  * Mapper for the entity {@link SystemConfig} and its DTO {@link SystemConfigDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface SystemConfigMapper extends EntityMapper<SystemConfigDTO, SystemConfig> {
     @Mapping(target = "updatedBy", source = "updatedBy", qualifiedByName = "userAccountEmail")
     SystemConfigDTO toDto(SystemConfig s);

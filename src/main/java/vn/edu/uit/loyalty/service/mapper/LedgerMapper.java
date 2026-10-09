@@ -15,7 +15,7 @@ import vn.edu.uit.loyalty.service.dto.WalletDTO;
 /**
  * Mapper for the entity {@link Ledger} and its DTO {@link LedgerDTO}.
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface LedgerMapper extends EntityMapper<LedgerDTO, Ledger> {
     @Mapping(target = "wallet", source = "wallet", qualifiedByName = "walletId")
     @Mapping(target = "invoice", source = "invoice", qualifiedByName = "invoiceInvoiceNo")

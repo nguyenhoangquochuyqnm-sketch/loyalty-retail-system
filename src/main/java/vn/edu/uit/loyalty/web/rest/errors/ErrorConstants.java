@@ -1,17 +1,31 @@
 package vn.edu.uit.loyalty.web.rest.errors;
 
-import java.net.URI;
-
+/**
+ * Application-wide error code constants.
+ *
+ * <p>
+ * These are machine-readable codes used in the standard error response format:
+ *
+ * <pre>{@code { "error": { "code": "VALIDATION_FAILED", ... } } }</pre>
+ */
 public final class ErrorConstants {
 
-    public static final String ERR_CONCURRENCY_FAILURE = "error.concurrencyFailure";
-    public static final String ERR_VALIDATION = "error.validation";
-    public static final String PROBLEM_BASE_URL = "https://www.jhipster.tech/problem";
-    public static final URI DEFAULT_TYPE = URI.create(PROBLEM_BASE_URL + "/problem-with-message");
-    public static final URI CONSTRAINT_VIOLATION_TYPE = URI.create(PROBLEM_BASE_URL + "/constraint-violation");
-    public static final URI INVALID_PASSWORD_TYPE = URI.create(PROBLEM_BASE_URL + "/invalid-password");
-    public static final URI EMAIL_ALREADY_USED_TYPE = URI.create(PROBLEM_BASE_URL + "/email-already-used");
-    public static final URI LOGIN_ALREADY_USED_TYPE = URI.create(PROBLEM_BASE_URL + "/login-already-used");
+    // ── Validation / Constraint ──────────────────────────────────
+    public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
+    public static final String CONCURRENCY_FAILURE = "CONCURRENCY_FAILURE";
+
+    // ── Authentication / Authorization ───────────────────────────
+    public static final String ACCESS_DENIED = "ACCESS_DENIED";
+    public static final String BAD_CREDENTIALS = "BAD_CREDENTIALS";
+    public static final String INVALID_PASSWORD = "INVALID_PASSWORD";
+    public static final String ACCOUNT_UNVERIFIED = "ACCOUNT_UNVERIFIED";
+
+    // ── User Management ─────────────────────────────────────────
+    public static final String LOGIN_ALREADY_USED = "LOGIN_ALREADY_USED";
+    public static final String EMAIL_ALREADY_USED = "EMAIL_ALREADY_USED";
+
+    // ── HTTP Status Codes ─────────────────────────────────────────
+    public static final String NOT_FOUND = "NOT_FOUND";
 
     private ErrorConstants() {}
 }

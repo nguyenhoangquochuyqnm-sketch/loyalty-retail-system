@@ -6,20 +6,22 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-/**
- * A RefreshToken.
- */
 @Entity
 @Table(name = "refresh_token")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class RefreshToken implements Serializable {
 
     @Serial
@@ -47,35 +49,6 @@ public class RefreshToken implements Serializable {
     @JsonIgnoreProperties(value = { "store", "member" }, allowSetters = true)
     private UserAccount user;
 
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public RefreshToken id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public RefreshToken tokenHash(String tokenHash) {
-        this.setTokenHash(tokenHash);
-        return this;
-    }
-
-    public RefreshToken expiresAt(Instant expiresAt) {
-        this.setExpiresAt(expiresAt);
-        return this;
-    }
-
-    public RefreshToken revokedAt(Instant revokedAt) {
-        this.setRevokedAt(revokedAt);
-        return this;
-    }
-
-    public RefreshToken user(UserAccount userAccount) {
-        this.setUser(userAccount);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
-
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -89,7 +62,6 @@ public class RefreshToken implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
     }
 
@@ -97,10 +69,10 @@ public class RefreshToken implements Serializable {
     @Override
     public String toString() {
         return "RefreshToken{" +
-            "id=" + getId() +
-            ", tokenHash='" + getTokenHash() + "'" +
-            ", expiresAt='" + getExpiresAt() + "'" +
-            ", revokedAt='" + getRevokedAt() + "'" +
-            "}";
+                "id=" + getId() +
+                ", tokenHash='" + getTokenHash() + "'" +
+                ", expiresAt='" + getExpiresAt() + "'" +
+                ", revokedAt='" + getRevokedAt() + "'" +
+                "}";
     }
 }

@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -31,25 +32,17 @@ public class MailService {
 
     private static final String BASE_URL = "baseUrl";
 
-    private final JHipsterProperties jHipsterProperties;
+    @Autowired
+    private JHipsterProperties jHipsterProperties;
 
-    private final JavaMailSender javaMailSender;
+    @Autowired
+    private JavaMailSender javaMailSender;
 
-    private final MessageSource messageSource;
+    @Autowired
+    private MessageSource messageSource;
 
-    private final SpringTemplateEngine templateEngine;
-
-    public MailService(
-        JHipsterProperties jHipsterProperties,
-        JavaMailSender javaMailSender,
-        MessageSource messageSource,
-        SpringTemplateEngine templateEngine
-    ) {
-        this.jHipsterProperties = jHipsterProperties;
-        this.javaMailSender = javaMailSender;
-        this.messageSource = messageSource;
-        this.templateEngine = templateEngine;
-    }
+    @Autowired
+    private SpringTemplateEngine templateEngine;
 
     @Async
     public void sendEmail(String to, String subject, String content, boolean isMultipart, boolean isHtml) {
@@ -101,20 +94,36 @@ public class MailService {
     }
 
     @Async
-    public void sendActivationEmail(UserAccount user) {
-        LOG.debug("Sending activation email to '{}'", user.getEmail());
-        sendEmailFromTemplateSync(user, "mail/activationEmail", "email.activation.title");
+    public void sendOtpEmail(String to, String name, String otpCode) {
+        LOG.debug("Sending OTP email to '{}'", to);
+        String subject = "Your Verification Code";
+        String content = """
+        <p>Dear %s,</p>
+        <p>Your verification code is: <strong style="font-size: 20px; letter-spacing: 2px;">%s</strong></p>
+        <p>This code will expire in 5 minutes.</p>
+        <p>If you did not request this code, please ignore this email.</p>
+        """.formatted(name != null ? name : "Customer", otpCode);
+        sendEmail(to, subject, content, false, true);
     }
 
-    @Async
-    public void sendCreationEmail(UserAccount user) {
-        LOG.debug("Sending creation email to '{}'", user.getEmail());
-        sendEmailFromTemplateSync(user, "mail/creationEmail", "email.activation.title");
-    }
+    // @Async
+    // public void sendActivationEmail(UserAccount user) {
+    // LOG.debug("Sending activation email to '{}'", user.getEmail());
+    // sendEmailFromTemplateSync(user, "mail/activationEmail",
+    // "email.activation.title");
+    // }
 
-    @Async
-    public void sendPasswordResetMail(UserAccount user) {
-        LOG.debug("Sending password reset email to '{}'", user.getEmail());
-        sendEmailFromTemplateSync(user, "mail/passwordResetEmail", "email.reset.title");
-    }
+    // @Async
+    // public void sendCreationEmail(UserAccount user) {
+    // LOG.debug("Sending creation email to '{}'", user.getEmail());
+    // sendEmailFromTemplateSync(user, "mail/creationEmail",
+    // "email.activation.title");
+    // }
+
+    // @Async
+    // public void sendPasswordResetMail(UserAccount user) {
+    // LOG.debug("Sending password reset email to '{}'", user.getEmail());
+    // sendEmailFromTemplateSync(user, "mail/passwordResetEmail",
+    // "email.reset.title");
+    // }
 }

@@ -1,0 +1,21 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Run: LoyaltySystemApp",
+            "request": "launch",
+            "mainClass": "vn.edu.uit.loyalty.LoyaltySystemApp",
+            "projectName": "loyalty-system",
+            "preLaunchTask": "mvn:compile"
+        },
+        {
+            "type": "java",
+            "name": "Debug: LoyaltySystemApp",
+            "request": "launch",
+            "mainClass": "vn.edu.uit.loyalty.LoyaltySystemApp",
+            "projectName": "loyalty-system",
+            "preLaunchTask": "mvn:compile"
+        }
+    ]
+}

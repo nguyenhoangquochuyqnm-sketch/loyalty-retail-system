@@ -49,6 +49,10 @@ public class RefreshToken implements Serializable {
     @JsonIgnoreProperties(value = { "store", "member" }, allowSetters = true)
     private UserAccount user;
 
+    public boolean isExpired() {
+        return expiresAt != null && expiresAt.isBefore(Instant.now());
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {

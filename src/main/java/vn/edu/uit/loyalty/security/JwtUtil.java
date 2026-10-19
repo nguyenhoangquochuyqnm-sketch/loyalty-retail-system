@@ -1,0 +1,87 @@
+package vn.edu.uit.loyalty.security;
+
+import static vn.edu.uit.loyalty.security.SecurityUtils.JWT_ALGORITHM;
+import static vn.edu.uit.loyalty.security.SecurityUtils.MEMBER_ID_CLAIM;
+import static vn.edu.uit.loyalty.security.SecurityUtils.ROLE_CLAIM;
+import static vn.edu.uit.loyalty.security.SecurityUtils.STORE_ID_CLAIM;
+import static vn.edu.uit.loyalty.security.SecurityUtils.USER_ID_CLAIM;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.stereotype.Component;
+import vn.edu.uit.loyalty.domain.UserAccount;
+import vn.edu.uit.loyalty.domain.enumeration.Role;
+import vn.edu.uit.loyalty.security.UserAccountDetailsService.UserAccountDetails;
+
+/**
+ * Utility class for JWT token operations.
+ */
+@Component
+public class JwtUtil {
+
+    private final JwtEncoder jwtEncoder;
+    private final long tokenValidityInSeconds;
+
+    public JwtUtil(
+        JwtEncoder jwtEncoder,
+        @Value("${jhipster.security.authentication.jwt.token-validity-in-seconds:0}") long tokenValidityInSeconds
+    ) {
+        this.jwtEncoder = jwtEncoder;
+        this.tokenValidityInSeconds = tokenValidityInSeconds;
+    }
+
+    public long getTokenValidityInSeconds() {
+        return this.tokenValidityInSeconds;
+    }
+
+    public String createAccessToken(Long userId, String email, Role role, Long memberId, Long storeId) {
+        JwtClaimsSet.Builder builder = JwtClaimsSet.builder()
+            .issuedAt(Instant.now())
+            .expiresAt(Instant.now().plus(this.tokenValidityInSeconds, ChronoUnit.SECONDS))
+            .subject(email);
+
+        if (userId != null) {
+            builder.claim(USER_ID_CLAIM, userId);
+        }
+        if (memberId != null) {
+            builder.claim(MEMBER_ID_CLAIM, memberId);
+        }
+        if (storeId != null) {
+            builder.claim(STORE_ID_CLAIM, storeId);
+        }
+        if (role != null) {
+            builder.claim(ROLE_CLAIM, role.name());
+        }
+
+        JwsHeader jwsHeader = JwsHeader.with(JWT_ALGORITHM).build();
+
+        return this.jwtEncoder.encode(JwtEncoderParameters.from(jwsHeader, builder.build())).getTokenValue();
+    }
+
+    public String createAccessToken(UserAccount userAccount) {
+        if (userAccount == null) {
+            return null;
+        }
+        Long memberId = userAccount.getMember() != null ? userAccount.getMember().getId() : null;
+        Long storeId = userAccount.getStore() != null ? userAccount.getStore().getId() : null;
+        return this.createAccessToken(userAccount.getId(), userAccount.getEmail(), userAccount.getRole(), memberId, storeId);
+    }
+
+    public String createAccessToken(UserAccountDetails userDetails) {
+        if (userDetails == null) {
+            return null;
+        }
+        return this.createAccessToken(
+            userDetails.getId(),
+            userDetails.getUsername(),
+            userDetails.getRole(),
+            userDetails.getMemberId(),
+            userDetails.getStoreId()
+        );
+    }
+}

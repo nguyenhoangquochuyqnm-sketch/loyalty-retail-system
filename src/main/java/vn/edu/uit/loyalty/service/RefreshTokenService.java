@@ -8,21 +8,22 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.RefreshToken;
 import vn.edu.uit.loyalty.domain.UserAccount;
+import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.RefreshTokenRepository;
-import vn.edu.uit.loyalty.service.dto.RefreshTokenDTO;
-import vn.edu.uit.loyalty.service.mapper.RefreshTokenMapper;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.JwtUtil;
+import vn.edu.uit.loyalty.security.UserNotActivatedException;
+import vn.edu.uit.loyalty.service.dto.response.LoginResponseDTO;
 
 @Service
 @Transactional
@@ -36,7 +37,75 @@ public class RefreshTokenService {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Autowired
-    private RefreshTokenMapper refreshTokenMapper;
+    private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private JwtUtil jwtUtil;
+
+    /**
+     * 1. Issue: generates random token, stores SHA-256 hash, returns raw token to
+     * client.
+     */
+    public String createRefreshToken(String email) {
+        String rawToken = this.generateRandomToken();
+        String tokenHash = this.hashToken(rawToken);
+
+        UserAccount userAccount = this.userAccountRepository
+            .findOneByEmailIgnoreCase(email)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User account not found"));
+
+        RefreshToken refreshToken = RefreshToken.builder()
+            .user(userAccount)
+            .tokenHash(tokenHash)
+            .expiresAt(Instant.now().plus(REFRESH_TOKEN_VALIDITY_DAYS, ChronoUnit.DAYS))
+            .revokedAt(null)
+            .build();
+        refreshTokenRepository.save(refreshToken);
+        return rawToken;
+    }
+
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public LoginResponseDTO verifyRefreshToken(String rawToken) {
+        String tokenHash = this.hashToken(rawToken);
+        RefreshToken refreshToken = refreshTokenRepository.findByTokenHash(tokenHash).orElseThrow(InvalidTokenException::new);
+
+        if (refreshToken.isExpired()) throw new InvalidTokenException();
+
+        int revokeResult = this.refreshTokenRepository.revokeIfActive(refreshToken.getId(), Instant.now());
+        if (revokeResult == 0) // token is already used or revoked
+        throw new InvalidTokenException();
+
+        UserAccount user = refreshToken.getUser();
+        if (user == null || !user.isActivated()) {
+            throw new UserNotActivatedException("User account " + user.getEmail() + " is not active");
+        }
+
+        if (user.getStore() != null && user.getStore().getStatus() != StoreStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "STORE_INACTIVE");
+        }
+
+        LoginResponseDTO dto = new LoginResponseDTO();
+        dto.setAccessToken(this.jwtUtil.createAccessToken(user));
+        dto.setRefreshToken(this.issueToken(user));
+        dto.setRole(user.getRole());
+        dto.setExpiresIn((int) this.jwtUtil.getTokenValidityInSeconds());
+        return dto;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Helpers
+    // ──────────────────────────────────────────────────────────────
+    private String issueToken(UserAccount user) {
+        String raw = this.generateRandomToken();
+        this.refreshTokenRepository.save(
+            RefreshToken.builder()
+                .user(user)
+                .tokenHash(this.hashToken(raw))
+                .expiresAt(Instant.now().plus(REFRESH_TOKEN_VALIDITY_DAYS, ChronoUnit.DAYS))
+                .build()
+        );
+        return raw;
+    }
 
     private String generateRandomToken() {
         byte[] bytes = new byte[32]; // 256 bits
@@ -52,70 +121,6 @@ public class RefreshTokenService {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 algorithm not available", e);
         }
-    }
-
-    /**
-     * 1. Issue: generates random token, stores SHA-256 hash, returns raw token to
-     * client.
-     */
-    public String createRefreshToken(UserAccount user) {
-        String rawToken = this.generateRandomToken();
-        String tokenHash = this.hashToken(rawToken);
-        RefreshToken refreshToken = RefreshToken.builder()
-            .user(user)
-            .tokenHash(tokenHash)
-            .expiresAt(Instant.now().plus(REFRESH_TOKEN_VALIDITY_DAYS, ChronoUnit.DAYS))
-            .revokedAt(null)
-            .build();
-        refreshTokenRepository.save(refreshToken);
-        return rawToken;
-    }
-
-    public RefreshTokenDTO save(RefreshTokenDTO refreshTokenDTO) {
-        LOG.debug("Request to save RefreshToken : {}", refreshTokenDTO);
-        RefreshToken refreshToken = refreshTokenMapper.toEntity(refreshTokenDTO);
-        refreshToken = refreshTokenRepository.save(refreshToken);
-        return refreshTokenMapper.toDto(refreshToken);
-    }
-
-    public RefreshTokenDTO update(RefreshTokenDTO refreshTokenDTO) {
-        LOG.debug("Request to update RefreshToken : {}", refreshTokenDTO);
-        RefreshToken refreshToken = refreshTokenMapper.toEntity(refreshTokenDTO);
-        refreshToken = refreshTokenRepository.save(refreshToken);
-        return refreshTokenMapper.toDto(refreshToken);
-    }
-
-    public Optional<RefreshTokenDTO> partialUpdate(RefreshTokenDTO refreshTokenDTO) {
-        LOG.debug("Request to partially update RefreshToken : {}", refreshTokenDTO);
-
-        return refreshTokenRepository
-            .findById(refreshTokenDTO.getId())
-            .map(existingRefreshToken -> {
-                refreshTokenMapper.partialUpdate(existingRefreshToken, refreshTokenDTO);
-
-                return existingRefreshToken;
-            })
-            .map(refreshTokenRepository::save)
-            .map(refreshTokenMapper::toDto);
-    }
-
-    public List<RefreshTokenDTO> findAllWithEagerRelationships() {
-        return refreshTokenRepository
-            .findAllWithEagerRelationships()
-            .stream()
-            .map(refreshTokenMapper::toDto)
-            .collect(Collectors.toCollection(LinkedList::new));
-    }
-
-    @Transactional(readOnly = true)
-    public Optional<RefreshTokenDTO> findOne(Long id) {
-        LOG.debug("Request to get RefreshToken : {}", id);
-        return refreshTokenRepository.findOneWithEagerRelationships(id).map(refreshTokenMapper::toDto);
-    }
-
-    public void delete(Long id) {
-        LOG.debug("Request to delete RefreshToken : {}", id);
-        refreshTokenRepository.deleteById(id);
     }
 
     /**

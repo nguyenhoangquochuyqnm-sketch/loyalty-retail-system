@@ -1,5 +1,6 @@
 package vn.edu.uit.loyalty.service;
 
+import jakarta.validation.Valid;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -26,6 +27,7 @@ import vn.edu.uit.loyalty.repository.OtpVerificationRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.service.dto.request.RegisterRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.ResendOtpRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.VerifyOtpRequestDTO;
 
 @Service
@@ -63,40 +65,42 @@ public class OtpVerificationService {
         return String.format("%06d", otp);
     }
 
-    public void createOtpVerification(RegisterRequestDTO registrationDTO) {
+    public void createOtpVerification(String email, String name, String password) {
         String otpCode = generateOtp();
-        LOG.info("=== [DEV] OTP Code for {}: {} ===", registrationDTO.getEmail(), otpCode);
+        LOG.info("=== [DEV] OTP Code for {}: {} ===", email, otpCode);
         String otpHash = passwordEncoder.encode(otpCode);
 
-        Optional<OtpVerification> otpVerificationOptional = this.otpVerificationRepository.findByEmailIgnoreCase(
-            registrationDTO.getEmail()
-        );
+        Optional<OtpVerification> otpVerificationOptional = this.otpVerificationRepository.findByEmailIgnoreCase(email);
 
         if (otpVerificationOptional.isPresent()) {
             OtpVerification otpVerification = otpVerificationOptional.get();
-            otpVerification.setName(registrationDTO.getName());
-            otpVerification.setPasswordHash(passwordEncoder.encode(registrationDTO.getPassword()));
+            if (name != null) {
+                otpVerification.setName(name);
+            }
+            if (password != null) {
+                otpVerification.setPasswordHash(passwordEncoder.encode(password));
+            }
             otpVerification.setOtpHash(otpHash);
             otpVerification.setAttempts(0);
             otpVerification.setExpiresAt(Instant.now().plus(5, ChronoUnit.MINUTES));
             this.otpVerificationRepository.save(otpVerification);
 
-            LOG.info("Updated OTP verification for email: {}", registrationDTO.getEmail());
+            LOG.info("Updated OTP verification for email: {}", email);
         } else {
             OtpVerification otpVerification = OtpVerification.builder()
-                .email(registrationDTO.getEmail())
-                .name(registrationDTO.getName())
-                .passwordHash(passwordEncoder.encode(registrationDTO.getPassword()))
+                .email(email)
+                .name(name)
+                .passwordHash(passwordEncoder.encode(password))
                 .otpHash(otpHash)
                 .attempts(0)
                 .expiresAt(Instant.now().plus(5, ChronoUnit.MINUTES))
                 .build();
             this.otpVerificationRepository.save(otpVerification);
 
-            LOG.info("Created OTP verification for email: {}", registrationDTO.getEmail());
+            LOG.info("Created OTP verification for email: {}", email);
         }
 
-        mailService.sendOtpEmail(registrationDTO.getEmail(), registrationDTO.getName(), otpCode);
+        mailService.sendOtpEmail(email, name, otpCode);
     }
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
@@ -159,5 +163,10 @@ public class OtpVerificationService {
         this.walletRepository.save(wallet);
 
         return new RegistationResult(userAccount, member);
+    }
+
+    public void resendOtpVerification(ResendOtpRequestDTO resendOtpRequestDTO) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'resendOtpVerification'");
     }
 }

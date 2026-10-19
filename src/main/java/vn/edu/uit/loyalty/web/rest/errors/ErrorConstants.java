@@ -26,6 +26,7 @@ public final class ErrorConstants {
 
     // ── HTTP Status Codes ─────────────────────────────────────────
     public static final String NOT_FOUND = "NOT_FOUND";
+    public static final String INVALID_TOKEN = "INVALID_TOKEN";
 
     private ErrorConstants() {}
 }

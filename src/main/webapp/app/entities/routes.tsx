@@ -18,7 +18,6 @@ import ProductCategory from './product-category';
 import Store from './store';
 import TierHistory from './tier-history';
 import UserAccount from './user-account';
-import RefreshToken from './refresh-token';
 import Voucher from './voucher';
 import Wallet from './wallet';
 import Reward from './reward';
@@ -36,7 +35,6 @@ export default () => {
         <Route path="/product/*" element={<Product />} />
         <Route path="/store/*" element={<Store />} />
         <Route path="/user-account/*" element={<UserAccount />} />
-        <Route path="/refresh-token/*" element={<RefreshToken />} />
         <Route path="/otp-verification/*" element={<OtpVerification />} />
         <Route path="/membership-tier/*" element={<MembershipTier />} />
         <Route path="/member/*" element={<Member />} />

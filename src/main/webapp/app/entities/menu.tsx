@@ -19,9 +19,6 @@ const EntitiesMenu = () => {
       <MenuItem icon="asterisk" to="/user-account">
         <Translate contentKey="global.menu.entities.userAccount" />
       </MenuItem>
-      <MenuItem icon="asterisk" to="/refresh-token">
-        <Translate contentKey="global.menu.entities.refreshToken" />
-      </MenuItem>
       <MenuItem icon="asterisk" to="/otp-verification">
         <Translate contentKey="global.menu.entities.otpVerification" />
       </MenuItem>

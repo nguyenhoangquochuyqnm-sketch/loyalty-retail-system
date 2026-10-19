@@ -27,6 +27,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Query("select refreshToken from RefreshToken refreshToken left join fetch refreshToken.user where refreshToken.id = :id")
     Optional<RefreshToken> findOneWithEagerRelationships(@Param("id") Long id);
 
+    Optional<RefreshToken> findByTokenHash(String tokenHash);
+
     // Eagerly fetch user and associated store & member for checking status and
     // building claims
     @Query(
@@ -37,6 +39,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
             "where r.tokenHash = :tokenHash"
     )
     Optional<RefreshToken> findByTokenHashWithUser(@Param("tokenHash") String tokenHash);
+
+    @Modifying
+    @Query("update RefreshToken r set r.revokedAt = :now where r.id = :id and r.revokedAt is null")
+    int revokeIfActive(@Param("id") Long id, @Param("now") Instant now);
 
     // Revoke all tokens for a user (Account lock / Reuse detection)
     @Modifying

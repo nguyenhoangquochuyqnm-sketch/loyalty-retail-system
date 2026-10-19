@@ -136,6 +136,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         if (
             ex instanceof MethodArgumentNotValidException || ex instanceof ConstraintViolationException
         ) return ErrorConstants.VALIDATION_FAILED;
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ErrorConstants.INVALID_TOKEN;
 
         // Security
         if (ex instanceof UserNotActivatedException) return ErrorConstants.ACCOUNT_UNVERIFIED;
@@ -171,6 +172,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         // Validation
         if (ex instanceof MethodArgumentNotValidException) return "Method argument not valid";
         if (ex instanceof ConstraintViolationException) return "Constraint violation";
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ex.getMessage();
 
         // Security
         if (ex instanceof UserNotActivatedException) return ex.getMessage() != null ? ex.getMessage() : "User account is not activated";
@@ -249,6 +251,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         if (ex instanceof AccessDeniedException || ex instanceof UserNotActivatedException) return HttpStatus.FORBIDDEN;
         if (ex instanceof ConcurrencyFailureException) return HttpStatus.CONFLICT;
         if (ex instanceof BadCredentialsException) return HttpStatus.UNAUTHORIZED;
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return HttpStatus.UNAUTHORIZED;
         if (ex instanceof ConstraintViolationException) return HttpStatus.BAD_REQUEST;
         if (ex instanceof ResourceNotFoundException) return HttpStatus.NOT_FOUND;
 

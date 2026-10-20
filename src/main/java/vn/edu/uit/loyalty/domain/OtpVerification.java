@@ -5,20 +5,19 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-/**
- * A OtpVerification.
- */
 @Entity
 @Table(name = "otp_verification")
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class OtpVerification implements Serializable {
 
     @Serial
@@ -57,50 +56,6 @@ public class OtpVerification implements Serializable {
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public OtpVerification id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public OtpVerification email(String email) {
-        this.setEmail(email);
-        return this;
-    }
-
-    public OtpVerification name(String name) {
-        this.setName(name);
-        return this;
-    }
-
-    public OtpVerification passwordHash(String passwordHash) {
-        this.setPasswordHash(passwordHash);
-        return this;
-    }
-
-    public OtpVerification otpHash(String otpHash) {
-        this.setOtpHash(otpHash);
-        return this;
-    }
-
-    public OtpVerification attempts(Integer attempts) {
-        this.setAttempts(attempts);
-        return this;
-    }
-
-    public OtpVerification expiresAt(Instant expiresAt) {
-        this.setExpiresAt(expiresAt);
-        return this;
-    }
-
-    public OtpVerification consumedAt(Instant consumedAt) {
-        this.setConsumedAt(consumedAt);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
-
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -114,22 +69,6 @@ public class OtpVerification implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
-    }
-
-    // prettier-ignore
-    @Override
-    public String toString() {
-        return "OtpVerification{" +
-            "id=" + getId() +
-            ", email='" + getEmail() + "'" +
-            ", name='" + getName() + "'" +
-            ", passwordHash='" + getPasswordHash() + "'" +
-            ", otpHash='" + getOtpHash() + "'" +
-            ", attempts=" + getAttempts() +
-            ", expiresAt='" + getExpiresAt() + "'" +
-            ", consumedAt='" + getConsumedAt() + "'" +
-            "}";
     }
 }

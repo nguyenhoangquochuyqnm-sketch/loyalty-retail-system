@@ -17,6 +17,7 @@ export default defineConfig(
   },
   { ignores: ['src/main/docker/'] },
   { ignores: ['target/classes/static/', 'target/'] },
+  { ignores: ['src/main/resources/static/', 'src/main/resources/'] },
   eslint.configs.recommended,
   {
     files: ['**/*.{js,cjs,mjs}'],

@@ -20,9 +20,10 @@ public final class SecurityUtils {
 
     public static final MacAlgorithm JWT_ALGORITHM = MacAlgorithm.HS512;
 
-    public static final String AUTHORITIES_CLAIM = "auth";
-
     public static final String USER_ID_CLAIM = "userId";
+    public static final String ROLE_CLAIM = "role";
+    public static final String STORE_ID_CLAIM = "storeId";
+    public static final String MEMBER_ID_CLAIM = "memberId";
 
     private SecurityUtils() {}
 
@@ -37,7 +38,8 @@ public final class SecurityUtils {
     }
 
     private static String extractPrincipal(Authentication authentication) {
-        // AnonymousAuthenticationToken has a String principal that would fall through below
+        // AnonymousAuthenticationToken has a String principal that would fall through
+        // below
         if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {
             return null;
         } else if (authentication.getPrincipal() instanceof UserDetails springSecurityUser) {
@@ -69,17 +71,46 @@ public final class SecurityUtils {
         return null;
     }
 
-    /**
-     * Get the Id of the current user.
-     *
-     * @return the Id of the current user.
-     */
+    // Get the UserId from the current user JWT
     public static Optional<Long> getCurrentUserId() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
         return Optional.ofNullable(securityContext.getAuthentication())
             .filter(authentication -> authentication.getPrincipal() instanceof ClaimAccessor)
             .map(authentication -> (ClaimAccessor) authentication.getPrincipal())
             .map(principal -> principal.getClaim(USER_ID_CLAIM));
+    }
+
+    // Get the Role from the current user JWT
+    public static Optional<String> getCurrentUserRole() {
+        SecurityContext securityContext = SecurityContextHolder.getContext();
+        return Optional.ofNullable(securityContext.getAuthentication())
+            .filter(authentication -> authentication.getPrincipal() instanceof ClaimAccessor)
+            .map(authentication -> (ClaimAccessor) authentication.getPrincipal())
+            .map(principal -> principal.getClaimAsString(ROLE_CLAIM));
+    }
+
+    // Get the StoreId from the current user JWT
+    public static Optional<Long> getCurrentUserStoreId() {
+        SecurityContext securityContext = SecurityContextHolder.getContext();
+        return Optional.ofNullable(securityContext.getAuthentication())
+            .filter(authentication -> authentication.getPrincipal() instanceof ClaimAccessor)
+            .map(authentication -> (ClaimAccessor) authentication.getPrincipal())
+            .map(principal -> {
+                Object claim = principal.getClaim(STORE_ID_CLAIM);
+                return claim instanceof Number n ? n.longValue() : null;
+            });
+    }
+
+    // Get the MemberId from the current user JWT
+    public static Optional<Long> getCurrentUserMemberId() {
+        SecurityContext securityContext = SecurityContextHolder.getContext();
+        return Optional.ofNullable(securityContext.getAuthentication())
+            .filter(authentication -> authentication.getPrincipal() instanceof ClaimAccessor)
+            .map(authentication -> (ClaimAccessor) authentication.getPrincipal())
+            .map(principal -> {
+                Object claim = principal.getClaim(MEMBER_ID_CLAIM);
+                return claim instanceof Number n ? n.longValue() : null;
+            });
     }
 
     /**
@@ -107,7 +138,8 @@ public final class SecurityUtils {
      * Checks if the current user has none of the authorities.
      *
      * @param authorities the authorities to check.
-     * @return true if the current user has none of the authorities, false otherwise.
+     * @return true if the current user has none of the authorities, false
+     *         otherwise.
      */
     public static boolean hasCurrentUserNoneOfAuthorities(String... authorities) {
         return !hasCurrentUserAnyOfAuthorities(authorities);

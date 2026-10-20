@@ -2,12 +2,9 @@ package vn.edu.uit.loyalty.web.rest.errors;
 
 import static org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
-import java.net.URI;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -26,30 +23,35 @@ import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.ErrorResponse;
-import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tech.jhipster.config.JHipsterConstants;
-import tech.jhipster.web.rest.errors.ProblemDetailWithCause;
-import tech.jhipster.web.rest.errors.ProblemDetailWithCause.ProblemDetailWithCauseBuilder;
 import tech.jhipster.web.util.HeaderUtil;
+import vn.edu.uit.loyalty.security.UserNotActivatedException;
 
 /**
- * Controller advice to translate the server side exceptions to client-friendly json structures.
- * The error response follows RFC7807 - Problem Details for HTTP APIs (https://tools.ietf.org/html/rfc7807).
+ * Controller advice to translate server-side exceptions to client-friendly JSON
+ * structures.
+ *
+ * <p>Produces the standard error format:
+ * <pre>{@code
+ * {
+ * "error": {
+ * "code": "ERROR_CODE",
+ * "message": "Human-readable description",
+ * "details": [{ "field": "email", "issue": "Invalid email format" }]
+ * }
+ * }
+ * }</pre>
  */
 @ControllerAdvice
 public class ExceptionTranslator extends ResponseEntityExceptionHandler {
-
-    private static final String FIELD_ERRORS_KEY = "fieldErrors";
-    private static final String MESSAGE_KEY = "message";
-    private static final String PATH_KEY = "path";
-    private static final boolean CAUSAL_CHAIN_ENABLED = false;
 
     private static final Logger LOG = LoggerFactory.getLogger(ExceptionTranslator.class);
 
@@ -62,14 +64,27 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         this.env = env;
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // Entry Points
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * Catch-all handler for any unhandled exception.
+     */
     @ExceptionHandler
     public ResponseEntity<Object> handleAnyException(Throwable ex, NativeWebRequest request) {
-        LOG.debug("Converting Exception to Problem Details:", ex);
-        ProblemDetailWithCause pdCause = wrapAndCustomizeProblem(ex, request);
-        return handleExceptionInternal((Exception) ex, pdCause, buildHeaders(ex), HttpStatusCode.valueOf(pdCause.getStatus()), request);
+        LOG.debug("Converting Exception to Standard Error Response:", ex);
+
+        HttpStatus status = this.resolveHttpStatus(ex);
+        StandardErrorResponse body = this.buildErrorResponse(ex, request, status);
+
+        return ResponseEntity.status(status).headers(this.buildHeaders(ex)).body(body);
     }
 
-    @SuppressWarnings("java:S2638")
+    /**
+     * Override Spring MVC's internal exception handling to use the standard error
+     * format.
+     */
     @Nullable
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
@@ -79,160 +94,186 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         HttpStatusCode statusCode,
         WebRequest request
     ) {
-        body = body == null ? wrapAndCustomizeProblem(ex, (NativeWebRequest) request) : body;
+        if (body == null || !(body instanceof StandardErrorResponse)) {
+            HttpStatus status = HttpStatus.valueOf(statusCode.value());
+            body = this.buildErrorResponse(ex, (NativeWebRequest) request, status);
+        }
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);
     }
 
-    protected ProblemDetailWithCause wrapAndCustomizeProblem(Throwable ex, NativeWebRequest request) {
-        return customizeProblem(getProblemDetailWithCause(ex), ex, request);
+    // ──────────────────────────────────────────────────────────────
+    // Response Building
+    // ──────────────────────────────────────────────────────────────
+
+    private StandardErrorResponse buildErrorResponse(Throwable ex, NativeWebRequest request, HttpStatus status) {
+        String code = this.resolveErrorCode(ex, status);
+        String message = this.resolveMessage(ex);
+        List<ErrorDetail> details = this.resolveDetails(ex);
+
+        return StandardErrorResponse.of(code, message, details);
     }
 
-    private ProblemDetailWithCause getProblemDetailWithCause(Throwable ex) {
-        if (
-            ex instanceof vn.edu.uit.loyalty.service.UsernameAlreadyUsedException
-        ) return (ProblemDetailWithCause) new LoginAlreadyUsedException().getBody();
-        if (
-            ex instanceof vn.edu.uit.loyalty.service.EmailAlreadyUsedException
-        ) return (ProblemDetailWithCause) new EmailAlreadyUsedException().getBody();
-        if (
-            ex instanceof vn.edu.uit.loyalty.service.InvalidPasswordException
-        ) return (ProblemDetailWithCause) new InvalidPasswordException().getBody();
+    // ──────────────────────────────────────────────────────────────
+    // Error Code Resolution
+    // ──────────────────────────────────────────────────────────────
 
+    /**
+     * Map exceptions to machine-readable error codes.
+     */
+    private String resolveErrorCode(Throwable ex, HttpStatus status) {
+        // Domain-specific service-layer exceptions
+        if (ex instanceof vn.edu.uit.loyalty.service.UsernameAlreadyUsedException) return ErrorConstants.LOGIN_ALREADY_USED;
+        if (ex instanceof vn.edu.uit.loyalty.service.EmailAlreadyUsedException) return ErrorConstants.EMAIL_ALREADY_USED;
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidPasswordException) return ErrorConstants.INVALID_PASSWORD;
+
+        // Resource Not Found
+        if (ex instanceof ResourceNotFoundException) return ErrorConstants.NOT_FOUND;
+
+        // BadRequestAlertException carries an explicit error key
+        if (ex instanceof BadRequestAlertException bre) return bre.getErrorKey().toUpperCase();
+
+        // Validation errors
         if (
-            ex instanceof ErrorResponseException exp && exp.getBody() instanceof ProblemDetailWithCause problemDetailWithCause
-        ) return problemDetailWithCause;
-        return ProblemDetailWithCauseBuilder.instance().withStatus(toStatus(ex).value()).build();
-    }
+            ex instanceof MethodArgumentNotValidException || ex instanceof ConstraintViolationException
+        ) return ErrorConstants.VALIDATION_ERROR;
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ErrorConstants.INVALID_TOKEN;
 
-    protected ProblemDetailWithCause customizeProblem(ProblemDetailWithCause problem, Throwable err, NativeWebRequest request) {
-        if (problem.getStatus() <= 0) problem.setStatus(toStatus(err));
+        // Security
+        if (ex instanceof UserNotActivatedException) return ErrorConstants.ACCOUNT_UNVERIFIED;
+        if (ex instanceof AccessDeniedException) return ErrorConstants.ACCESS_DENIED;
+        if (ex instanceof BadCredentialsException) return ErrorConstants.BAD_CREDENTIALS;
 
-        if (problem.getType() == null || problem.getType().equals(URI.create("about:blank"))) problem.setType(getMappedType(err));
-
-        // higher precedence to Custom/ResponseStatus types
-        String title = extractTitle(err, problem.getStatus());
-        String problemTitle = problem.getTitle();
-        if (problemTitle == null || !problemTitle.equals(title)) {
-            problem.setTitle(title);
+        // Concurrency
+        if (ex instanceof ConcurrencyFailureException || ex.getCause() instanceof ConcurrencyFailureException) {
+            return ErrorConstants.CONCURRENCY_FAILURE;
         }
 
-        if (problem.getDetail() == null) {
-            // higher precedence to cause
-            problem.setDetail(getCustomizedErrorDetails(err));
+        // ResponseStatusException may carry a reason as code
+        if (ex instanceof ResponseStatusException rse && rse.getReason() != null) return rse.getReason();
+
+        // Fallback: derive from HTTP status
+        return status.name();
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Message Resolution
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * Produce a human-readable error message, sanitized for production.
+     */
+    private String resolveMessage(Throwable ex) {
+        // Domain-specific exceptions with fixed messages
+        if (ex instanceof vn.edu.uit.loyalty.service.UsernameAlreadyUsedException) return "Login name already used!";
+        if (ex instanceof vn.edu.uit.loyalty.service.EmailAlreadyUsedException) return "Email is already in use!";
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidPasswordException) return "Incorrect password";
+        // Resource Not Found
+        if (ex instanceof ResourceNotFoundException) return ex.getMessage() != null ? ex.getMessage() : "Resource does not exist";
+        // Validation
+        if (ex instanceof MethodArgumentNotValidException) return "Method argument not valid";
+        if (ex instanceof ConstraintViolationException) return "Constraint violation";
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ex.getMessage();
+
+        // Security
+        if (ex instanceof UserNotActivatedException) return ex.getMessage() != null ? ex.getMessage() : "User account is not activated";
+        if (ex instanceof AccessDeniedException) return "Access is denied";
+        if (ex instanceof BadCredentialsException) return "Bad credentials";
+
+        // Concurrency
+        if (ex instanceof ConcurrencyFailureException) return "Concurrency failure";
+
+        // BadRequestAlertException carries its title as the message
+        if (ex instanceof BadRequestAlertException bre) return bre.getMessage();
+
+        // ResponseStatusException may carry a reason
+        if (ex instanceof ResponseStatusException rse && rse.getReason() != null) return rse.getReason();
+
+        // Production-safe defaults
+        return getProductionSafeMessage(ex);
+    }
+
+    /**
+     * In production, hide internal details (package names, data-access errors,
+     * etc.).
+     */
+    private String getProductionSafeMessage(Throwable ex) {
+        Collection<String> activeProfiles = List.of(env.getActiveProfiles());
+        if (activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_PRODUCTION)) {
+            if (ex instanceof HttpMessageConversionException) return "Unable to convert http message";
+            if (ex instanceof DataAccessException) return "Failure during data access";
+            if (ex.getMessage() != null && containsPackageName(ex.getMessage())) return "Unexpected runtime exception";
         }
-
-        Map<String, Object> problemProperties = problem.getProperties();
-        if (problemProperties == null || !problemProperties.containsKey(MESSAGE_KEY)) problem.setProperty(
-            MESSAGE_KEY,
-            getMappedMessageKey(err) != null ? getMappedMessageKey(err) : "error.http." + problem.getStatus()
-        );
-
-        if (problemProperties == null || !problemProperties.containsKey(PATH_KEY)) problem.setProperty(PATH_KEY, getPathValue(request));
-
-        if (
-            err instanceof MethodArgumentNotValidException fieldException &&
-            (problemProperties == null || !problemProperties.containsKey(FIELD_ERRORS_KEY))
-        ) problem.setProperty(FIELD_ERRORS_KEY, getFieldErrors(fieldException));
-
-        problem.setCause(buildCause(err.getCause(), request).orElse(null));
-
-        return problem;
+        // In dev: prefer cause message, then exception message
+        return ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
     }
 
-    private String extractTitle(Throwable err, int statusCode) {
-        return getCustomizedTitle(err) != null ? getCustomizedTitle(err) : extractTitleForResponseStatus(err, statusCode);
-    }
+    // ──────────────────────────────────────────────────────────────
+    // Details Resolution
+    // ──────────────────────────────────────────────────────────────
 
-    private List<FieldErrorVM> getFieldErrors(MethodArgumentNotValidException ex) {
-        return ex
-            .getBindingResult()
-            .getFieldErrors()
-            .stream()
-            .map(f ->
-                new FieldErrorVM(
-                    f.getObjectName().replaceFirst("DTO$", ""),
-                    f.getField(),
-                    StringUtils.isNotBlank(f.getDefaultMessage()) ? f.getDefaultMessage() : f.getCode()
+    /**
+     * Extract structured details from validation exceptions.
+     * Returns null when there are no details to report.
+     */
+    @Nullable
+    private List<ErrorDetail> resolveDetails(Throwable ex) {
+        if (ex instanceof MethodArgumentNotValidException fieldException) {
+            return fieldException
+                .getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(f ->
+                    new ErrorDetail(f.getField(), StringUtils.isNotBlank(f.getDefaultMessage()) ? f.getDefaultMessage() : f.getCode())
                 )
-            )
-            .toList();
+                .toList();
+        }
+
+        if (ex instanceof ConstraintViolationException cve) {
+            return cve
+                .getConstraintViolations()
+                .stream()
+                .map(cv -> new ErrorDetail(cv.getPropertyPath().toString(), cv.getMessage()))
+                .toList();
+        }
+
+        return null;
     }
 
-    private String extractTitleForResponseStatus(Throwable err, int statusCode) {
-        var specialStatus = extractResponseStatus(err);
-        return specialStatus == null ? HttpStatus.valueOf(statusCode).getReasonPhrase() : specialStatus.reason();
+    // ──────────────────────────────────────────────────────────────
+    // HTTP Status Resolution
+    // ──────────────────────────────────────────────────────────────
+
+    private HttpStatus resolveHttpStatus(Throwable ex) {
+        // Let ErrorResponse (Spring interface) take precedence
+        if (ex instanceof ErrorResponse err) return HttpStatus.valueOf(err.getBody().getStatus());
+
+        // Explicit status mappings where we disagree with Spring defaults
+        if (ex instanceof AccessDeniedException || ex instanceof UserNotActivatedException) return HttpStatus.FORBIDDEN;
+        if (ex instanceof ConcurrencyFailureException) return HttpStatus.CONFLICT;
+        if (ex instanceof BadCredentialsException) return HttpStatus.UNAUTHORIZED;
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return HttpStatus.UNAUTHORIZED;
+        if (ex instanceof ConstraintViolationException) return HttpStatus.BAD_REQUEST;
+        if (ex instanceof ResourceNotFoundException) return HttpStatus.NOT_FOUND;
+
+        // Check @ResponseStatus annotation on the exception class
+        return Optional.ofNullable(resolveResponseStatus(ex)).map(ResponseStatus::value).orElse(HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
-    private String extractURI(NativeWebRequest request) {
-        HttpServletRequest nativeRequest = request.getNativeRequest(HttpServletRequest.class);
-        return nativeRequest != null ? nativeRequest.getRequestURI() : StringUtils.EMPTY;
-    }
-
-    private HttpStatus toStatus(final Throwable throwable) {
-        // Let the ErrorResponse take this responsibility
-        if (throwable instanceof ErrorResponse err) return HttpStatus.valueOf(err.getBody().getStatus());
-
-        return Optional.ofNullable(getMappedStatus(throwable)).orElse(
-            Optional.ofNullable(resolveResponseStatus(throwable)).map(ResponseStatus::value).orElse(HttpStatus.INTERNAL_SERVER_ERROR)
-        );
-    }
-
-    private ResponseStatus extractResponseStatus(final Throwable throwable) {
-        return resolveResponseStatus(throwable);
-    }
-
+    @Nullable
     private ResponseStatus resolveResponseStatus(final Throwable type) {
         final ResponseStatus candidate = findMergedAnnotation(type.getClass(), ResponseStatus.class);
         return candidate == null && type.getCause() != null ? resolveResponseStatus(type.getCause()) : candidate;
     }
 
-    private URI getMappedType(Throwable err) {
-        if (
-            err instanceof MethodArgumentNotValidException || err instanceof ConstraintViolationException
-        ) return ErrorConstants.CONSTRAINT_VIOLATION_TYPE;
-        return ErrorConstants.DEFAULT_TYPE;
-    }
+    // ──────────────────────────────────────────────────────────────
+    // Helpers
+    // ──────────────────────────────────────────────────────────────
 
-    private String getMappedMessageKey(Throwable err) {
-        if (err instanceof MethodArgumentNotValidException || err instanceof ConstraintViolationException) {
-            return ErrorConstants.ERR_VALIDATION;
-        } else if (err instanceof ConcurrencyFailureException || err.getCause() instanceof ConcurrencyFailureException) {
-            return ErrorConstants.ERR_CONCURRENCY_FAILURE;
-        }
-        return null;
-    }
-
-    private String getCustomizedTitle(Throwable err) {
-        if (
-            err instanceof MethodArgumentNotValidException || err instanceof ConstraintViolationException
-        ) return "Method argument not valid";
-        return null;
-    }
-
-    private String getCustomizedErrorDetails(Throwable err) {
-        Collection<String> activeProfiles = List.of(env.getActiveProfiles());
-        if (activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_PRODUCTION)) {
-            if (err instanceof HttpMessageConversionException) return "Unable to convert http message";
-            if (err instanceof DataAccessException) return "Failure during data access";
-            if (containsPackageName(err.getMessage())) return "Unexpected runtime exception";
-        }
-        return err.getCause() != null ? err.getCause().getMessage() : err.getMessage();
-    }
-
-    private HttpStatus getMappedStatus(Throwable err) {
-        // Where we disagree with Spring defaults
-        if (err instanceof AccessDeniedException) return HttpStatus.FORBIDDEN;
-        if (err instanceof ConcurrencyFailureException) return HttpStatus.CONFLICT;
-        if (err instanceof BadCredentialsException) return HttpStatus.UNAUTHORIZED;
-        if (err instanceof ConstraintViolationException) return HttpStatus.BAD_REQUEST;
-        return null;
-    }
-
-    private URI getPathValue(NativeWebRequest request) {
-        if (request == null) return URI.create("about:blank");
-        return URI.create(extractURI(request));
-    }
-
+    /**
+     * Build special alert headers for {@link BadRequestAlertException} (JHipster
+     * frontend toast notifications).
+     */
+    @Nullable
     private HttpHeaders buildHeaders(Throwable err) {
         return err instanceof BadRequestAlertException badRequestAlertException
             ? HeaderUtil.createFailureAlert(
@@ -245,17 +286,12 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
             : null;
     }
 
-    public Optional<ProblemDetailWithCause> buildCause(final Throwable throwable, NativeWebRequest request) {
-        if (throwable != null && isCausalChainEnabled()) {
-            return Optional.of(customizeProblem(getProblemDetailWithCause(throwable), throwable, request));
-        }
-        return Optional.empty();
-    }
-
-    private boolean isCausalChainEnabled() {
-        // Customize as per the needs
-        return CAUSAL_CHAIN_ENABLED;
-    }
+    // private String extractURI(NativeWebRequest request) {
+    // HttpServletRequest nativeRequest =
+    // request.getNativeRequest(HttpServletRequest.class);
+    // return nativeRequest != null ? nativeRequest.getRequestURI() :
+    // StringUtils.EMPTY;
+    // }
 
     private boolean containsPackageName(String message) {
         // This list is for sure not complete

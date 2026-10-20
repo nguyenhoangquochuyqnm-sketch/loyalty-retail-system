@@ -1,4 +1,14 @@
 {
     "java.compile.nullAnalysis.mode": "disabled",
-    "java.configuration.updateBuildConfiguration": "automatic"
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.autobuild.enabled": false,
+    "java.debug.settings.forceBuildBeforeLaunch": false,
+    "java.jdt.ls.java.home": "C:\\Users\\admin\\.jdks\\temurin-21.0.11",
+    "java.configuration.runtimes": [
+        {
+            "name": "JavaSE-21",
+            "path": "C:\\Users\\admin\\.jdks\\temurin-21.0.11",
+            "default": true
+        }
+    ]
 }

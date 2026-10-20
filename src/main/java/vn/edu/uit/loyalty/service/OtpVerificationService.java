@@ -1,6 +1,5 @@
 package vn.edu.uit.loyalty.service;
 
-import jakarta.validation.Valid;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -26,8 +25,6 @@ import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.OtpVerificationRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
-import vn.edu.uit.loyalty.service.dto.request.RegisterRequestDTO;
-import vn.edu.uit.loyalty.service.dto.request.ResendOtpRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.VerifyOtpRequestDTO;
 
 @Service
@@ -163,10 +160,5 @@ public class OtpVerificationService {
         this.walletRepository.save(wallet);
 
         return new RegistationResult(userAccount, member);
-    }
-
-    public void resendOtpVerification(ResendOtpRequestDTO resendOtpRequestDTO) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'resendOtpVerification'");
     }
 }

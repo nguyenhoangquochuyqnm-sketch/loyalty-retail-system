@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
@@ -19,6 +20,7 @@ import vn.edu.uit.loyalty.service.OtpVerificationService;
 import vn.edu.uit.loyalty.service.RefreshTokenService;
 import vn.edu.uit.loyalty.service.dto.request.ExchangeTokenRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.LoginRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.LogoutRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.RegisterRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.ResendOtpRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.VerifyOtpRequestDTO;
@@ -147,6 +149,18 @@ public class AuthController {
         LoginResponseDTO loginResponseDTO = this.refreshTokenService.verifyRefreshToken(exchangeTokenRequestDTO.refreshToken());
 
         return ResponseEntity.ok(loginResponseDTO);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // LOGOUT
+    // ──────────────────────────────────────────────────────────────
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+        @Valid @RequestBody LogoutRequestDTO logoutRequestDTO,
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+    ) {
+        this.refreshTokenService.logout(logoutRequestDTO.refreshToken(), logoutRequestDTO.allDevices(), authHeader);
+        return ResponseEntity.noContent().build();
     }
 
     // ──────────────────────────────────────────────────────────────

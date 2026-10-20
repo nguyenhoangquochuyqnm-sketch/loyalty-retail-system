@@ -3,7 +3,6 @@ package vn.edu.uit.loyalty.config;
 import static org.springframework.security.config.Customizer.withDefaults;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +17,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
@@ -57,22 +57,15 @@ public class SecurityConfiguration {
                 authorities.add(new SimpleGrantedAuthority(roleStr));
             }
 
-            // 2. Map legacy/JHipster 'auth' claim (space-separated authorities)
-            Object authClaim = jwt.getClaim("auth");
-            if (authClaim instanceof String authStr && !authStr.isBlank()) {
-                Arrays.stream(authStr.split(" "))
-                    .filter(s -> !s.isBlank())
-                    .map(SimpleGrantedAuthority::new)
-                    .forEach(authorities::add);
-            }
-
             return authorities;
         });
         return jwtAuthenticationConverter;
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) {
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
+
         http.cors(withDefaults())
             .csrf(csrf -> csrf.disable())
             .addFilterAfter(new SpaWebFilter(), BasicAuthenticationFilter.class)
@@ -94,7 +87,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/*.ico", "/*.png", "/*.svg", "/*.webapp").permitAll()
                         .requestMatchers("/assets/**").permitAll()
                         .requestMatchers("/swagger-ui/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/authenticate", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/authenticate", "/api/auth/login", "/api/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/verify-otp").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
@@ -122,7 +115,16 @@ public class SecurityConfiguration {
                     .authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint())
                     .accessDeniedHandler(new BearerTokenAccessDeniedHandler())
             )
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
+            .oauth2ResourceServer(oauth2 ->
+                oauth2
+                    .bearerTokenResolver(request -> {
+                        if (request.getRequestURI().endsWith("/api/auth/logout") || request.getRequestURI().endsWith("/api/auth/refresh")) {
+                            return null; // Skip Bearer token authentication filter for logout & refresh
+                        }
+                        return defaultResolver.resolve(request);
+                    })
+                    .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+            );
         return http.build();
     }
 }

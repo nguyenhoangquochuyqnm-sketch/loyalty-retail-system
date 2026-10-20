@@ -4,7 +4,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import axios, { AxiosResponse } from 'axios';
 
 import { AppThunk } from 'app/config/store';
-import { AUTHENTICATION_TOKEN_KEY } from 'app/shared/jhipster/constants';
+import { AUTHENTICATION_TOKEN_KEY, REFRESH_TOKEN_KEY } from 'app/shared/jhipster/constants';
 import { setLocale } from 'app/shared/reducers/locale';
 
 import { serializeAxiosError } from './reducer.utils';
@@ -60,12 +60,20 @@ export const login: (username: string, password: string, rememberMe?: boolean) =
     const result = await dispatch(authenticate({ username, password, rememberMe }));
     const response = result.payload as AxiosResponse;
     const bearerToken = response?.headers?.authorization;
-    if (bearerToken?.startsWith('Bearer ')) {
-      const jwt = bearerToken.slice(7, bearerToken.length);
+    const jwt = bearerToken?.startsWith('Bearer ') ? bearerToken.slice(7, bearerToken.length) : response?.data?.accessToken;
+    if (jwt) {
       if (rememberMe) {
         Storage.local.set(AUTHENTICATION_TOKEN_KEY, jwt);
       } else {
         Storage.session.set(AUTHENTICATION_TOKEN_KEY, jwt);
+      }
+    }
+    const refreshToken = response?.data?.refreshToken;
+    if (refreshToken) {
+      if (rememberMe) {
+        Storage.local.set(REFRESH_TOKEN_KEY, refreshToken);
+      } else {
+        Storage.session.set(REFRESH_TOKEN_KEY, refreshToken);
       }
     }
     dispatch(getSession());
@@ -78,12 +86,28 @@ export const clearAuthToken = () => {
   if (Storage.session.get(AUTHENTICATION_TOKEN_KEY)) {
     Storage.session.remove(AUTHENTICATION_TOKEN_KEY);
   }
+  if (Storage.local.get(REFRESH_TOKEN_KEY)) {
+    Storage.local.remove(REFRESH_TOKEN_KEY);
+  }
+  if (Storage.session.get(REFRESH_TOKEN_KEY)) {
+    Storage.session.remove(REFRESH_TOKEN_KEY);
+  }
 };
 
-export const logout: () => AppThunk = () => dispatch => {
-  clearAuthToken();
-  dispatch(logoutSession());
-};
+export const logout: (allDevices?: boolean) => AppThunk =
+  (allDevices = false) =>
+  async dispatch => {
+    const refreshToken = Storage.local.get(REFRESH_TOKEN_KEY) || Storage.session.get(REFRESH_TOKEN_KEY);
+    if (refreshToken) {
+      try {
+        await axios.post('api/auth/logout', { refreshToken, allDevices });
+      } catch {
+        // Client must delete both tokens whatever the response
+      }
+    }
+    clearAuthToken();
+    dispatch(logoutSession());
+  };
 
 export const clearAuthentication = messageKey => dispatch => {
   clearAuthToken();

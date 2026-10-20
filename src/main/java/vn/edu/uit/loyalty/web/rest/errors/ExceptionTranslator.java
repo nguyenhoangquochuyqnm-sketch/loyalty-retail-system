@@ -135,7 +135,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         // Validation errors
         if (
             ex instanceof MethodArgumentNotValidException || ex instanceof ConstraintViolationException
-        ) return ErrorConstants.VALIDATION_FAILED;
+        ) return ErrorConstants.VALIDATION_ERROR;
         if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ErrorConstants.INVALID_TOKEN;
 
         // Security

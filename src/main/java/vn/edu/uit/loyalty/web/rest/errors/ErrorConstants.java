@@ -11,7 +11,7 @@ package vn.edu.uit.loyalty.web.rest.errors;
 public final class ErrorConstants {
 
     // ── Validation / Constraint ──────────────────────────────────
-    public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
+    public static final String VALIDATION_ERROR = "VALIDATION_ERROR";
     public static final String CONCURRENCY_FAILURE = "CONCURRENCY_FAILURE";
 
     // ── Authentication / Authorization ───────────────────────────

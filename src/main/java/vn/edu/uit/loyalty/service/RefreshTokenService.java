@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
+import javax.crypto.SecretKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,9 +18,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.RefreshToken;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.RefreshTokenRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.JwtUtil;
@@ -41,6 +45,15 @@ public class RefreshTokenService {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
+
+    @Autowired
+    private TokenDenyListService tokenDenylistService;
+
+    @Autowired
+    private SecretKey jwtSecretKey;
 
     /**
      * 1. Issue: generates random token, stores SHA-256 hash, returns raw token to
@@ -67,13 +80,14 @@ public class RefreshTokenService {
     @Transactional(noRollbackFor = InvalidTokenException.class)
     public LoginResponseDTO verifyRefreshToken(String rawToken) {
         String tokenHash = this.hashToken(rawToken);
-        RefreshToken refreshToken = refreshTokenRepository.findByTokenHash(tokenHash).orElseThrow(InvalidTokenException::new);
+        RefreshToken refreshToken = refreshTokenRepository.findByTokenHashWithUser(tokenHash).orElseThrow(InvalidTokenException::new);
 
         if (refreshToken.isExpired()) throw new InvalidTokenException();
 
         int revokeResult = this.refreshTokenRepository.revokeIfActive(refreshToken.getId(), Instant.now());
-        if (revokeResult == 0) // token is already used or revoked
-        throw new InvalidTokenException();
+        if (
+            revokeResult == 0 // token is already used or revoked
+        ) throw new InvalidTokenException();
 
         UserAccount user = refreshToken.getUser();
         if (user == null || !user.isActivated()) {
@@ -90,6 +104,68 @@ public class RefreshTokenService {
         dto.setRole(user.getRole());
         dto.setExpiresIn((int) this.jwtUtil.getTokenValidityInSeconds());
         return dto;
+    }
+
+    @Transactional(noRollbackFor = { InvalidTokenException.class, ResponseStatusException.class })
+    public void logout(String rawRefreshToken, Boolean allDevices, String authHeader) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR");
+        }
+
+        String tokenHash = this.hashToken(rawRefreshToken);
+
+        Optional<RefreshToken> tokenOpt = this.refreshTokenRepository.findByTokenHashWithUser(tokenHash);
+
+        // IDEMPOTENT: unknown, expired or already revoked tokens return 204 without changes
+        if (tokenOpt.isEmpty()) {
+            return;
+        }
+        RefreshToken refreshToken = tokenOpt.get();
+        if (refreshToken.isExpired() || refreshToken.getRevokedAt() != null) {
+            return;
+        }
+
+        UserAccount user = refreshToken.getUser();
+
+        Optional<JwtUtil.AccessTokenClaims> claimsOpt = this.jwtUtil.parseAccessTokenLeniently(authHeader, jwtSecretKey);
+
+        if (claimsOpt.isPresent()) {
+            JwtUtil.AccessTokenClaims claims = claimsOpt.get();
+
+            // Check owner mismatch and record auditlog
+            if (claims.userId() != null && !claims.userId().equals(user.getId())) {
+                auditLogRepository.save(
+                    new AuditLog()
+                        .action("LOGOUT")
+                        .reason("TOKEN_OWNER_MISMATCH")
+                        .entityType("USER_ACCOUNT")
+                        .entityId(user.getId())
+                        .actor(user)
+                        .createdAt(Instant.now())
+                );
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "TOKEN_OWNER_MISMATCH");
+            }
+            // add access token into deny list
+            if (claims.jti() != null && claims.expiresAt() != null) tokenDenylistService.denylistToken(claims.jti(), claims.expiresAt());
+        }
+
+        Instant now = Instant.now();
+        if (allDevices != null && allDevices) {
+            // revoke all refresh token of user
+            this.refreshTokenRepository.revokeAllByUserId(user.getId(), now);
+        } else {
+            this.refreshTokenRepository.revokeIfActive(refreshToken.getId(), now);
+        }
+
+        auditLogRepository.save(
+            new AuditLog()
+                .action("LOGOUT")
+                .reason(allDevices != null && allDevices ? "ALL_DEVICES" : "SINGLE_DEVICE")
+                .entityType("USER_ACCOUNT")
+                .entityId(user.getId())
+                .actor(user)
+                .createdAt(Instant.now())
+        );
     }
 
     // ──────────────────────────────────────────────────────────────

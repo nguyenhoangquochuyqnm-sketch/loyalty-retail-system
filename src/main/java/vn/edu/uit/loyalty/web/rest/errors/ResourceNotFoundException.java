@@ -36,7 +36,7 @@ public class ResourceNotFoundException extends RuntimeException {
     }
 
     public ResourceNotFoundException(String entityName, Object id) {
-        super(String.format("%s with id '%s' does not exist", entityName, id));
+        super("%s with id '%s' does not exist".formatted(entityName, id));
         this.entityName = entityName;
         this.id = id;
     }

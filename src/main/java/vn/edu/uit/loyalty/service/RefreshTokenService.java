@@ -120,7 +120,7 @@ public class RefreshTokenService {
         if (tokenOpt.isEmpty()) {
             return;
         }
-        RefreshToken refreshToken = tokenOpt.get();
+        RefreshToken refreshToken = tokenOpt.orElseThrow();
         if (refreshToken.isExpired() || refreshToken.getRevokedAt() != null) {
             return;
         }
@@ -130,7 +130,7 @@ public class RefreshTokenService {
         Optional<JwtUtil.AccessTokenClaims> claimsOpt = this.jwtUtil.parseAccessTokenLeniently(authHeader, jwtSecretKey);
 
         if (claimsOpt.isPresent()) {
-            JwtUtil.AccessTokenClaims claims = claimsOpt.get();
+            JwtUtil.AccessTokenClaims claims = claimsOpt.orElseThrow();
 
             // Check owner mismatch and record auditlog
             if (claims.userId() != null && !claims.userId().equals(user.getId())) {

@@ -59,7 +59,7 @@ public class OtpVerificationService {
 
     public String generateOtp() {
         int otp = secureRandom.nextInt(1_000_000);
-        return String.format("%06d", otp);
+        return "%06d".formatted(otp);
     }
 
     public void createOtpVerification(String email, String name, String password) {
@@ -70,7 +70,7 @@ public class OtpVerificationService {
         Optional<OtpVerification> otpVerificationOptional = this.otpVerificationRepository.findByEmailIgnoreCase(email);
 
         if (otpVerificationOptional.isPresent()) {
-            OtpVerification otpVerification = otpVerificationOptional.get();
+            OtpVerification otpVerification = otpVerificationOptional.orElseThrow();
             if (name != null) {
                 otpVerification.setName(name);
             }

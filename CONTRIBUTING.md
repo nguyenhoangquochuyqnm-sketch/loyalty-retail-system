@@ -79,7 +79,7 @@ docs(erd): update ledger_allocation and wallet versioning in ERD documentation
 
 ## 3. Pull Request (PR) Workflow
 
-1. Always use the template provided in `.github/PULL_REQUEST_TEMPLATE.md`.
+1. Provide a clear PR description detailing what was changed, the motivation, the affected business flow, and testing evidence.
 2. Keep PRs small, focused, and scoped to a single logical objective for easier review and safe rollback.
 3. Link related GitHub issues in the PR description using `Closes #<issue-number>`.
 4. Ensure all CI automated checks (compilation, Checkstyle, ESLint, unit tests) pass before requesting a review.
@@ -91,8 +91,8 @@ docs(erd): update ledger_allocation and wallet versioning in ERD documentation
 
 When filing issues on GitHub:
 
-- **Bug Reports:** Use the `.github/ISSUE_TEMPLATE/bug_report.md` template.
-- **Feature Requests:** Use the `.github/ISSUE_TEMPLATE/feature_request.md` template.
+- **Bug Reports:** Provide clear steps to reproduce, expected vs. actual behavior, actor role/context, and relevant logs or error payloads.
+- **Feature Requests:** Provide a clear description of the new capability, business motivation, and acceptance criteria.
 - **Categorization Labels:** Tag issues and PRs with their corresponding business flow:
   - `flow-a-auth`: Flow A — Member Registration & Identification
   - `flow-b-invoicing`: Flow B — POS Invoicing & Point Accumulation

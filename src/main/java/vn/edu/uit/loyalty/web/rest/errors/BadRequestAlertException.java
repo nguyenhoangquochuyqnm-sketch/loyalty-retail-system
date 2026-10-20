@@ -1,14 +1,24 @@
 package vn.edu.uit.loyalty.web.rest.errors;
 
 import java.io.Serial;
-import java.net.URI;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.ErrorResponseException;
-import tech.jhipster.web.rest.errors.ProblemDetailWithCause;
-import tech.jhipster.web.rest.errors.ProblemDetailWithCause.ProblemDetailWithCauseBuilder;
+import org.springframework.web.server.ResponseStatusException;
 
-@SuppressWarnings("java:S110") // Inheritance tree of classes should not be too deep
-public class BadRequestAlertException extends ErrorResponseException {
+/**
+ * Exception for REST endpoints that need to signal a 400 Bad Request
+ * with an entity name and a machine-readable error key.
+ *
+ * <p>The {@link ExceptionTranslator} intercepts this and maps it to:
+ * <pre>{@code
+ * {
+ *   "error": {
+ *     "code": "{errorKey}",
+ *     "message": "{defaultMessage}"
+ *   }
+ * }
+ * }</pre>
+ */
+public class BadRequestAlertException extends ResponseStatusException {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -18,21 +28,7 @@ public class BadRequestAlertException extends ErrorResponseException {
     private final String errorKey;
 
     public BadRequestAlertException(String defaultMessage, String entityName, String errorKey) {
-        this(ErrorConstants.DEFAULT_TYPE, defaultMessage, entityName, errorKey);
-    }
-
-    public BadRequestAlertException(URI type, String defaultMessage, String entityName, String errorKey) {
-        super(
-            HttpStatus.BAD_REQUEST,
-            ProblemDetailWithCauseBuilder.instance()
-                .withStatus(HttpStatus.BAD_REQUEST.value())
-                .withType(type)
-                .withTitle(defaultMessage)
-                .withProperty("message", "error." + errorKey)
-                .withProperty("params", entityName)
-                .build(),
-            null
-        );
+        super(HttpStatus.BAD_REQUEST, defaultMessage);
         this.entityName = entityName;
         this.errorKey = errorKey;
     }
@@ -43,9 +39,5 @@ public class BadRequestAlertException extends ErrorResponseException {
 
     public String getErrorKey() {
         return errorKey;
-    }
-
-    public ProblemDetailWithCause getProblemDetailWithCause() {
-        return (ProblemDetailWithCause) this.getBody();
     }
 }

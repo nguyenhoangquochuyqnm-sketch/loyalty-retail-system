@@ -4,7 +4,7 @@ import { Storage } from 'react-jhipster';
 import { configureStore, createReducer } from '@reduxjs/toolkit';
 import axios from 'axios';
 
-import { AUTHENTICATION_TOKEN_KEY } from 'app/shared/jhipster/constants';
+import { AUTHENTICATION_TOKEN_KEY, REFRESH_TOKEN_KEY } from 'app/shared/jhipster/constants';
 import authentication, {
   authError,
   authenticate,
@@ -180,6 +180,32 @@ describe('Authentication reducer tests', () => {
       expect(store.getState()).toEqual([expect.any(Object), expect.objectContaining(logoutSession())]);
     });
 
+    it('calls api/auth/logout with refreshToken and clears tokens', async () => {
+      Storage.local.set(REFRESH_TOKEN_KEY, 'test-refresh-token');
+      Storage.local.set(AUTHENTICATION_TOKEN_KEY, 'test-access-token');
+      axios.post = vi.fn().mockResolvedValue({ status: 204 });
+
+      await store.dispatch(logout());
+
+      expect(axios.post).toHaveBeenCalledWith('api/auth/logout', {
+        refreshToken: 'test-refresh-token',
+        allDevices: false,
+      });
+      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBeUndefined();
+    });
+
+    it('clears tokens even if api/auth/logout fails', async () => {
+      Storage.local.set(REFRESH_TOKEN_KEY, 'test-refresh-token');
+      Storage.local.set(AUTHENTICATION_TOKEN_KEY, 'test-access-token');
+      axios.post = vi.fn().mockRejectedValue(new Error('Network error'));
+
+      await store.dispatch(logout());
+
+      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBeUndefined();
+    });
+
     it('dispatches CLEAR_AUTH actions', async () => {
       await store.dispatch(clearAuthentication('message'));
       expect(store.getState()).toEqual([expect.any(Object), expect.objectContaining(authError('message')), clearAuth()]);
@@ -189,7 +215,7 @@ describe('Authentication reducer tests', () => {
       const loginResponse = { headers: { authorization: 'auth' } };
       axios.post = vi.fn().mockResolvedValue(loginResponse);
 
-      const result = await authenticate('test', 'test')(dispatch, getState, extra);
+      const result = await authenticate({ username: 'test', password: 'test' })(dispatch, getState, extra);
 
       expect(dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -211,26 +237,32 @@ describe('Authentication reducer tests', () => {
       });
     });
     it('clears the session token on clearAuthToken', async () => {
-      const loginResponse = { headers: { authorization: 'Bearer TestToken' } };
+      const loginResponse = { headers: { authorization: 'Bearer TestToken' }, data: { refreshToken: 'TestRefreshToken' } };
       axios.post = vi.fn().mockResolvedValue(loginResponse);
 
       await store.dispatch(login('test', 'test'));
       expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBe('TestToken');
+      expect(Storage.session.get(REFRESH_TOKEN_KEY)).toBe('TestRefreshToken');
       expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
       clearAuthToken();
       expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      expect(Storage.session.get(REFRESH_TOKEN_KEY)).toBeUndefined();
       expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBeUndefined();
     });
     it('clears the local storage token on clearAuthToken', async () => {
-      const loginResponse = { headers: { authorization: 'Bearer TestToken' } };
+      const loginResponse = { headers: { authorization: 'Bearer TestToken' }, data: { refreshToken: 'TestRefreshToken' } };
       axios.post = vi.fn().mockResolvedValue(loginResponse);
 
       await store.dispatch(login('user', 'user', true));
       expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
       expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBe('TestToken');
+      expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBe('TestRefreshToken');
       clearAuthToken();
       expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      expect(Storage.session.get(REFRESH_TOKEN_KEY)).toBeUndefined();
       expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBeUndefined();
     });
   });
 });

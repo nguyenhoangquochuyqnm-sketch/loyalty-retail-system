@@ -91,6 +91,7 @@ public class CacheConfiguration {
             createCache(cm, vn.edu.uit.loyalty.domain.AuditLog.class.getName(), jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.SystemConfig.class.getName(), jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.IdempotencyKey.class.getName(), jcacheConfiguration);
+            createCache(cm, vn.edu.uit.loyalty.domain.Authority.class.getName(), jcacheConfiguration);
             // jhipster-needle-redis-add-entry
         };
     }

@@ -12,7 +12,6 @@ import productCategory from 'app/entities/product-category/product-category.redu
 import store from 'app/entities/store/store.reducer';
 import tierHistory from 'app/entities/tier-history/tier-history.reducer';
 import userAccount from 'app/entities/user-account/user-account.reducer';
-import refreshToken from 'app/entities/refresh-token/refresh-token.reducer';
 import voucher from 'app/entities/voucher/voucher.reducer';
 import wallet from 'app/entities/wallet/wallet.reducer';
 import reward from 'app/entities/reward/reward.reducer';
@@ -26,7 +25,6 @@ const entitiesReducers = {
   product,
   store,
   userAccount,
-  refreshToken,
   otpVerification,
   membershipTier,
   member,

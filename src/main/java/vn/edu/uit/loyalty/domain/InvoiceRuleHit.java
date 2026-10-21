@@ -6,20 +6,22 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-/**
- * A InvoiceRuleHit.
- */
 @Entity
 @Table(name = "invoice_rule_hit")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class InvoiceRuleHit implements Serializable {
 
     @Serial
@@ -49,35 +51,6 @@ public class InvoiceRuleHit implements Serializable {
     @JsonIgnoreProperties(value = { "category" }, allowSetters = true)
     private EarningRule rule;
 
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public InvoiceRuleHit id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public InvoiceRuleHit matchedAmount(BigDecimal matchedAmount) {
-        this.setMatchedAmount(matchedAmount);
-        return this;
-    }
-
-    public InvoiceRuleHit rawPoints(BigDecimal rawPoints) {
-        this.setRawPoints(rawPoints);
-        return this;
-    }
-
-    public InvoiceRuleHit invoice(Invoice invoice) {
-        this.setInvoice(invoice);
-        return this;
-    }
-
-    public InvoiceRuleHit rule(EarningRule earningRule) {
-        this.setRule(earningRule);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
-
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -91,17 +64,6 @@ public class InvoiceRuleHit implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
-    }
-
-    // prettier-ignore
-    @Override
-    public String toString() {
-        return "InvoiceRuleHit{" +
-            "id=" + getId() +
-            ", matchedAmount=" + getMatchedAmount() +
-            ", rawPoints=" + getRawPoints() +
-            "}";
     }
 }

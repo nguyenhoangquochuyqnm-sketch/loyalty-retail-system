@@ -51,7 +51,9 @@ public class WalletResource {
      * {@code POST  /wallets} : Create a new wallet.
      *
      * @param walletDTO the walletDTO to create.
-     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new walletDTO, or with status {@code 400 (Bad Request)} if the wallet already has an ID.
+     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with
+     *         body the new walletDTO, or with status {@code 400 (Bad Request)} if
+     *         the wallet already has an ID.
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PostMapping("")
@@ -69,11 +71,14 @@ public class WalletResource {
     /**
      * {@code PUT  /wallets/:id} : Updates an existing wallet.
      *
-     * @param id the id of the walletDTO to save.
+     * @param id        the id of the walletDTO to save.
      * @param walletDTO the walletDTO to update.
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated walletDTO,
-     * or with status {@code 400 (Bad Request)} if the walletDTO is not valid,
-     * or with status {@code 500 (Internal Server Error)} if the walletDTO couldn't be updated.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body
+     *         the updated walletDTO,
+     *         or with status {@code 400 (Bad Request)} if the walletDTO is not
+     *         valid,
+     *         or with status {@code 500 (Internal Server Error)} if the walletDTO
+     *         couldn't be updated.
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
@@ -100,14 +105,18 @@ public class WalletResource {
     }
 
     /**
-     * {@code PATCH  /wallets/:id} : Partial updates given fields of an existing wallet, field will ignore if it is null
+     * {@code PATCH  /wallets/:id} : Partial updates given fields of an existing
+     * wallet, field will ignore if it is null
      *
-     * @param id the id of the walletDTO to save.
+     * @param id        the id of the walletDTO to save.
      * @param walletDTO the walletDTO to update.
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated walletDTO,
-     * or with status {@code 400 (Bad Request)} if the walletDTO is not valid,
-     * or with status {@code 404 (Not Found)} if the walletDTO is not found,
-     * or with status {@code 500 (Internal Server Error)} if the walletDTO couldn't be updated.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body
+     *         the updated walletDTO,
+     *         or with status {@code 400 (Bad Request)} if the walletDTO is not
+     *         valid,
+     *         or with status {@code 404 (Not Found)} if the walletDTO is not found,
+     *         or with status {@code 500 (Internal Server Error)} if the walletDTO
+     *         couldn't be updated.
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
@@ -139,7 +148,8 @@ public class WalletResource {
      * {@code GET  /wallets} : get all the Wallets.
      *
      * @param criteria the criteria which the requested entities should match.
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the list of Wallets in body.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the list
+     *         of Wallets in body.
      */
     @GetMapping("")
     public ResponseEntity<List<WalletDTO>> getAllWallets(WalletCriteria criteria) {
@@ -153,7 +163,8 @@ public class WalletResource {
      * {@code GET  /wallets/count} : count all the wallets.
      *
      * @param criteria the criteria which the requested entities should match.
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the count in body.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the count
+     *         in body.
      */
     @GetMapping("/count")
     public ResponseEntity<Long> countWallets(WalletCriteria criteria) {
@@ -165,14 +176,15 @@ public class WalletResource {
      * {@code GET  /wallets/:id} : get the "id" wallet.
      *
      * @param id the id of the walletDTO to retrieve.
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the walletDTO, or with status {@code 404 (Not Found)}.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body
+     *         the walletDTO, or with status {@code 404 (Not Found)}.
      */
-    @GetMapping("/{id}")
-    public ResponseEntity<WalletDTO> getWallet(@PathVariable("id") Long id) {
-        LOG.debug("REST request to get Wallet : {}", id);
-        Optional<WalletDTO> walletDTO = walletService.findOne(id);
-        return ResponseUtil.wrapOrNotFound(walletDTO);
-    }
+    // @GetMapping("/{id}")
+    // public ResponseEntity<WalletDTO> getWallet(@PathVariable("id") Long id) {
+    // LOG.debug("REST request to get Wallet : {}", id);
+    // Optional<WalletDTO> walletDTO = walletService.findOne(id);
+    // return ResponseUtil.wrapOrNotFound(walletDTO);
+    // }
 
     /**
      * {@code DELETE  /wallets/:id} : delete the "id" wallet.

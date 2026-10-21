@@ -1,17 +1,18 @@
 package vn.edu.uit.loyalty.service;
 
-import java.util.Optional;
+import java.time.Instant;
+import java.time.ZoneId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.Ledger;
+import vn.edu.uit.loyalty.domain.Wallet;
+import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 import vn.edu.uit.loyalty.repository.LedgerRepository;
-import vn.edu.uit.loyalty.service.dto.LedgerDTO;
-import vn.edu.uit.loyalty.service.mapper.LedgerMapper;
+import vn.edu.uit.loyalty.repository.WalletRepository;
 
 @Service
 @Transactional
@@ -23,48 +24,38 @@ public class LedgerService {
     private LedgerRepository ledgerRepository;
 
     @Autowired
-    private LedgerMapper ledgerMapper;
+    private WalletRepository walletRepository;
 
-    public LedgerDTO save(LedgerDTO ledgerDTO) {
-        LOG.debug("Request to save Ledger : {}", ledgerDTO);
-        Ledger ledger = ledgerMapper.toEntity(ledgerDTO);
-        ledger = ledgerRepository.save(ledger);
-        return ledgerMapper.toDto(ledger);
-    }
+    @Transactional
+    public Ledger createEarnEntry(Wallet wallet, Invoice invoice, int points) {
+        if (points <= 0) {
+            LOG.debug("Points to earn is <= 0 for invoice {}, skipping ledger entry", invoice.getId());
+            return null;
+        }
 
-    public LedgerDTO update(LedgerDTO ledgerDTO) {
-        LOG.debug("Request to update Ledger : {}", ledgerDTO);
-        Ledger ledger = ledgerMapper.toEntity(ledgerDTO);
-        ledger = ledgerRepository.save(ledger);
-        return ledgerMapper.toDto(ledger);
-    }
+        // Check if the invoice has already been awarded points
+        if (invoice.getId() != null && ledgerRepository.existsByInvoiceId(invoice.getId())) {
+            LOG.warn("Invoice {} has already been awarded points", invoice.getId());
+            return null;
+        }
 
-    public Optional<LedgerDTO> partialUpdate(LedgerDTO ledgerDTO) {
-        LOG.debug("Request to partially update Ledger : {}", ledgerDTO);
+        Instant now = Instant.now();
+        Instant expiresAt = now.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(12).toInstant();
 
-        return ledgerRepository
-            .findById(ledgerDTO.getId())
-            .map(existingLedger -> {
-                ledgerMapper.partialUpdate(existingLedger, ledgerDTO);
+        Ledger ledger = Ledger.builder()
+            .wallet(wallet)
+            .invoice(invoice)
+            .entryType(LedgerEntryType.EARN)
+            .pointsDelta(points)
+            .createdAt(now)
+            .expiresAt(expiresAt)
+            .build();
 
-                return existingLedger;
-            })
-            .map(ledgerRepository::save)
-            .map(ledgerMapper::toDto);
-    }
+        wallet.addPoints(points);
+        walletRepository.save(wallet);
 
-    public Page<LedgerDTO> findAllWithEagerRelationships(Pageable pageable) {
-        return ledgerRepository.findAllWithEagerRelationships(pageable).map(ledgerMapper::toDto);
-    }
+        LOG.info("Created ledger EARN entry: {} points for wallet: {} - {}", points, wallet.getId(), now);
 
-    @Transactional(readOnly = true)
-    public Optional<LedgerDTO> findOne(Long id) {
-        LOG.debug("Request to get Ledger : {}", id);
-        return ledgerRepository.findOneWithEagerRelationships(id).map(ledgerMapper::toDto);
-    }
-
-    public void delete(Long id) {
-        LOG.debug("Request to delete Ledger : {}", id);
-        ledgerRepository.deleteById(id);
+        return ledgerRepository.save(ledger);
     }
 }

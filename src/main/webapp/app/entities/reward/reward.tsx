@@ -118,6 +118,10 @@ export const Reward = () => {
                   <Translate contentKey="loyaltySystemApp.reward.name">Name</Translate>{' '}
                   <FontAwesomeIcon icon={getSortIconByFieldName('name')} />
                 </th>
+                <th className="hand" onClick={sort('description')}>
+                  <Translate contentKey="loyaltySystemApp.reward.description">Description</Translate>{' '}
+                  <FontAwesomeIcon icon={getSortIconByFieldName('description')} />
+                </th>
                 <th className="hand" onClick={sort('discountType')}>
                   <Translate contentKey="loyaltySystemApp.reward.discountType">Discount Type</Translate>{' '}
                   <FontAwesomeIcon icon={getSortIconByFieldName('discountType')} />
@@ -162,6 +166,7 @@ export const Reward = () => {
                     </Button>
                   </td>
                   <td>{reward.name}</td>
+                  <td>{reward.description}</td>
                   <td>
                     <Translate contentKey={`loyaltySystemApp.DiscountType.${reward.discountType}`} />
                   </td>

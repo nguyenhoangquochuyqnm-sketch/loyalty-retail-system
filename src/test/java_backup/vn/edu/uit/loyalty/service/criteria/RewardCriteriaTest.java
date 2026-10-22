@@ -73,6 +73,7 @@ class RewardCriteriaTest {
     private static void setAllFilters(RewardCriteria rewardCriteria) {
         rewardCriteria.id();
         rewardCriteria.name();
+        rewardCriteria.description();
         rewardCriteria.discountType();
         rewardCriteria.discountValue();
         rewardCriteria.minInvoiceAmount();
@@ -89,6 +90,7 @@ class RewardCriteriaTest {
             criteria ->
                 condition.apply(criteria.getId()) &&
                 condition.apply(criteria.getName()) &&
+                condition.apply(criteria.getDescription()) &&
                 condition.apply(criteria.getDiscountType()) &&
                 condition.apply(criteria.getDiscountValue()) &&
                 condition.apply(criteria.getMinInvoiceAmount()) &&

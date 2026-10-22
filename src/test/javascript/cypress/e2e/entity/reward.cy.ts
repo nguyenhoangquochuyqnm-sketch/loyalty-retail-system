@@ -16,6 +16,7 @@ describe('Reward e2e test', () => {
   let password: string;
   const rewardSample = {
     name: 'knickers apostrophize qua',
+    description: 'description',
     discountType: 'PERCENT',
     discountValue: 21166.21,
     pointsRequired: 31774,
@@ -182,6 +183,9 @@ describe('Reward e2e test', () => {
     it('should create an instance of Reward', () => {
       cy.get(`[data-cy="name"]`).type('toward clamor');
       cy.get(`[data-cy="name"]`).should('have.value', 'toward clamor');
+
+      cy.get(`[data-cy="description"]`).type('reward description');
+      cy.get(`[data-cy="description"]`).should('have.value', 'reward description');
 
       cy.get(`[data-cy="discountType"]`).select('PERCENT');
 

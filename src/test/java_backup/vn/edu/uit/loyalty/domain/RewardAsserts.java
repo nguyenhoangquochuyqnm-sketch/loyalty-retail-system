@@ -49,6 +49,7 @@ public class RewardAsserts {
         assertThat(actual)
             .as("Verify Reward relevant properties")
             .satisfies(a -> assertThat(a.getName()).as("check name").isEqualTo(expected.getName()))
+            .satisfies(a -> assertThat(a.getDescription()).as("check description").isEqualTo(expected.getDescription()))
             .satisfies(a -> assertThat(a.getDiscountType()).as("check discountType").isEqualTo(expected.getDiscountType()))
             .satisfies(a ->
                 assertThat(a.getDiscountValue())

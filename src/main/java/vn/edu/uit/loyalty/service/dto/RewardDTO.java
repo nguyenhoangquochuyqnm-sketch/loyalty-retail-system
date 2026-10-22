@@ -22,6 +22,8 @@ public class RewardDTO implements Serializable {
     @NotNull
     private String name;
 
+    private String description;
+
     @NotNull
     private DiscountType discountType;
 
@@ -71,6 +73,7 @@ public class RewardDTO implements Serializable {
         return "RewardDTO{" +
             "id=" + getId() +
             ", name='" + getName() + "'" +
+            ", description='" + getDescription() + "'" +
             ", discountType='" + getDiscountType() + "'" +
             ", discountValue=" + getDiscountValue() +
             ", minInvoiceAmount=" + getMinInvoiceAmount() +

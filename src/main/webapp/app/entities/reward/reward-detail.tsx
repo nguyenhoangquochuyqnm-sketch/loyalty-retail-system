@@ -39,6 +39,12 @@ export const RewardDetail = () => {
           </dt>
           <dd>{rewardEntity.name}</dd>
           <dt>
+            <span id="description">
+              <Translate contentKey="loyaltySystemApp.reward.description">Description</Translate>
+            </span>
+          </dt>
+          <dd>{rewardEntity.description}</dd>
+          <dt>
             <span id="discountType">
               <Translate contentKey="loyaltySystemApp.reward.discountType">Discount Type</Translate>
             </span>

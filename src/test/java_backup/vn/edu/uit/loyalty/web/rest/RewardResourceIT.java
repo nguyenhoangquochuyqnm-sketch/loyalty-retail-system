@@ -41,6 +41,9 @@ class RewardResourceIT {
     private static final String DEFAULT_NAME = "AAAAAAAAAA";
     private static final String UPDATED_NAME = "BBBBBBBBBB";
 
+    private static final String DEFAULT_DESCRIPTION = "AAAAAAAAAA";
+    private static final String UPDATED_DESCRIPTION = "BBBBBBBBBB";
+
     private static final DiscountType DEFAULT_DISCOUNT_TYPE = DiscountType.PERCENT;
     private static final DiscountType UPDATED_DISCOUNT_TYPE = DiscountType.FIXED;
 
@@ -105,6 +108,7 @@ class RewardResourceIT {
     public static Reward createEntity() {
         return new Reward()
             .name(DEFAULT_NAME)
+            .description(DEFAULT_DESCRIPTION)
             .discountType(DEFAULT_DISCOUNT_TYPE)
             .discountValue(DEFAULT_DISCOUNT_VALUE)
             .minInvoiceAmount(DEFAULT_MIN_INVOICE_AMOUNT)
@@ -124,6 +128,7 @@ class RewardResourceIT {
     public static Reward createUpdatedEntity() {
         return new Reward()
             .name(UPDATED_NAME)
+            .description(UPDATED_DESCRIPTION)
             .discountType(UPDATED_DISCOUNT_TYPE)
             .discountValue(UPDATED_DISCOUNT_VALUE)
             .minInvoiceAmount(UPDATED_MIN_INVOICE_AMOUNT)
@@ -321,6 +326,7 @@ class RewardResourceIT {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(jsonPath("$.[*].id").value(hasItem(reward.getId().intValue())))
             .andExpect(jsonPath("$.[*].name").value(hasItem(DEFAULT_NAME)))
+            .andExpect(jsonPath("$.[*].description").value(hasItem(DEFAULT_DESCRIPTION)))
             .andExpect(jsonPath("$.[*].discountType").value(hasItem(DEFAULT_DISCOUNT_TYPE.toString())))
             .andExpect(jsonPath("$.[*].discountValue").value(hasItem(sameNumber(DEFAULT_DISCOUNT_VALUE))))
             .andExpect(jsonPath("$.[*].minInvoiceAmount").value(hasItem(sameNumber(DEFAULT_MIN_INVOICE_AMOUNT))))
@@ -344,6 +350,7 @@ class RewardResourceIT {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(jsonPath("$.id").value(reward.getId().intValue()))
             .andExpect(jsonPath("$.name").value(DEFAULT_NAME))
+            .andExpect(jsonPath("$.description").value(DEFAULT_DESCRIPTION))
             .andExpect(jsonPath("$.discountType").value(DEFAULT_DISCOUNT_TYPE.toString()))
             .andExpect(jsonPath("$.discountValue").value(sameNumber(DEFAULT_DISCOUNT_VALUE)))
             .andExpect(jsonPath("$.minInvoiceAmount").value(sameNumber(DEFAULT_MIN_INVOICE_AMOUNT)))
@@ -417,6 +424,39 @@ class RewardResourceIT {
 
         // Get all the rewardList where name does not contain
         defaultRewardFiltering("name.doesNotContain=" + UPDATED_NAME, "name.doesNotContain=" + DEFAULT_NAME);
+    }
+
+    @Test
+    @Transactional
+    void getAllRewardsByDescriptionIsEqualToSomething() throws Exception {
+        defaultRewardFiltering("description.equals=" + DEFAULT_DESCRIPTION, "description.equals=" + UPDATED_DESCRIPTION);
+    }
+
+    @Test
+    @Transactional
+    void getAllRewardsByDescriptionIsInShouldWork() throws Exception {
+        defaultRewardFiltering(
+            "description.in=" + DEFAULT_DESCRIPTION + "," + UPDATED_DESCRIPTION,
+            "description.in=" + UPDATED_DESCRIPTION
+        );
+    }
+
+    @Test
+    @Transactional
+    void getAllRewardsByDescriptionIsNullOrNotNull() throws Exception {
+        defaultRewardFiltering("description.specified=true", "description.specified=false");
+    }
+
+    @Test
+    @Transactional
+    void getAllRewardsByDescriptionContainsSomething() throws Exception {
+        defaultRewardFiltering("description.contains=" + DEFAULT_DESCRIPTION, "description.contains=" + UPDATED_DESCRIPTION);
+    }
+
+    @Test
+    @Transactional
+    void getAllRewardsByDescriptionNotContainsSomething() throws Exception {
+        defaultRewardFiltering("description.doesNotContain=" + UPDATED_DESCRIPTION, "description.doesNotContain=" + DEFAULT_DESCRIPTION);
     }
 
     @Test
@@ -980,6 +1020,7 @@ class RewardResourceIT {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(jsonPath("$.[*].id").value(hasItem(reward.getId().intValue())))
             .andExpect(jsonPath("$.[*].name").value(hasItem(DEFAULT_NAME)))
+            .andExpect(jsonPath("$.[*].description").value(hasItem(DEFAULT_DESCRIPTION)))
             .andExpect(jsonPath("$.[*].discountType").value(hasItem(DEFAULT_DISCOUNT_TYPE.toString())))
             .andExpect(jsonPath("$.[*].discountValue").value(hasItem(sameNumber(DEFAULT_DISCOUNT_VALUE))))
             .andExpect(jsonPath("$.[*].minInvoiceAmount").value(hasItem(sameNumber(DEFAULT_MIN_INVOICE_AMOUNT))))
@@ -1037,6 +1078,7 @@ class RewardResourceIT {
         em.detach(updatedReward);
         updatedReward
             .name(UPDATED_NAME)
+            .description(UPDATED_DESCRIPTION)
             .discountType(UPDATED_DISCOUNT_TYPE)
             .discountValue(UPDATED_DISCOUNT_VALUE)
             .minInvoiceAmount(UPDATED_MIN_INVOICE_AMOUNT)
@@ -1166,6 +1208,7 @@ class RewardResourceIT {
 
         partialUpdatedReward
             .name(UPDATED_NAME)
+            .description(UPDATED_DESCRIPTION)
             .discountType(UPDATED_DISCOUNT_TYPE)
             .discountValue(UPDATED_DISCOUNT_VALUE)
             .minInvoiceAmount(UPDATED_MIN_INVOICE_AMOUNT)

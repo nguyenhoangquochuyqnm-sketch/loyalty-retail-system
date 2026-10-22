@@ -36,6 +36,9 @@ public class Reward implements Serializable {
     @Column(name = "name", nullable = false, unique = true)
     private String name;
 
+    @Column(name = "description")
+    private String description;
+
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(name = "discount_type", nullable = false)
@@ -77,6 +80,11 @@ public class Reward implements Serializable {
 
     public Reward name(String name) {
         this.setName(name);
+        return this;
+    }
+
+    public Reward description(String description) {
+        this.setDescription(description);
         return this;
     }
 
@@ -145,6 +153,7 @@ public class Reward implements Serializable {
         return "Reward{" +
             "id=" + getId() +
             ", name='" + getName() + "'" +
+            ", description='" + getDescription() + "'" +
             ", discountType='" + getDiscountType() + "'" +
             ", discountValue=" + getDiscountValue() +
             ", minInvoiceAmount=" + getMinInvoiceAmount() +

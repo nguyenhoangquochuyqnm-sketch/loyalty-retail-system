@@ -161,6 +161,7 @@ entity Wallet {
 
 entity Reward {
     name String required unique
+    description String
     discountType DiscountType required
     discountValue BigDecimal required
     minInvoiceAmount BigDecimal

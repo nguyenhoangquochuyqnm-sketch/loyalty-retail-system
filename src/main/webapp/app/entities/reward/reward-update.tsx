@@ -124,6 +124,13 @@ export const RewardUpdate = () => {
                 }}
               />
               <ValidatedField
+                label={translate('loyaltySystemApp.reward.description')}
+                id="reward-description"
+                name="description"
+                data-cy="description"
+                type="text"
+              />
+              <ValidatedField
                 label={translate('loyaltySystemApp.reward.discountType')}
                 id="reward-discountType"
                 name="discountType"

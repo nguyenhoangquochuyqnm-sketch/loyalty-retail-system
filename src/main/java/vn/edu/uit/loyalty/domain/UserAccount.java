@@ -86,6 +86,10 @@ public class UserAccount implements Serializable {
         return AccountStatus.ACTIVE.equals(status);
     }
 
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
     public void setMember(Member member) {
         if (this.member != null) {
             this.member.setUser(null);

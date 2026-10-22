@@ -28,11 +28,8 @@ import vn.edu.uit.loyalty.service.dto.response.LoginResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RegisterResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.VerifyOtpResponseDTO;
 
-/**
- * Controller to authenticate users and manage accounts.
- */
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/v1/auth")
 public class AuthController {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuthController.class);

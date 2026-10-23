@@ -1,0 +1,2 @@
+ALTER TABLE invoice ALTER COLUMN invoice_no DROP NOT NULL;
+ALTER TABLE invoice ALTER COLUMN created_at DROP NOT NULL;

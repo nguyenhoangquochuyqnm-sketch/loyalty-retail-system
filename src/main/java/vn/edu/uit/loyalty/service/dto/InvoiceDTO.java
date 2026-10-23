@@ -19,7 +19,6 @@ public class InvoiceDTO implements Serializable {
 
     private Long id;
 
-    @NotNull
     private String invoiceNo;
 
     @NotNull
@@ -35,7 +34,6 @@ public class InvoiceDTO implements Serializable {
 
     private BigDecimal multiplierSnapshot;
 
-    @NotNull
     private Instant createdAt;
 
     private Instant paidAt;

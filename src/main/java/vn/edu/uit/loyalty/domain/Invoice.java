@@ -35,8 +35,7 @@ public class Invoice implements Serializable {
     @Column(name = "id")
     private Long id;
 
-    @NotNull
-    @Column(name = "invoice_no", nullable = false, unique = true)
+    @Column(name = "invoice_no", unique = true)
     private String invoiceNo;
 
     @NotNull
@@ -58,8 +57,7 @@ public class Invoice implements Serializable {
     @Column(name = "multiplier_snapshot", precision = 21, scale = 2)
     private BigDecimal multiplierSnapshot;
 
-    @NotNull
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     private Instant createdAt;
 
     @Column(name = "paid_at")

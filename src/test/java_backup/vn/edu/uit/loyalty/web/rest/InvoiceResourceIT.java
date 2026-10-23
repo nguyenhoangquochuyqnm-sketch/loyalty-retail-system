@@ -264,23 +264,6 @@ class InvoiceResourceIT {
 
     @Test
     @Transactional
-    void checkInvoiceNoIsRequired() throws Exception {
-        long databaseSizeBeforeTest = getRepositoryCount();
-        // set the field null
-        invoice.setInvoiceNo(null);
-
-        // Create the Invoice, which fails.
-        InvoiceDTO invoiceDTO = invoiceMapper.toDto(invoice);
-
-        restInvoiceMockMvc
-            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(invoiceDTO)))
-            .andExpect(status().isBadRequest());
-
-        assertSameRepositoryCount(databaseSizeBeforeTest);
-    }
-
-    @Test
-    @Transactional
     void checkStatusIsRequired() throws Exception {
         long databaseSizeBeforeTest = getRepositoryCount();
         // set the field null
@@ -319,23 +302,6 @@ class InvoiceResourceIT {
         long databaseSizeBeforeTest = getRepositoryCount();
         // set the field null
         invoice.setTotal(null);
-
-        // Create the Invoice, which fails.
-        InvoiceDTO invoiceDTO = invoiceMapper.toDto(invoice);
-
-        restInvoiceMockMvc
-            .perform(post(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(invoiceDTO)))
-            .andExpect(status().isBadRequest());
-
-        assertSameRepositoryCount(databaseSizeBeforeTest);
-    }
-
-    @Test
-    @Transactional
-    void checkCreatedAtIsRequired() throws Exception {
-        long databaseSizeBeforeTest = getRepositoryCount();
-        // set the field null
-        invoice.setCreatedAt(null);
 
         // Create the Invoice, which fails.
         InvoiceDTO invoiceDTO = invoiceMapper.toDto(invoice);

@@ -3,6 +3,7 @@ package vn.edu.uit.loyalty.web.rest;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,8 +17,11 @@ import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.InvoiceService;
 import vn.edu.uit.loyalty.service.MemberService;
+import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.IdentifyMemberRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.IdentifyMemberResponseDTO;
 
 @RestController
@@ -27,19 +31,27 @@ public class PosController {
 
     private static final Logger LOG = LoggerFactory.getLogger(PosController.class);
 
-    private final MemberService memberService;
-    private final StoreRepository storeRepository;
+    @Autowired
+    private MemberService memberService;
 
-    public PosController(MemberService memberService, StoreRepository storeRepository) {
-        this.memberService = memberService;
-        this.storeRepository = storeRepository;
-    }
+    @Autowired
+    private StoreRepository storeRepository;
+
+    @Autowired
+    private InvoiceService invoiceService;
 
     @PostMapping("/members/identify")
     public ResponseEntity<IdentifyMemberResponseDTO> identifyMember(@Valid @RequestBody IdentifyMemberRequestDTO request) {
         LOG.debug("REST request to identify Member : {}", request);
         validateCashierStoreActive();
         return ResponseEntity.ok(memberService.identifyMember(request));
+    }
+
+    @PostMapping("/invoices")
+    public ResponseEntity<DraftInvoiceResponseDTO> createDraftInvoice(@Valid @RequestBody DraftInvoiceRequestDTO request) {
+        LOG.debug("REST request to create draft Invoice : {}", request);
+        validateCashierStoreActive();
+        return ResponseEntity.status(HttpStatus.CREATED).body(invoiceService.createDraftInvoice(request));
     }
 
     private void validateCashierStoreActive() {

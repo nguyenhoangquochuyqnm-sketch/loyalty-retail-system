@@ -7,9 +7,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Store;
@@ -19,14 +21,17 @@ import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.InvoiceService;
 import vn.edu.uit.loyalty.service.MemberService;
+import vn.edu.uit.loyalty.service.ProductService;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.IdentifyMemberRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.IdentifyMemberResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
 
 @RestController
 @RequestMapping({ "/api/v1", "/api" })
-@PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.CASHIER + "\")")
+@PreAuthorize("hasAnyAuthority(\"" + AuthoritiesConstants.CASHIER + "\", \"" + AuthoritiesConstants.ADMIN + "\")")
 public class PosController {
 
     private static final Logger LOG = LoggerFactory.getLogger(PosController.class);
@@ -39,6 +44,9 @@ public class PosController {
 
     @Autowired
     private InvoiceService invoiceService;
+
+    @Autowired
+    private ProductService productService;
 
     @PostMapping("/members/identify")
     public ResponseEntity<IdentifyMemberResponseDTO> identifyMember(@Valid @RequestBody IdentifyMemberRequestDTO request) {
@@ -54,6 +62,34 @@ public class PosController {
         return ResponseEntity.status(HttpStatus.CREATED).body(invoiceService.createDraftInvoice(request));
     }
 
+    @GetMapping("/products")
+    public ResponseEntity<PageResponseDTO<ProductResponseDTO>> getProducts(
+        @RequestParam(required = false) String search,
+        @RequestParam(required = false) Long categoryId,
+        @RequestParam(required = false) String status,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "20") int size
+    ) {
+        LOG.debug(
+            "REST request to get Products - search: {}, categoryId: {}, status: {}, page: {}, size: {}",
+            search,
+            categoryId,
+            status,
+            page,
+            size
+        );
+
+        if (SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.CASHIER)) {
+            validateCashierStoreActive();
+        }
+
+        PageResponseDTO<ProductResponseDTO> response = productService.getProducts(search, categoryId, status, page, size);
+        return ResponseEntity.ok(response);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // VALIDATING METHOD
+    // ──────────────────────────────────────────────────────────────
     private void validateCashierStoreActive() {
         Long storeId = SecurityUtils.getCurrentUserStoreId().orElseThrow(() ->
             new ResponseStatusException(HttpStatus.FORBIDDEN, "STORE_INACTIVE")

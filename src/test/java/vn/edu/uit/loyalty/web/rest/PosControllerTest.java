@@ -2,6 +2,7 @@ package vn.edu.uit.loyalty.web.rest;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,19 +20,26 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Store;
 import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
+import vn.edu.uit.loyalty.domain.enumeration.ProductStatus;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.StoreRepository;
+import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.InvoiceService;
 import vn.edu.uit.loyalty.service.MemberService;
+import vn.edu.uit.loyalty.service.ProductService;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,6 +53,9 @@ class PosControllerTest {
 
     @Mock
     private InvoiceService invoiceService;
+
+    @Mock
+    private ProductService productService;
 
     @InjectMocks
     private PosController posController;
@@ -80,7 +92,6 @@ class PosControllerTest {
 
         DraftInvoiceResponseDTO responseDTO = new DraftInvoiceResponseDTO(
             2001L,
-            null,
             InvoiceStatus.DRAFT,
             memberId,
             storeId,
@@ -144,5 +155,172 @@ class PosControllerTest {
             .perform(post("/api/invoices").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // 4.3 GET /products Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void getProducts_asCashier_success() throws Exception {
+        Long storeId = 1L;
+        mockedSecurityUtils.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.CASHIER)).thenReturn(true);
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        ProductResponseDTO product = new ProductResponseDTO(
+            101L,
+            "PRD-001",
+            "Premium Coffee",
+            BigDecimal.valueOf(50000),
+            5L,
+            "Beverages",
+            ProductStatus.ACTIVE
+        );
+        PageResponseDTO<ProductResponseDTO> pageResponse = PageResponseDTO.of(List.of(product), 1, 20, 1, 1);
+
+        when(productService.getProducts(null, null, null, 1, 20)).thenReturn(pageResponse);
+
+        // Test /api/v1/products
+        mockMvc
+            .perform(get("/api/v1/products"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isArray())
+            .andExpect(jsonPath("$.data[0].id").value(101))
+            .andExpect(jsonPath("$.data[0].code").value("PRD-001"))
+            .andExpect(jsonPath("$.data[0].name").value("Premium Coffee"))
+            .andExpect(jsonPath("$.data[0].price").value(50000))
+            .andExpect(jsonPath("$.data[0].categoryId").value(5))
+            .andExpect(jsonPath("$.data[0].categoryName").value("Beverages"))
+            .andExpect(jsonPath("$.data[0].status").value("ACTIVE"))
+            .andExpect(jsonPath("$.pagination.page").value(1))
+            .andExpect(jsonPath("$.pagination.size").value(20))
+            .andExpect(jsonPath("$.pagination.totalElements").value(1))
+            .andExpect(jsonPath("$.pagination.totalPages").value(1));
+
+        // Test /api/products
+        mockMvc.perform(get("/api/products")).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(101));
+    }
+
+    @Test
+    void getProducts_withFilters_success() throws Exception {
+        Long storeId = 1L;
+        mockedSecurityUtils.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.CASHIER)).thenReturn(true);
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        ProductResponseDTO product = new ProductResponseDTO(
+            101L,
+            "PRD-001",
+            "Premium Coffee",
+            BigDecimal.valueOf(50000),
+            5L,
+            "Beverages",
+            ProductStatus.ACTIVE
+        );
+        PageResponseDTO<ProductResponseDTO> pageResponse = PageResponseDTO.of(List.of(product), 2, 10, 15, 2);
+
+        when(productService.getProducts("coffee", 5L, "ACTIVE", 2, 10)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(
+                get("/api/v1/products")
+                    .param("search", "coffee")
+                    .param("categoryId", "5")
+                    .param("status", "ACTIVE")
+                    .param("page", "2")
+                    .param("size", "10")
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].id").value(101))
+            .andExpect(jsonPath("$.pagination.page").value(2))
+            .andExpect(jsonPath("$.pagination.size").value(10))
+            .andExpect(jsonPath("$.pagination.totalElements").value(15))
+            .andExpect(jsonPath("$.pagination.totalPages").value(2));
+    }
+
+    @Test
+    void getProducts_cashierStoreInactive_returnsForbidden() throws Exception {
+        Long storeId = 1L;
+        mockedSecurityUtils.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.CASHIER)).thenReturn(true);
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.INACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        mockMvc
+            .perform(get("/api/v1/products"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
+
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    void getProducts_asAdmin_skipsStoreCheck() throws Exception {
+        mockedSecurityUtils.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.CASHIER)).thenReturn(false);
+
+        PageResponseDTO<ProductResponseDTO> pageResponse = PageResponseDTO.of(Collections.emptyList(), 1, 20, 0, 0);
+        when(productService.getProducts(null, null, "INACTIVE", 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(get("/api/v1/products").param("status", "INACTIVE"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isEmpty())
+            .andExpect(jsonPath("$.pagination.totalElements").value(0));
+
+        verifyNoInteractions(storeRepository);
+    }
+
+    @Test
+    void getProducts_cashierRequestsInactive_throwsForbidden() throws Exception {
+        Long storeId = 1L;
+        mockedSecurityUtils.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.CASHIER)).thenReturn(true);
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        when(productService.getProducts(null, null, "INACTIVE", 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.FORBIDDEN, "FORBIDDEN")
+        );
+
+        mockMvc
+            .perform(get("/api/v1/products").param("status", "INACTIVE"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void getProducts_invalidStatus_throwsBadRequest() throws Exception {
+        Long storeId = 1L;
+        mockedSecurityUtils.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.CASHIER)).thenReturn(true);
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        when(productService.getProducts(null, null, "INVALID", 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_STATUS")
+        );
+
+        mockMvc
+            .perform(get("/api/v1/products").param("status", "INVALID"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("INVALID_STATUS"));
     }
 }

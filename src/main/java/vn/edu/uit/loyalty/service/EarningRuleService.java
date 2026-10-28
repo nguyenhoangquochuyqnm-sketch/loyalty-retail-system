@@ -62,12 +62,12 @@ public class EarningRuleService {
             } else {
                 matchedAmount = items
                     .stream()
-                    .filter(
-                        item ->
-                            item.getProduct() != null &&
-                            item.getProduct().getCategory() != null &&
-                            item.getProduct().getCategory().equals(r.getCategory())
-                    )
+                    .filter(item -> {
+                        if (item.getCategoryId() != null && r.getCategory() != null && r.getCategory().getId() != null) {
+                            return item.getCategoryId().equals(r.getCategory().getId());
+                        }
+                        return false;
+                    })
                     .map(InvoiceItem::getLineTotal)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             }

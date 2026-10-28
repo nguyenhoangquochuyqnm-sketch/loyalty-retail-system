@@ -5,11 +5,12 @@ import vn.edu.uit.loyalty.domain.EarningRule;
 import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.InvoiceRuleHit;
 import vn.edu.uit.loyalty.service.dto.EarningRuleDTO;
-import vn.edu.uit.loyalty.service.dto.InvoiceDTO;
 import vn.edu.uit.loyalty.service.dto.InvoiceRuleHitDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 
 /**
- * Mapper for the entity {@link InvoiceRuleHit} and its DTO {@link InvoiceRuleHitDTO}.
+ * Mapper for the entity {@link InvoiceRuleHit} and its DTO
+ * {@link InvoiceRuleHitDTO}.
  */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface InvoiceRuleHitMapper extends EntityMapper<InvoiceRuleHitDTO, InvoiceRuleHit> {
@@ -21,7 +22,7 @@ public interface InvoiceRuleHitMapper extends EntityMapper<InvoiceRuleHitDTO, In
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")
     @Mapping(target = "invoiceNo", source = "invoiceNo")
-    InvoiceDTO toDtoInvoiceInvoiceNo(Invoice invoice);
+    InvoiceResponseDTO toDtoInvoiceInvoiceNo(Invoice invoice);
 
     @Named("earningRuleName")
     @BeanMapping(ignoreByDefault = true)

@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import lombok.Getter;
 import lombok.Setter;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.InvoiceItem} entity.
@@ -24,6 +25,9 @@ public class InvoiceItemDTO implements Serializable {
     private String categoryName;
 
     @NotNull
+    private Long categoryId;
+
+    @NotNull
     private BigDecimal unitPrice;
 
     @NotNull
@@ -33,7 +37,7 @@ public class InvoiceItemDTO implements Serializable {
     private BigDecimal lineTotal;
 
     @NotNull
-    private InvoiceDTO invoice;
+    private InvoiceResponseDTO invoice;
 
     @NotNull
     private ProductDTO product;
@@ -63,14 +67,15 @@ public class InvoiceItemDTO implements Serializable {
     @Override
     public String toString() {
         return "InvoiceItemDTO{" +
-            "id=" + getId() +
-            ", productName='" + getProductName() + "'" +
-            ", categoryName='" + getCategoryName() + "'" +
-            ", unitPrice=" + getUnitPrice() +
-            ", quantity=" + getQuantity() +
-            ", lineTotal=" + getLineTotal() +
-            ", invoice=" + getInvoice() +
-            ", product=" + getProduct() +
-            "}";
+                "id=" + getId() +
+                ", productName='" + getProductName() + "'" +
+                ", categoryName='" + getCategoryName() + "'" +
+                ", categoryId=" + getCategoryId() +
+                ", unitPrice=" + getUnitPrice() +
+                ", quantity=" + getQuantity() +
+                ", lineTotal=" + getLineTotal() +
+                ", invoice=" + getInvoice() +
+                ", product=" + getProduct() +
+                "}";
     }
 }

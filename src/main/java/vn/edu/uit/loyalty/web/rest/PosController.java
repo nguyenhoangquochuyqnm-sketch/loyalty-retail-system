@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,8 +25,10 @@ import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.ProductService;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.IdentifyMemberRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.InvoiceItemRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.IdentifyMemberResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
 
@@ -85,6 +88,13 @@ public class PosController {
 
         PageResponseDTO<ProductResponseDTO> response = productService.getProducts(search, categoryId, status, page, size);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("invoices/{id}/items")
+    public ResponseEntity<InvoiceResponseDTO> postInvoiceItem(@PathVariable Long id, @Valid @RequestBody InvoiceItemRequestDTO request) {
+        LOG.debug("REST request to add item to Invoice : {}", request);
+        validateCashierStoreActive();
+        return ResponseEntity.status(HttpStatus.CREATED).body(invoiceService.addInvoiceItem(id, request));
     }
 
     // ──────────────────────────────────────────────────────────────

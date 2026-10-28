@@ -7,6 +7,7 @@ import java.util.Objects;
 import lombok.Getter;
 import lombok.Setter;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.Ledger} entity.
@@ -32,7 +33,7 @@ public class LedgerDTO implements Serializable {
     @NotNull
     private WalletDTO wallet;
 
-    private InvoiceDTO invoice;
+    private InvoiceResponseDTO invoice;
 
     private VoucherDTO voucher;
 
@@ -63,15 +64,15 @@ public class LedgerDTO implements Serializable {
     @Override
     public String toString() {
         return "LedgerDTO{" +
-            "id=" + getId() +
-            ", entryType='" + getEntryType() + "'" +
-            ", pointsDelta=" + getPointsDelta() +
-            ", expiresAt='" + getExpiresAt() + "'" +
-            ", createdAt='" + getCreatedAt() + "'" +
-            ", wallet=" + getWallet() +
-            ", invoice=" + getInvoice() +
-            ", voucher=" + getVoucher() +
-            ", referenceLedger=" + getReferenceLedger() +
-            "}";
+                "id=" + getId() +
+                ", entryType='" + getEntryType() + "'" +
+                ", pointsDelta=" + getPointsDelta() +
+                ", expiresAt='" + getExpiresAt() + "'" +
+                ", createdAt='" + getCreatedAt() + "'" +
+                ", wallet=" + getWallet() +
+                ", invoice=" + getInvoice() +
+                ", voucher=" + getVoucher() +
+                ", referenceLedger=" + getReferenceLedger() +
+                "}";
     }
 }

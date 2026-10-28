@@ -1,6 +1,5 @@
 package vn.edu.uit.loyalty.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serial;
@@ -65,7 +64,6 @@ public class Invoice implements Serializable {
 
     @ManyToOne(optional = false)
     @NotNull
-    @JsonIgnoreProperties(value = { "user", "tier", "wallet" }, allowSetters = true)
     private Member member;
 
     @ManyToOne(optional = false)
@@ -74,7 +72,6 @@ public class Invoice implements Serializable {
 
     @ManyToOne(optional = false)
     @NotNull
-    @JsonIgnoreProperties(value = { "store", "member" }, allowSetters = true)
     private UserAccount cashier;
 
     @Override

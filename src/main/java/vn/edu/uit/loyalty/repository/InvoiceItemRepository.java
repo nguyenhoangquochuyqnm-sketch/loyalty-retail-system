@@ -9,34 +9,37 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.InvoiceItem;
 
-/**
- * Spring Data JPA repository for the InvoiceItem entity.
- */
 @Repository
 public interface InvoiceItemRepository extends JpaRepository<InvoiceItem, Long>, JpaSpecificationExecutor<InvoiceItem> {
     default Optional<InvoiceItem> findOneWithEagerRelationships(Long id) {
-        return this.findOneWithToOneRelationships(id);
+        return this.findWithRelationshipsById(id);
     }
 
     default List<InvoiceItem> findAllWithEagerRelationships() {
-        return this.findAllWithToOneRelationships();
+        return this.findAllWithRelationshipsBy();
     }
 
     default Page<InvoiceItem> findAllWithEagerRelationships(Pageable pageable) {
-        return this.findAllWithToOneRelationships(pageable);
+        return this.findAllWithRelationshipsBy(pageable);
     }
 
-    @Query(
-        value = "select invoiceItem from InvoiceItem invoiceItem left join fetch invoiceItem.invoice left join fetch invoiceItem.product",
-        countQuery = "select count(invoiceItem) from InvoiceItem invoiceItem"
-    )
-    Page<InvoiceItem> findAllWithToOneRelationships(Pageable pageable);
+    @EntityGraph(attributePaths = { "invoice", "product" })
+    Optional<InvoiceItem> findWithRelationshipsById(Long id);
 
-    @Query("select invoiceItem from InvoiceItem invoiceItem left join fetch invoiceItem.invoice left join fetch invoiceItem.product")
-    List<InvoiceItem> findAllWithToOneRelationships();
+    @EntityGraph(attributePaths = { "invoice", "product" })
+    List<InvoiceItem> findAllWithRelationshipsBy();
+
+    @EntityGraph(attributePaths = { "invoice", "product" })
+    Page<InvoiceItem> findAllWithRelationshipsBy(Pageable pageable);
 
     @Query(
-        "select invoiceItem from InvoiceItem invoiceItem left join fetch invoiceItem.invoice left join fetch invoiceItem.product where invoiceItem.id =:id"
+        """
+        select InvoiceItem
+        from InvoiceItem ii
+        left join fetch ii.product
+        where ii.invoice.id =:invoiceId
+        order by ii.id
+        """
     )
-    Optional<InvoiceItem> findOneWithToOneRelationships(@Param("id") Long id);
+    List<InvoiceItem> findAllByInvoiceIdWithProduct(@Param("invoiceId") Long invoiceId);
 }

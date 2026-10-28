@@ -6,11 +6,11 @@ import vn.edu.uit.loyalty.domain.Member;
 import vn.edu.uit.loyalty.domain.Reward;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.Voucher;
-import vn.edu.uit.loyalty.service.dto.InvoiceDTO;
 import vn.edu.uit.loyalty.service.dto.MemberDTO;
 import vn.edu.uit.loyalty.service.dto.RewardDTO;
 import vn.edu.uit.loyalty.service.dto.UserAccountDTO;
 import vn.edu.uit.loyalty.service.dto.VoucherDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 
 /**
  * Mapper for the entity {@link Voucher} and its DTO {@link VoucherDTO}.
@@ -39,7 +39,7 @@ public interface VoucherMapper extends EntityMapper<VoucherDTO, Voucher> {
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")
     @Mapping(target = "invoiceNo", source = "invoiceNo")
-    InvoiceDTO toDtoInvoiceInvoiceNo(Invoice invoice);
+    InvoiceResponseDTO toDtoInvoiceInvoiceNo(Invoice invoice);
 
     @Named("userAccountEmail")
     @BeanMapping(ignoreByDefault = true)

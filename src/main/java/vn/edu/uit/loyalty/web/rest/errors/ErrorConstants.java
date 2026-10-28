@@ -28,5 +28,9 @@ public final class ErrorConstants {
     public static final String NOT_FOUND = "NOT_FOUND";
     public static final String INVALID_TOKEN = "INVALID_TOKEN";
 
+    // ── Invoice ───────────────────────────────────────────────────
+    public static final String INVALID_QUANTITY = "INVALID_QUANTITY";
+    public static final String INVOICE_NOT_DRAFT = "INVOICE_NOT_DRAFT";
+
     private ErrorConstants() {}
 }

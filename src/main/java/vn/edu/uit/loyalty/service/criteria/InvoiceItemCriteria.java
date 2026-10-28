@@ -30,6 +30,8 @@ public class InvoiceItemCriteria implements Serializable, Criteria {
 
     private StringFilter categoryName;
 
+    private LongFilter categoryId;
+
     private BigDecimalFilter unitPrice;
 
     private IntegerFilter quantity;
@@ -48,6 +50,7 @@ public class InvoiceItemCriteria implements Serializable, Criteria {
         this.id = other.optionalId().map(LongFilter::copy).orElse(null);
         this.productName = other.optionalProductName().map(StringFilter::copy).orElse(null);
         this.categoryName = other.optionalCategoryName().map(StringFilter::copy).orElse(null);
+        this.categoryId = other.optionalCategoryId().map(LongFilter::copy).orElse(null);
         this.unitPrice = other.optionalUnitPrice().map(BigDecimalFilter::copy).orElse(null);
         this.quantity = other.optionalQuantity().map(IntegerFilter::copy).orElse(null);
         this.lineTotal = other.optionalLineTotal().map(BigDecimalFilter::copy).orElse(null);
@@ -116,6 +119,25 @@ public class InvoiceItemCriteria implements Serializable, Criteria {
 
     public void setCategoryName(StringFilter categoryName) {
         this.categoryName = categoryName;
+    }
+
+    public LongFilter getCategoryId() {
+        return categoryId;
+    }
+
+    public Optional<LongFilter> optionalCategoryId() {
+        return Optional.ofNullable(categoryId);
+    }
+
+    public LongFilter categoryId() {
+        if (categoryId == null) {
+            setCategoryId(new LongFilter());
+        }
+        return categoryId;
+    }
+
+    public void setCategoryId(LongFilter categoryId) {
+        this.categoryId = categoryId;
     }
 
     public BigDecimalFilter getUnitPrice() {
@@ -245,6 +267,7 @@ public class InvoiceItemCriteria implements Serializable, Criteria {
             Objects.equals(id, that.id) &&
             Objects.equals(productName, that.productName) &&
             Objects.equals(categoryName, that.categoryName) &&
+            Objects.equals(categoryId, that.categoryId) &&
             Objects.equals(unitPrice, that.unitPrice) &&
             Objects.equals(quantity, that.quantity) &&
             Objects.equals(lineTotal, that.lineTotal) &&
@@ -256,7 +279,7 @@ public class InvoiceItemCriteria implements Serializable, Criteria {
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, productName, categoryName, unitPrice, quantity, lineTotal, invoiceId, productId, distinct);
+        return Objects.hash(id, productName, categoryName, categoryId, unitPrice, quantity, lineTotal, invoiceId, productId, distinct);
     }
 
     // prettier-ignore
@@ -266,6 +289,7 @@ public class InvoiceItemCriteria implements Serializable, Criteria {
             optionalId().map(f -> "id=" + f + ", ").orElse("") +
             optionalProductName().map(f -> "productName=" + f + ", ").orElse("") +
             optionalCategoryName().map(f -> "categoryName=" + f + ", ").orElse("") +
+            optionalCategoryId().map(f -> "categoryId=" + f + ", ").orElse("") +
             optionalUnitPrice().map(f -> "unitPrice=" + f + ", ").orElse("") +
             optionalQuantity().map(f -> "quantity=" + f + ", ").orElse("") +
             optionalLineTotal().map(f -> "lineTotal=" + f + ", ").orElse("") +

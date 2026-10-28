@@ -1,5 +1,6 @@
 package vn.edu.uit.loyalty.repository;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -9,36 +10,22 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.Invoice;
 
-/**
- * Spring Data JPA repository for the Invoice entity.
- */
 @Repository
 public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpecificationExecutor<Invoice> {
-    default Optional<Invoice> findOneWithEagerRelationships(Long id) {
-        return this.findOneWithToOneRelationships(id);
-    }
+    @EntityGraph(attributePaths = { "member", "store", "cashier" })
+    Optional<Invoice> findWithRelationshipsById(Long id);
 
-    default List<Invoice> findAllWithEagerRelationships() {
-        return this.findAllWithToOneRelationships();
-    }
+    @EntityGraph(attributePaths = { "member", "store", "cashier" })
+    List<Invoice> findAllWithRelationshipsBy();
 
-    default Page<Invoice> findAllWithEagerRelationships(Pageable pageable) {
-        return this.findAllWithToOneRelationships(pageable);
-    }
+    @EntityGraph(attributePaths = { "member", "store", "cashier" })
+    Page<Invoice> findAllWithRelationshipsBy(Pageable pageable);
 
-    @Query(
-        value = "select invoice from Invoice invoice left join fetch invoice.member left join fetch invoice.store left join fetch invoice.cashier",
-        countQuery = "select count(invoice) from Invoice invoice"
-    )
-    Page<Invoice> findAllWithToOneRelationships(Pageable pageable);
+    @Override
+    @EntityGraph(attributePaths = { "member", "store", "cashier" })
+    Page<Invoice> findAll(Pageable pageable);
 
-    @Query(
-        "select invoice from Invoice invoice left join fetch invoice.member left join fetch invoice.store left join fetch invoice.cashier"
-    )
-    List<Invoice> findAllWithToOneRelationships();
-
-    @Query(
-        "select invoice from Invoice invoice left join fetch invoice.member left join fetch invoice.store left join fetch invoice.cashier where invoice.id =:id"
-    )
-    Optional<Invoice> findOneWithToOneRelationships(@Param("id") Long id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Invoice i where i.id = :id")
+    Optional<Invoice> findForUpdateById(@Param("id") Long id);
 }

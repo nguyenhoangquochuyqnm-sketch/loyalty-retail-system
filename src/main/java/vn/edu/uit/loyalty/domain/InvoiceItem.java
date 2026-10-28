@@ -42,6 +42,10 @@ public class InvoiceItem implements Serializable {
     private String categoryName;
 
     @NotNull
+    @Column(name = "category_id", nullable = false)
+    private Long categoryId;
+
+    @NotNull
     @Column(name = "unit_price", precision = 21, scale = 2, nullable = false)
     private BigDecimal unitPrice;
 

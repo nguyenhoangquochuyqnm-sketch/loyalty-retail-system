@@ -186,7 +186,13 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         if (ex instanceof BadRequestAlertException bre) return bre.getMessage();
 
         // ResponseStatusException may carry a reason
-        if (ex instanceof ResponseStatusException rse && rse.getReason() != null) return rse.getReason();
+        if (ex instanceof ResponseStatusException rse && rse.getReason() != null) {
+            return switch (rse.getReason()) {
+                case ErrorConstants.INVALID_QUANTITY -> "Quantity must be at least 1";
+                case ErrorConstants.INVOICE_NOT_DRAFT -> "Invoice is already PAID or CANCELLED";
+                default -> rse.getReason();
+            };
+        }
 
         // Production-safe defaults
         return getProductionSafeMessage(ex);

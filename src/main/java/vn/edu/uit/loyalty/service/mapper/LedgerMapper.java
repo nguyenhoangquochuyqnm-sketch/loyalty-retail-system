@@ -7,10 +7,10 @@ import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.Ledger;
 import vn.edu.uit.loyalty.domain.Voucher;
 import vn.edu.uit.loyalty.domain.Wallet;
-import vn.edu.uit.loyalty.service.dto.InvoiceDTO;
 import vn.edu.uit.loyalty.service.dto.LedgerDTO;
 import vn.edu.uit.loyalty.service.dto.VoucherDTO;
 import vn.edu.uit.loyalty.service.dto.WalletDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 
 /**
  * Mapper for the entity {@link Ledger} and its DTO {@link LedgerDTO}.
@@ -32,7 +32,7 @@ public interface LedgerMapper extends EntityMapper<LedgerDTO, Ledger> {
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")
     @Mapping(target = "invoiceNo", source = "invoiceNo")
-    InvoiceDTO toDtoInvoiceInvoiceNo(Invoice invoice);
+    InvoiceResponseDTO toDtoInvoiceInvoiceNo(Invoice invoice);
 
     @Named("voucherCode")
     @BeanMapping(ignoreByDefault = true)

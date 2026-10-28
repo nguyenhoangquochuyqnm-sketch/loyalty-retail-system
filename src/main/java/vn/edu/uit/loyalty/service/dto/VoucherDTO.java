@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.Setter;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.Voucher} entity.
@@ -55,7 +56,7 @@ public class VoucherDTO implements Serializable {
     @NotNull
     private MemberDTO member;
 
-    private InvoiceDTO invoice;
+    private InvoiceResponseDTO invoice;
 
     private UserAccountDTO cancelledBy;
 
@@ -84,22 +85,22 @@ public class VoucherDTO implements Serializable {
     @Override
     public String toString() {
         return "VoucherDTO{" +
-            "id=" + getId() +
-            ", code='" + getCode() + "'" +
-            ", discountType='" + getDiscountType() + "'" +
-            ", discountValue=" + getDiscountValue() +
-            ", minInvoiceAmount=" + getMinInvoiceAmount() +
-            ", status='" + getStatus() + "'" +
-            ", issuedAt='" + getIssuedAt() + "'" +
-            ", expiryDate='" + getExpiryDate() + "'" +
-            ", idempotencyKey='" + getIdempotencyKey() + "'" +
-            ", lockedAt='" + getLockedAt() + "'" +
-            ", lockExpiresAt='" + getLockExpiresAt() + "'" +
-            ", usedAt='" + getUsedAt() + "'" +
-            ", reward=" + getReward() +
-            ", member=" + getMember() +
-            ", invoice=" + getInvoice() +
-            ", cancelledBy=" + getCancelledBy() +
-            "}";
+                "id=" + getId() +
+                ", code='" + getCode() + "'" +
+                ", discountType='" + getDiscountType() + "'" +
+                ", discountValue=" + getDiscountValue() +
+                ", minInvoiceAmount=" + getMinInvoiceAmount() +
+                ", status='" + getStatus() + "'" +
+                ", issuedAt='" + getIssuedAt() + "'" +
+                ", expiryDate='" + getExpiryDate() + "'" +
+                ", idempotencyKey='" + getIdempotencyKey() + "'" +
+                ", lockedAt='" + getLockedAt() + "'" +
+                ", lockExpiresAt='" + getLockExpiresAt() + "'" +
+                ", usedAt='" + getUsedAt() + "'" +
+                ", reward=" + getReward() +
+                ", member=" + getMember() +
+                ", invoice=" + getInvoice() +
+                ", cancelledBy=" + getCancelledBy() +
+                "}";
     }
 }

@@ -3,6 +3,7 @@ package vn.edu.uit.loyalty.web.rest;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,7 +38,10 @@ import vn.edu.uit.loyalty.service.InvoiceService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.ProductService;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO.InvoiceItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
@@ -322,5 +326,110 @@ class PosControllerTest {
             .perform(get("/api/v1/products").param("status", "INVALID"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("INVALID_STATUS"));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // PATCH /invoices/{id}/items/{itemId} Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void updateInvoiceItem_success() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 100L;
+        Long itemId = 200L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        InvoiceItemResponseDTO itemDTO = new InvoiceItemResponseDTO(
+            itemId,
+            50L,
+            "Espresso",
+            "Coffee",
+            BigDecimal.valueOf(30000),
+            3,
+            BigDecimal.valueOf(90000)
+        );
+
+        InvoiceItemUpdateResponseDTO responseDTO = new InvoiceItemUpdateResponseDTO(
+            invoiceId,
+            null,
+            InvoiceStatus.DRAFT,
+            1234L,
+            List.of(itemDTO),
+            BigDecimal.valueOf(90000),
+            BigDecimal.ZERO,
+            BigDecimal.valueOf(90000),
+            null,
+            false,
+            null
+        );
+
+        when(invoiceService.updateInvoiceItem(eq(invoiceId), eq(itemId), any(InvoiceItemUpdateRequestDTO.class))).thenReturn(responseDTO);
+
+        InvoiceItemUpdateRequestDTO requestDTO = new InvoiceItemUpdateRequestDTO(3);
+
+        mockMvc
+            .perform(
+                patch("/api/v1/invoices/{id}/items/{itemId}", invoiceId, itemId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(requestDTO))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(100))
+            .andExpect(jsonPath("$.status").value("DRAFT"))
+            .andExpect(jsonPath("$.grossTotal").value(90000))
+            .andExpect(jsonPath("$.discountAmount").value(0))
+            .andExpect(jsonPath("$.total").value(90000))
+            .andExpect(jsonPath("$.voucherRemoved").value(false))
+            .andExpect(jsonPath("$.items[0].id").value(200))
+            .andExpect(jsonPath("$.items[0].quantity").value(3))
+            .andExpect(jsonPath("$.items[0].lineTotal").value(90000));
+
+        // Also test /api/invoices/{id}/items/{itemId} route
+        mockMvc
+            .perform(
+                patch("/api/invoices/{id}/items/{itemId}", invoiceId, itemId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(requestDTO))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(100));
+    }
+
+    @Test
+    void updateInvoiceItem_cashierStoreInactive_returnsForbidden() throws Exception {
+        Long storeId = 1L;
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.INACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        InvoiceItemUpdateRequestDTO requestDTO = new InvoiceItemUpdateRequestDTO(3);
+
+        mockMvc
+            .perform(
+                patch("/api/v1/invoices/100/items/200")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(requestDTO))
+            )
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
+
+        verifyNoInteractions(invoiceService);
+    }
+
+    @Test
+    void updateInvoiceItem_missingQuantity_returnsBadRequest() throws Exception {
+        mockMvc
+            .perform(patch("/api/v1/invoices/100/items/200").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 }

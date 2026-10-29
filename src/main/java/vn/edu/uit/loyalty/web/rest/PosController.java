@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,8 +27,10 @@ import vn.edu.uit.loyalty.service.ProductService;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.IdentifyMemberRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.IdentifyMemberResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
@@ -95,6 +98,16 @@ public class PosController {
         LOG.debug("REST request to add item to Invoice : {}", request);
         validateCashierStoreActive();
         return ResponseEntity.status(HttpStatus.CREATED).body(invoiceService.addInvoiceItem(id, request));
+    }
+
+    @PatchMapping("/invoices/{id}/items/{itemId}")
+    public ResponseEntity<InvoiceItemUpdateResponseDTO> updateInvoiceItem(
+        @PathVariable Long id,
+        @PathVariable Long itemId,
+        @Valid @RequestBody InvoiceItemUpdateRequestDTO request
+    ) {
+        validateCashierStoreActive();
+        return ResponseEntity.ok(invoiceService.updateInvoiceItem(id, itemId, request));
     }
 
     // ──────────────────────────────────────────────────────────────

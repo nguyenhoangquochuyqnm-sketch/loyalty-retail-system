@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -32,14 +33,20 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItem, Long>,
     @EntityGraph(attributePaths = { "invoice", "product" })
     Page<InvoiceItem> findAllWithRelationshipsBy(Pageable pageable);
 
+    @Override
+    @EntityGraph(attributePaths = { "invoice", "product" })
+    Page<InvoiceItem> findAll(Specification<InvoiceItem> spec, Pageable pageable);
+
     @Query(
         """
-        select InvoiceItem
+        select ii
         from InvoiceItem ii
         left join fetch ii.product
-        where ii.invoice.id =:invoiceId
+        where ii.invoice.id = :invoiceId
         order by ii.id
         """
     )
     List<InvoiceItem> findAllByInvoiceIdWithProduct(@Param("invoiceId") Long invoiceId);
+
+    Optional<InvoiceItem> findByIdAndInvoiceId(Long id, Long invoiceId);
 }

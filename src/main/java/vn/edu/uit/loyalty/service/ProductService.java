@@ -43,6 +43,7 @@ public class ProductService {
             size
         );
 
+        int pageNumber = Math.max(1, page);
         int pageSize = Math.min(Math.max(1, size), 100);
 
         ProductStatus productStatus = ProductStatus.ACTIVE;
@@ -84,12 +85,12 @@ public class ProductService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        Pageable pageable = PageRequest.of(page - 1, pageSize, Sort.by(Sort.Direction.ASC, "id"));
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by(Sort.Direction.ASC, "id"));
         Page<Product> productPage = productRepository.findAll(spec, pageable);
 
         List<ProductResponseDTO> dtoList = productPage.getContent().stream().map(ProductResponseDTO::fromEntity).toList();
 
-        return PageResponseDTO.of(dtoList, page, pageSize, productPage.getTotalElements(), productPage.getTotalPages());
+        return PageResponseDTO.of(dtoList, pageNumber, pageSize, productPage.getTotalElements(), productPage.getTotalPages());
     }
 
     public void delete(Long id) {

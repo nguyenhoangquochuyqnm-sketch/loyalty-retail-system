@@ -3,6 +3,7 @@ package vn.edu.uit.loyalty.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import org.slf4j.Logger;
@@ -33,7 +34,9 @@ import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.security.UserNotActivatedException;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -126,13 +129,13 @@ public class InvoiceService {
     @Transactional
     public InvoiceResponseDTO addInvoiceItem(Long id, InvoiceItemRequestDTO request) {
         // Validate quantity
-        if (request.quantity() == null || request.quantity() < 1) {
+        if (request.quantity() < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_QUANTITY);
         }
 
-        Invoice invoice = this.invoiceRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Invoice", id));
+        Invoice currentInvoice = this.invoiceRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Invoice", id));
 
-        if (invoice.getStatus() != InvoiceStatus.DRAFT) {
+        if (currentInvoice.getStatus() != InvoiceStatus.DRAFT) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_NOT_DRAFT);
         }
 
@@ -141,48 +144,111 @@ public class InvoiceService {
             .filter(Product::isActive)
             .orElseThrow(() -> new ResourceNotFoundException("Product missing or inactive"));
 
-        List<InvoiceItem> existingItems = this.invoiceItemRepository.findAllByInvoiceIdWithProduct(id);
+        List<InvoiceItem> currentItems = new ArrayList<>(this.invoiceItemRepository.findAllByInvoiceIdWithProduct(id));
 
-        InvoiceItem existingItem = existingItems
+        InvoiceItem currentItem = currentItems
             .stream()
             .filter(ii -> ii.getProduct().getId().equals(product.getId()))
             .findFirst()
             .orElse(null);
 
-        if (existingItem != null) {
-            existingItem.setQuantity(existingItem.getQuantity() + request.quantity());
+        if (currentItem != null) {
+            currentItem.setQuantity(currentItem.getQuantity() + request.quantity());
         } else {
-            existingItem = InvoiceItem.builder()
+            currentItem = InvoiceItem.builder()
                 .product(product)
-                .invoice(invoice)
+                .invoice(currentInvoice)
                 .unitPrice(product.getPrice())
                 .productName(product.getName())
                 .categoryName(product.getCategory().getName())
                 .categoryId(product.getCategory() != null ? product.getCategory().getId() : null)
                 .quantity(request.quantity())
                 .build();
-            existingItems.add(existingItem);
+            currentItems.add(currentItem);
         }
-        existingItem.setLineTotal(existingItem.getUnitPrice().multiply(BigDecimal.valueOf(existingItem.getQuantity())));
-        this.invoiceItemRepository.save(existingItem);
+        currentItem.setLineTotal(currentItem.getUnitPrice().multiply(BigDecimal.valueOf(currentItem.getQuantity())));
+        this.invoiceItemRepository.save(currentItem);
 
-        BigDecimal grossTotal = existingItems.stream().map(InvoiceItem::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal grossTotal = currentItems.stream().map(InvoiceItem::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         Voucher voucher = this.voucherRepository.findByInvoiceIdAndStatus(id, VoucherStatus.PENDING_USE).orElse(null);
 
         BigDecimal discount = BigDecimal.ZERO;
+
         if (voucher != null) {
             discount = switch (voucher.getDiscountType()) {
                 case FIXED -> voucher.getDiscountValue();
                 case PERCENT -> grossTotal.multiply(voucher.getDiscountValue()).divide(BigDecimal.valueOf(100), 0, RoundingMode.FLOOR);
             };
+            discount = discount.min(grossTotal);
         }
 
-        invoice.setGrossTotal(grossTotal);
-        invoice.setDiscountAmount(discount);
-        invoice.setTotal(grossTotal.subtract(discount));
-        Invoice savedInvoice = this.invoiceRepository.save(invoice);
+        currentInvoice.setGrossTotal(grossTotal);
+        currentInvoice.setDiscountAmount(discount);
+        currentInvoice.setTotal(grossTotal.subtract(discount));
+        Invoice savedInvoice = this.invoiceRepository.save(currentInvoice);
 
-        return InvoiceResponseDTO.fromEntity(savedInvoice, existingItems, voucher);
+        return InvoiceResponseDTO.fromEntity(savedInvoice, currentItems, voucher);
+    }
+
+    public InvoiceItemUpdateResponseDTO updateInvoiceItem(Long invoiceId, Long itemId, InvoiceItemUpdateRequestDTO request) {
+        // Validate quantity
+        if (request.quantity() < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_QUANTITY);
+        }
+
+        Invoice currentInvoice = this.invoiceRepository
+            .findById(invoiceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice", invoiceId));
+
+        if (currentInvoice.getStatus() != InvoiceStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_NOT_DRAFT);
+        }
+
+        List<InvoiceItem> currentItems = new ArrayList<>(this.invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId));
+
+        InvoiceItem currentItem = currentItems
+            .stream()
+            .filter(i -> i.getId().equals(itemId))
+            .findFirst()
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice Item", itemId));
+
+        currentItem.setQuantity(request.quantity());
+        currentItem.setLineTotal(currentItem.getUnitPrice().multiply(BigDecimal.valueOf(currentItem.getQuantity())));
+        this.invoiceItemRepository.save(currentItem);
+
+        BigDecimal grossTotal = currentItems.stream().map(InvoiceItem::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Voucher currentVoucher = this.voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE).orElse(null);
+
+        BigDecimal discount = BigDecimal.ZERO;
+        boolean voucherRemoved = false;
+
+        if (currentVoucher != null) {
+            if (currentVoucher.getMinInvoiceAmount() != null && grossTotal.compareTo(currentVoucher.getMinInvoiceAmount()) < 0) {
+                currentVoucher.setStatus(VoucherStatus.ACTIVE);
+                currentVoucher.setInvoice(null);
+                currentVoucher.setLockedAt(null);
+                currentVoucher.setLockExpiresAt(null);
+                this.voucherRepository.save(currentVoucher);
+                currentVoucher = null;
+                voucherRemoved = true;
+            } else {
+                discount = switch (currentVoucher.getDiscountType()) {
+                    case FIXED -> currentVoucher.getDiscountValue();
+                    case PERCENT -> grossTotal
+                        .multiply(currentVoucher.getDiscountValue())
+                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.FLOOR);
+                };
+                discount = discount.min(grossTotal);
+            }
+        }
+
+        currentInvoice.setGrossTotal(grossTotal);
+        currentInvoice.setDiscountAmount(discount);
+        currentInvoice.setTotal(grossTotal.subtract(discount));
+        Invoice savedInvoice = this.invoiceRepository.save(currentInvoice);
+
+        return InvoiceItemUpdateResponseDTO.fromEntity(savedInvoice, currentItems, currentVoucher, voucherRemoved);
     }
 }

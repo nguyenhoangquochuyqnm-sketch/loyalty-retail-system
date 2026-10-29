@@ -68,6 +68,9 @@ public class InvoiceService {
     @Autowired
     private VoucherRepository voucherRepository;
 
+    // ──────────────────────────────────────────────────────────────
+    // CREATING DRAFT INVOICE
+    // ──────────────────────────────────────────────────────────────
     public DraftInvoiceResponseDTO createDraftInvoice(DraftInvoiceRequestDTO request) {
         LOG.debug("Request to create draft Invoice for member : {}", request.memberId());
 
@@ -126,7 +129,9 @@ public class InvoiceService {
         );
     }
 
-    @Transactional
+    // ──────────────────────────────────────────────────────────────
+    // ADDING INVOICE ITEM
+    // ──────────────────────────────────────────────────────────────
     public InvoiceResponseDTO addInvoiceItem(Long id, InvoiceItemRequestDTO request) {
         // Validate quantity
         if (request.quantity() < 1) {
@@ -191,6 +196,9 @@ public class InvoiceService {
         return InvoiceResponseDTO.fromEntity(savedInvoice, currentItems, voucher);
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // UPDATING INVOICE ITEM
+    // ──────────────────────────────────────────────────────────────
     public InvoiceItemUpdateResponseDTO updateInvoiceItem(Long invoiceId, Long itemId, InvoiceItemUpdateRequestDTO request) {
         // Validate quantity
         if (request.quantity() < 1) {
@@ -217,6 +225,40 @@ public class InvoiceService {
         currentItem.setLineTotal(currentItem.getUnitPrice().multiply(BigDecimal.valueOf(currentItem.getQuantity())));
         this.invoiceItemRepository.save(currentItem);
 
+        return InvoiceTotalsUpdateAndResponse(currentInvoice, currentItems);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // DELETING INVOICE ITEM
+    // ──────────────────────────────────────────────────────────────
+    public InvoiceItemUpdateResponseDTO deleteInvoiceItem(Long invoiceId, Long itemId) {
+        Invoice currentInvoice = this.invoiceRepository
+            .findById(invoiceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice", invoiceId));
+
+        if (currentInvoice.getStatus() != InvoiceStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_NOT_DRAFT);
+        }
+
+        List<InvoiceItem> currentItems = new ArrayList<>(this.invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId));
+
+        InvoiceItem currentItem = currentItems
+            .stream()
+            .filter(i -> i.getId().equals(itemId))
+            .findFirst()
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice Item", itemId));
+
+        this.invoiceItemRepository.delete(currentItem);
+        currentItems.remove(currentItem);
+
+        return InvoiceTotalsUpdateAndResponse(currentInvoice, currentItems);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // HELPER METHOD
+    // ──────────────────────────────────────────────────────────────
+    private InvoiceItemUpdateResponseDTO InvoiceTotalsUpdateAndResponse(Invoice currentInvoice, List<InvoiceItem> currentItems) {
+        Long invoiceId = currentInvoice.getId();
         BigDecimal grossTotal = currentItems.stream().map(InvoiceItem::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         Voucher currentVoucher = this.voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE).orElse(null);
@@ -225,7 +267,10 @@ public class InvoiceService {
         boolean voucherRemoved = false;
 
         if (currentVoucher != null) {
-            if (currentVoucher.getMinInvoiceAmount() != null && grossTotal.compareTo(currentVoucher.getMinInvoiceAmount()) < 0) {
+            if (
+                (currentVoucher.getMinInvoiceAmount() != null && grossTotal.compareTo(currentVoucher.getMinInvoiceAmount()) < 0) ||
+                currentItems.isEmpty()
+            ) {
                 currentVoucher.setStatus(VoucherStatus.ACTIVE);
                 currentVoucher.setInvoice(null);
                 currentVoucher.setLockedAt(null);

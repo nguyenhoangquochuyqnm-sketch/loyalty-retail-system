@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -65,6 +66,10 @@ class InvoiceServiceTest {
 
     @InjectMocks
     private InvoiceService invoiceService;
+
+    // ──────────────────────────────────────────────────────────────
+    // updateInvoiceItem Tests
+    // ──────────────────────────────────────────────────────────────
 
     @Test
     void updateInvoiceItem_success_withoutVoucher() {
@@ -341,5 +346,207 @@ class InvoiceServiceTest {
 
         InvoiceItemUpdateRequestDTO request = new InvoiceItemUpdateRequestDTO(2);
         assertThatThrownBy(() -> invoiceService.updateInvoiceItem(1L, 999L, request)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // deleteInvoiceItem Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void deleteInvoiceItem_success_withoutVoucher() {
+        Long invoiceId = 1L;
+        Long itemId = 10L;
+
+        Member member = new Member();
+        member.setId(100L);
+
+        Invoice invoice = Invoice.builder()
+            .id(invoiceId)
+            .status(InvoiceStatus.DRAFT)
+            .member(member)
+            .grossTotal(BigDecimal.valueOf(80000))
+            .discountAmount(BigDecimal.ZERO)
+            .total(BigDecimal.valueOf(80000))
+            .build();
+
+        InvoiceItem item1 = InvoiceItem.builder()
+            .id(itemId)
+            .invoice(invoice)
+            .unitPrice(BigDecimal.valueOf(30000))
+            .quantity(1)
+            .lineTotal(BigDecimal.valueOf(30000))
+            .build();
+
+        InvoiceItem item2 = InvoiceItem.builder()
+            .id(20L)
+            .invoice(invoice)
+            .unitPrice(BigDecimal.valueOf(50000))
+            .quantity(1)
+            .lineTotal(BigDecimal.valueOf(50000))
+            .build();
+
+        when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(invoice));
+        when(invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId)).thenReturn(new ArrayList<>(List.of(item1, item2)));
+        when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        InvoiceItemUpdateResponseDTO response = invoiceService.deleteInvoiceItem(invoiceId, itemId);
+
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(invoiceId);
+        assertThat(response.grossTotal()).isEqualByComparingTo(BigDecimal.valueOf(50000));
+        assertThat(response.discountAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(response.total()).isEqualByComparingTo(BigDecimal.valueOf(50000));
+        assertThat(response.voucherRemoved()).isFalse();
+        assertThat(response.notice()).isNull();
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().get(0).id()).isEqualTo(20L);
+
+        verify(invoiceItemRepository).delete(item1);
+        verify(invoiceRepository).save(invoice);
+    }
+
+    @Test
+    void deleteInvoiceItem_dropsBelowMinInvoiceAmount_removesVoucher() {
+        Long invoiceId = 1L;
+        Long itemId = 10L;
+
+        Member member = new Member();
+        member.setId(100L);
+
+        Invoice invoice = Invoice.builder()
+            .id(invoiceId)
+            .status(InvoiceStatus.DRAFT)
+            .member(member)
+            .grossTotal(BigDecimal.valueOf(120000))
+            .discountAmount(BigDecimal.valueOf(12000))
+            .total(BigDecimal.valueOf(108000))
+            .build();
+
+        InvoiceItem item1 = InvoiceItem.builder()
+            .id(itemId)
+            .invoice(invoice)
+            .unitPrice(BigDecimal.valueOf(60000))
+            .quantity(1)
+            .lineTotal(BigDecimal.valueOf(60000))
+            .build();
+
+        InvoiceItem item2 = InvoiceItem.builder()
+            .id(20L)
+            .invoice(invoice)
+            .unitPrice(BigDecimal.valueOf(60000))
+            .quantity(1)
+            .lineTotal(BigDecimal.valueOf(60000))
+            .build();
+
+        Voucher voucher = Voucher.builder()
+            .id(300L)
+            .code(UUID.randomUUID())
+            .discountType(DiscountType.PERCENT)
+            .discountValue(BigDecimal.valueOf(10))
+            .minInvoiceAmount(BigDecimal.valueOf(100000))
+            .status(VoucherStatus.PENDING_USE)
+            .invoice(invoice)
+            .lockedAt(Instant.now())
+            .lockExpiresAt(Instant.now().plusSeconds(600))
+            .build();
+
+        when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(invoice));
+        when(invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId)).thenReturn(new ArrayList<>(List.of(item1, item2)));
+        when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.of(voucher));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Delete item1 -> grossTotal becomes 60000 < minInvoiceAmount 100000 -> voucher removed!
+        InvoiceItemUpdateResponseDTO response = invoiceService.deleteInvoiceItem(invoiceId, itemId);
+
+        assertThat(response.grossTotal()).isEqualByComparingTo(BigDecimal.valueOf(60000));
+        assertThat(response.discountAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(response.total()).isEqualByComparingTo(BigDecimal.valueOf(60000));
+        assertThat(response.voucherRemoved()).isTrue();
+        assertThat(response.notice()).isEqualTo(InvoiceItemUpdateResponseDTO.VOUCHER_REMOVED_NOTICE);
+        assertThat(response.voucher()).isNull();
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().get(0).id()).isEqualTo(20L);
+
+        verify(invoiceItemRepository).delete(item1);
+        ArgumentCaptor<Voucher> voucherCaptor = ArgumentCaptor.forClass(Voucher.class);
+        verify(voucherRepository).save(voucherCaptor.capture());
+        Voucher savedVoucher = voucherCaptor.getValue();
+        assertThat(savedVoucher.getStatus()).isEqualTo(VoucherStatus.ACTIVE);
+        assertThat(savedVoucher.getInvoice()).isNull();
+    }
+
+    @Test
+    void deleteInvoiceItem_lastItemDeleted_removesVoucher() {
+        Long invoiceId = 1L;
+        Long itemId = 10L;
+
+        Invoice invoice = Invoice.builder().id(invoiceId).status(InvoiceStatus.DRAFT).build();
+
+        InvoiceItem item1 = InvoiceItem.builder()
+            .id(itemId)
+            .invoice(invoice)
+            .unitPrice(BigDecimal.valueOf(50000))
+            .quantity(1)
+            .lineTotal(BigDecimal.valueOf(50000))
+            .build();
+
+        Voucher voucher = Voucher.builder()
+            .id(300L)
+            .code(UUID.randomUUID())
+            .discountType(DiscountType.FIXED)
+            .discountValue(BigDecimal.valueOf(20000))
+            .status(VoucherStatus.PENDING_USE)
+            .invoice(invoice)
+            .build();
+
+        when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(invoice));
+        when(invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId)).thenReturn(new ArrayList<>(List.of(item1)));
+        when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.of(voucher));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Delete last item -> items empty -> grossTotal 0 -> voucher removed
+        InvoiceItemUpdateResponseDTO response = invoiceService.deleteInvoiceItem(invoiceId, itemId);
+
+        assertThat(response.grossTotal()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(response.discountAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(response.total()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(response.voucherRemoved()).isTrue();
+        assertThat(response.items()).isEmpty();
+
+        verify(invoiceItemRepository).delete(item1);
+        verify(voucherRepository).save(voucher);
+        assertThat(voucher.getStatus()).isEqualTo(VoucherStatus.ACTIVE);
+        assertThat(voucher.getInvoice()).isNull();
+    }
+
+    @Test
+    void deleteInvoiceItem_invoiceNotFound_throwsNotFound() {
+        when(invoiceRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> invoiceService.deleteInvoiceItem(999L, 10L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void deleteInvoiceItem_invoiceNotDraft_throwsConflict() {
+        Invoice invoice = Invoice.builder().id(1L).status(InvoiceStatus.PAID).build();
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> invoiceService.deleteInvoiceItem(1L, 10L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.INVOICE_NOT_DRAFT);
+            });
+    }
+
+    @Test
+    void deleteInvoiceItem_itemNotFoundInInvoice_throwsNotFound() {
+        Invoice invoice = Invoice.builder().id(1L).status(InvoiceStatus.DRAFT).build();
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+        when(invoiceItemRepository.findAllByInvoiceIdWithProduct(1L)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> invoiceService.deleteInvoiceItem(1L, 999L)).isInstanceOf(ResourceNotFoundException.class);
     }
 }

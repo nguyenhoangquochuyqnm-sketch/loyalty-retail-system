@@ -2,6 +2,7 @@ package vn.edu.uit.loyalty.web.rest;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -431,5 +432,69 @@ class PosControllerTest {
             .perform(patch("/api/v1/invoices/100/items/200").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // DELETE /invoices/{id}/items/{itemId} Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void deleteInvoiceItem_success() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 100L;
+        Long itemId = 200L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        InvoiceItemUpdateResponseDTO responseDTO = new InvoiceItemUpdateResponseDTO(
+            invoiceId,
+            null,
+            InvoiceStatus.DRAFT,
+            1234L,
+            Collections.emptyList(),
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            null,
+            false,
+            null
+        );
+
+        when(invoiceService.deleteInvoiceItem(invoiceId, itemId)).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(delete("/api/v1/invoices/{id}/items/{itemId}", invoiceId, itemId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(100))
+            .andExpect(jsonPath("$.status").value("DRAFT"))
+            .andExpect(jsonPath("$.items").isEmpty())
+            .andExpect(jsonPath("$.grossTotal").value(0))
+            .andExpect(jsonPath("$.total").value(0));
+
+        // Also test /api/invoices/{id}/items/{itemId} route
+        mockMvc.perform(delete("/api/invoices/{id}/items/{itemId}", invoiceId, itemId)).andExpect(status().isOk());
+    }
+
+    @Test
+    void deleteInvoiceItem_cashierStoreInactive_returnsForbidden() throws Exception {
+        Long storeId = 1L;
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.INACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        mockMvc
+            .perform(delete("/api/v1/invoices/100/items/200"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
+
+        verifyNoInteractions(invoiceService);
     }
 }

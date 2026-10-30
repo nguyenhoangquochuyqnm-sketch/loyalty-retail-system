@@ -40,6 +40,7 @@ public class EarningRule implements Serializable {
     private String name;
 
     @NotNull
+    @Positive
     @Column(name = "amount_per_point", precision = 21, scale = 2, nullable = false)
     private BigDecimal amountPerPoint;
 
@@ -49,10 +50,12 @@ public class EarningRule implements Serializable {
     @Column(name = "time_to")
     private LocalTime timeTo;
 
-    @Column(name = "valid_from")
+    @NotNull
+    @Column(name = "valid_from", nullable = false)
     private LocalDate validFrom;
 
-    @Column(name = "valid_to")
+    @NotNull
+    @Column(name = "valid_to", nullable = false)
     private LocalDate validTo;
 
     @NotNull

@@ -15,7 +15,14 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 
 @Entity
-@Table(name = "ledger")
+@Table(
+    name = "ledger",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "ux_ledger__invoice_id", columnNames = { "invoice_id" }),
+        @UniqueConstraint(name = "ux_ledger__voucher_id", columnNames = { "voucher_id" }),
+        @UniqueConstraint(name = "ux_ledger__reference_ledger_id__entry_type", columnNames = { "reference_ledger_id", "entry_type" }),
+    }
+)
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
@@ -54,12 +61,15 @@ public class Ledger implements Serializable {
     private Wallet wallet;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invoice_id", unique = true)
     private Invoice invoice;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "voucher_id", unique = true)
     private Voucher voucher;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reference_ledger_id")
     private Ledger referenceLedger;
 
     @Override

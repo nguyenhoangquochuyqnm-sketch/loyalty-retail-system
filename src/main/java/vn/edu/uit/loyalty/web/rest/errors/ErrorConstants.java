@@ -16,6 +16,8 @@ public final class ErrorConstants {
 
     // ── Authentication / Authorization ───────────────────────────
     public static final String ACCESS_DENIED = "ACCESS_DENIED";
+    public static final String UNAUTHORIZED = "UNAUTHORIZED";
+    public static final String MISSING_STORE_ID = "MISSING_STORE_ID";
     public static final String BAD_CREDENTIALS = "BAD_CREDENTIALS";
     public static final String INVALID_PASSWORD = "INVALID_PASSWORD";
     public static final String ACCOUNT_UNVERIFIED = "ACCOUNT_UNVERIFIED";
@@ -31,6 +33,9 @@ public final class ErrorConstants {
     // ── Invoice ───────────────────────────────────────────────────
     public static final String INVALID_QUANTITY = "INVALID_QUANTITY";
     public static final String INVOICE_NOT_DRAFT = "INVOICE_NOT_DRAFT";
+    public static final String EMPTY_ITEMS = "EMPTY_ITEMS";
+    public static final String INVOICE_CANCELLED = "INVOICE_CANCELLED";
+    public static final String VOUCHER_NO_LONGER_VALID = "VOUCHER_NO_LONGER_VALID";
 
     private ErrorConstants() {}
 }

@@ -61,11 +61,11 @@ public class Ledger implements Serializable {
     private Wallet wallet;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "invoice_id", unique = true)
+    @JoinColumn(name = "invoice_id")
     private Invoice invoice;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "voucher_id", unique = true)
+    @JoinColumn(name = "voucher_id")
     private Voucher voucher;
 
     @ManyToOne(fetch = FetchType.LAZY)

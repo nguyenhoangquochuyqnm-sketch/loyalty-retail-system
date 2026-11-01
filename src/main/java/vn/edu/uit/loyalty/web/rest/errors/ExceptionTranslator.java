@@ -188,8 +188,14 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         // ResponseStatusException may carry a reason
         if (ex instanceof ResponseStatusException rse && rse.getReason() != null) {
             return switch (rse.getReason()) {
+                case ErrorConstants.UNAUTHORIZED -> "User is not authenticated";
+                case ErrorConstants.MISSING_STORE_ID -> "Current user does not belong to any store";
+                case ErrorConstants.ACCESS_DENIED -> "Access is denied";
                 case ErrorConstants.INVALID_QUANTITY -> "Quantity must be at least 1";
-                case ErrorConstants.INVOICE_NOT_DRAFT -> "Invoice is already PAID or CANCELLED";
+                case ErrorConstants.INVOICE_NOT_DRAFT -> "Invoice is already PAID";
+                case ErrorConstants.INVOICE_CANCELLED -> "Invoice is CANCELLED";
+                case ErrorConstants.EMPTY_ITEMS -> "Invoice must contain at least one item";
+                case ErrorConstants.VOUCHER_NO_LONGER_VALID -> "Voucher is no longer valid";
                 default -> rse.getReason();
             };
         }

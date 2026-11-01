@@ -37,4 +37,6 @@ public interface SystemConfigRepository extends JpaRepository<SystemConfig, Long
 
     @Query("select systemConfig from SystemConfig systemConfig left join fetch systemConfig.updatedBy where systemConfig.id =:id")
     Optional<SystemConfig> findOneWithToOneRelationships(@Param("id") Long id);
+
+    Optional<SystemConfig> findByConfigKey(String configKey);
 }

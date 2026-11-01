@@ -1,16 +1,26 @@
 package vn.edu.uit.loyalty.repository;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.MembershipTier;
 
-/**
- * Spring Data JPA repository for the MembershipTier entity.
- */
 @Repository
 public interface MembershipTierRepository extends JpaRepository<MembershipTier, Long>, JpaSpecificationExecutor<MembershipTier> {
     Optional<MembershipTier> findByNameIgnoreCase(String name);
 
     Optional<MembershipTier> findFirstByOrderByRankOrderAsc();
+
+    @Query(
+        """
+        select t from MembershipTier t
+        where t.isActive = true
+          and t.threshold <= :spending
+        order by t.rankOrder desc
+        limit 1
+        """
+    )
+    Optional<MembershipTier> findMostQualifiedTier(@Param("spending") BigDecimal spending);
 }

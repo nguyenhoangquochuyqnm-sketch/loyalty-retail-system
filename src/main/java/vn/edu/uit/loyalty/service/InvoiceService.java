@@ -1,8 +1,11 @@
 package vn.edu.uit.loyalty.service;
 
+import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -10,34 +13,48 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.InvoiceItem;
+import vn.edu.uit.loyalty.domain.Ledger;
 import vn.edu.uit.loyalty.domain.Member;
+import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.domain.Product;
 import vn.edu.uit.loyalty.domain.Store;
+import vn.edu.uit.loyalty.domain.TierHistory;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.Voucher;
+import vn.edu.uit.loyalty.domain.Wallet;
 import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
+import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
+import vn.edu.uit.loyalty.domain.enumeration.TierChangeReason;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 import vn.edu.uit.loyalty.repository.InvoiceItemRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
+import vn.edu.uit.loyalty.repository.LedgerRepository;
 import vn.edu.uit.loyalty.repository.MemberRepository;
+import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.ProductRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
+import vn.edu.uit.loyalty.repository.SystemConfigRepository;
+import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
+import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.security.UserNotActivatedException;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -67,6 +84,29 @@ public class InvoiceService {
 
     @Autowired
     private VoucherRepository voucherRepository;
+
+    @Autowired
+    private LedgerRepository ledgerRepository;
+
+    @Autowired
+    private EarningRuleService earningRuleService;
+
+    @Autowired
+    private WalletRepository walletRepository;
+
+    @Autowired
+    private SystemConfigRepository systemConfigRepository;
+
+    @Autowired
+    private MembershipTierRepository membershipTierRepository;
+
+    @Autowired
+    private TierHistoryRepository tierHistoryRepository;
+
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final int DEFAULT_POINT_EXPIRY_MONTHS = 12;
+    private static final String POINT_EXPIRY_CONFIG_KEY = "point_expiry_months";
 
     // ──────────────────────────────────────────────────────────────
     // CREATING DRAFT INVOICE
@@ -255,6 +295,130 @@ public class InvoiceService {
     }
 
     // ──────────────────────────────────────────────────────────────
+    // CONFIRMING INVOICE (DRAFT -> PAID)
+    // ──────────────────────────────────────────────────────────────
+    public InvoiceConfirmResponseDTO confirmInvoice(Long invoiceId) {
+        Long cashierId = SecurityUtils.getCurrentUserId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+        Long storeId = SecurityUtils.getCurrentUserStoreId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.MISSING_STORE_ID)
+        );
+
+        Invoice invoice = this.invoiceRepository
+            .findForUpdateById(invoiceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice", invoiceId));
+
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_CANCELLED);
+        }
+
+        // CASHIER & STORE VALIDATION
+        if (!invoice.getCashier().getId().equals(cashierId) || !invoice.getStore().getId().equals(storeId)) {
+            throw new AccessDeniedException("This invoice doesn't belong to current cashier");
+        }
+
+        // RETURN THE PREVIOUS RESULT IF THE INVOICE IS PAID (IDEMPOTENT)
+        if (invoice.getStatus() == InvoiceStatus.PAID) {
+            int previousPoint = this.ledgerRepository.findByInvoiceId(invoiceId).map(Ledger::getPointsDelta).orElse(0);
+
+            return new InvoiceConfirmResponseDTO(
+                invoice.getInvoiceNo(),
+                invoice.getGrossTotal(),
+                invoice.getDiscountAmount(),
+                invoice.getTotal(),
+                previousPoint,
+                null
+            );
+        }
+
+        List<InvoiceItem> items = this.invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId);
+
+        // EMPTY INVOICE CANT BE CONFIRMED
+        if (items.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.EMPTY_ITEMS);
+        }
+
+        // RECALCULATE GROSSTOTAL
+        BigDecimal grossTotal = items.stream().map(InvoiceItem::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        invoice.setGrossTotal(grossTotal);
+
+        BigDecimal discountAmount = BigDecimal.ZERO;
+        Instant now = Instant.now();
+
+        Voucher voucher = this.voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE).orElse(null);
+
+        // DISCOUNT APPLIED BUT VOUCHER NO LONGER VALID
+        if (voucher == null && invoice.getDiscountAmount() != null && invoice.getDiscountAmount().compareTo(BigDecimal.ZERO) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VOUCHER_NO_LONGER_VALID);
+        }
+
+        // VOUCHER: PENDING -> USED
+        if (voucher != null) {
+            if (
+                (voucher.getLockExpiresAt() != null && voucher.getLockExpiresAt().isBefore(now)) ||
+                (voucher.getExpiryDate() != null && voucher.getExpiryDate().isBefore(now))
+            ) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VOUCHER_NO_LONGER_VALID);
+            }
+
+            voucher.setStatus(VoucherStatus.USED);
+            voucher.setUsedAt(now);
+            this.voucherRepository.save(voucher);
+
+            discountAmount = switch (voucher.getDiscountType()) {
+                case FIXED -> voucher.getDiscountValue();
+                case PERCENT -> grossTotal.multiply(voucher.getDiscountValue()).divide(BigDecimal.valueOf(100), 0, RoundingMode.FLOOR);
+            };
+            discountAmount = discountAmount.min(grossTotal);
+        }
+
+        // INVOICE: DRAFT -> PAID ────────────────────────────────────
+        invoice.setDiscountAmount(discountAmount);
+        BigDecimal totalPaid = grossTotal.subtract(discountAmount);
+        invoice.setTotal(totalPaid);
+        invoice.setStatus(InvoiceStatus.PAID);
+        invoice.setPaidAt(now);
+        invoice.setInvoiceNo(generateInvoiceNo(now));
+
+        Member member = invoice.getMember();
+        MembershipTier currentTier = member.getTier();
+
+        // calculate points
+        PointEvaluationResult pointResult = earningRuleService.calculatePoints(invoice, items, currentTier, now);
+
+        int pointsEarned = pointResult.pointsEarned();
+        invoice.setMultiplierSnapshot(pointResult.multiplierSnapshot());
+        this.invoiceRepository.saveAndFlush(invoice);
+        // ──────────────────────────────────────────────────────────────
+
+        // WALLET & LEDGER: Only if points > 0
+        if (pointsEarned > 0) {
+            Wallet wallet = this.walletRepository
+                .findByMemberId(member.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Wallet's member", member.getId()));
+            wallet.addPoints(pointsEarned);
+            this.walletRepository.save(wallet);
+
+            int expiryMonths = getPointExpiryMonths();
+            Instant expiresAt = now.atZone(BUSINESS_ZONE).plusMonths(expiryMonths).toInstant();
+            Ledger earnEntry = Ledger.builder()
+                .entryType(LedgerEntryType.EARN)
+                .pointsDelta(pointsEarned)
+                .expiresAt(expiresAt)
+                .createdAt(now)
+                .wallet(wallet)
+                .invoice(invoice)
+                .build();
+            this.ledgerRepository.save(earnEntry);
+        }
+
+        String newTier = evaluateTierUpgrade(member, currentTier, now);
+
+        return new InvoiceConfirmResponseDTO(invoice.getInvoiceNo(), grossTotal, discountAmount, totalPaid, pointsEarned, newTier);
+    }
+
+    // ──────────────────────────────────────────────────────────────
     // HELPER METHOD
     // ──────────────────────────────────────────────────────────────
     private InvoiceItemUpdateResponseDTO InvoiceTotalsUpdateAndResponse(Invoice currentInvoice, List<InvoiceItem> currentItems) {
@@ -295,5 +459,64 @@ public class InvoiceService {
         Invoice savedInvoice = this.invoiceRepository.save(currentInvoice);
 
         return InvoiceItemUpdateResponseDTO.fromEntity(savedInvoice, currentItems, currentVoucher, voucherRemoved);
+    }
+
+    private String generateInvoiceNo(Instant paidAt) {
+        String dateStr = paidAt.atZone(BUSINESS_ZONE).format(DATE_FMT);
+        String prefix = "INV-" + dateStr + "-";
+        long count = invoiceRepository.countByInvoiceNoStartingWith(prefix);
+        return prefix + String.format("%03d", count + 1);
+    }
+
+    private int getPointExpiryMonths() {
+        return this.systemConfigRepository
+            .findByConfigKey(POINT_EXPIRY_CONFIG_KEY)
+            .map(config -> {
+                try {
+                    return Integer.parseInt(config.getConfigValue());
+                } catch (NumberFormatException e) {
+                    LOG.warn(
+                        "Invalid point_expiry_months config value: '{}', using default {}",
+                        config.getConfigValue(),
+                        DEFAULT_POINT_EXPIRY_MONTHS
+                    );
+                    return DEFAULT_POINT_EXPIRY_MONTHS;
+                }
+            })
+            .orElse(DEFAULT_POINT_EXPIRY_MONTHS);
+    }
+
+    private @Nullable String evaluateTierUpgrade(Member member, MembershipTier currentTier, Instant now) {
+        int evaluationMonths = currentTier.getEvaluationMonths();
+
+        Instant start = now.atZone(BUSINESS_ZONE).minusMonths(evaluationMonths).toInstant();
+
+        BigDecimal totalPeriodMoney = this.invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(member.getId(), start);
+        if (totalPeriodMoney == null) {
+            totalPeriodMoney = BigDecimal.ZERO;
+        }
+
+        MembershipTier higherTier = this.membershipTierRepository.findMostQualifiedTier(totalPeriodMoney).orElse(null);
+
+        if (higherTier != null && higherTier.getRankOrder() > currentTier.getRankOrder()) {
+            // UPGRADE TIER
+            MembershipTier previousTier = currentTier;
+            member.setTier(higherTier);
+            member.setTierChangedAt(now);
+            this.memberRepository.save(member);
+
+            // RECORD
+            TierHistory history = new TierHistory()
+                .reason(TierChangeReason.UPGRADE)
+                .periodSpending(totalPeriodMoney)
+                .changedAt(now)
+                .member(member)
+                .fromTier(previousTier)
+                .toTier(higherTier);
+            this.tierHistoryRepository.save(history);
+
+            return higherTier.getName();
+        }
+        return null;
     }
 }

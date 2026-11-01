@@ -1,6 +1,5 @@
 package vn.edu.uit.loyalty.service;
 
-import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -15,12 +14,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import vn.edu.uit.loyalty.domain.EarningRule;
 import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.InvoiceItem;
 import vn.edu.uit.loyalty.domain.InvoiceRuleHit;
 import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.repository.EarningRuleRepository;
+import vn.edu.uit.loyalty.repository.InvoiceRuleHitRepository;
 import vn.edu.uit.loyalty.service.dto.EarningRuleDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
 import vn.edu.uit.loyalty.service.mapper.EarningRuleMapper;
@@ -38,6 +39,9 @@ public class EarningRuleService {
     @Autowired
     private EarningRuleMapper earningRuleMapper;
 
+    @Autowired
+    private InvoiceRuleHitRepository invoiceRuleHitRepository;
+
     @Transactional
     public PointEvaluationResult calculatePoints(Invoice invoice, List<InvoiceItem> items, MembershipTier tier, Instant transactionTime) {
         ZonedDateTime zdt = transactionTime.atZone(BUSINESS_ZONE_VN);
@@ -45,9 +49,9 @@ public class EarningRuleService {
         LocalTime timeNow = zdt.toLocalTime();
 
         List<EarningRule> activeRules = earningRuleRepository
-            .findAllWithEagerRelationshipsBy()
+            .findActiveRulesByDate(today)
             .stream()
-            .filter(r -> isRuleApplicable(r, today, timeNow))
+            .filter(r -> isRuleApplicable(r, timeNow))
             .toList();
 
         List<InvoiceRuleHit> ruleHits = new ArrayList<>();
@@ -62,12 +66,10 @@ public class EarningRuleService {
             } else {
                 matchedAmount = items
                     .stream()
-                    .filter(item -> {
-                        if (item.getCategoryId() != null && r.getCategory() != null && r.getCategory().getId() != null) {
-                            return item.getCategoryId().equals(r.getCategory().getId());
-                        }
-                        return false;
-                    })
+                    .filter(
+                        item ->
+                            item.getCategoryId() != null && r.getCategory() != null && item.getCategoryId().equals(r.getCategory().getId())
+                    )
                     .map(InvoiceItem::getLineTotal)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             }
@@ -75,39 +77,35 @@ public class EarningRuleService {
             if (matchedAmount.compareTo(BigDecimal.ZERO) > 0) {
                 BigDecimal rawPoints = matchedAmount.divide(r.getAmountPerPoint(), 4, RoundingMode.HALF_UP);
                 totalRawPoints = totalRawPoints.add(rawPoints);
-                InvoiceRuleHit hit = InvoiceRuleHit.builder().rule(r).matchedAmount(matchedAmount).rawPoints(rawPoints).build();
+
+                InvoiceRuleHit hit = InvoiceRuleHit.builder()
+                    .rule(r)
+                    .matchedAmount(matchedAmount)
+                    .rawPoints(rawPoints)
+                    .invoice(invoice)
+                    .build();
                 ruleHits.add(hit);
             }
         }
+
+        this.invoiceRuleHitRepository.saveAll(ruleHits);
 
         // CACULATE FINAL POINTS
         BigDecimal multiplier = tier != null && tier.getPointMultiplier() != null ? tier.getPointMultiplier() : BigDecimal.ONE;
 
         int points = totalRawPoints.multiply(multiplier).setScale(0, RoundingMode.FLOOR).intValue();
 
-        return new PointEvaluationResult(points, multiplier, ruleHits);
+        return new PointEvaluationResult(points, multiplier);
     }
 
-    private boolean isRuleApplicable(EarningRule rule, LocalDate today, LocalTime timeNow) {
-        if (!rule.isActive()) {
-            return false;
-        }
-
-        if (today.isBefore(rule.getValidFrom()) || today.isAfter(rule.getValidTo())) {
-            return false;
-        }
-
+    private boolean isRuleApplicable(EarningRule rule, LocalTime timeNow) {
         if (rule.getTimeFrom() == null || rule.getTimeTo() == null) {
             return true;
         }
-
         boolean afterOrAtStart = !timeNow.isBefore(rule.getTimeFrom()); // now>=from
-        boolean beforeOrAtEnd = !timeNow.isAfter(rule.getTimeTo()); // now<=to
+        boolean beforeOrAtEnd = timeNow.isBefore(rule.getTimeTo()); // now<to
 
-        if (!rule.getTimeFrom().isAfter(rule.getTimeTo())) {
-            return afterOrAtStart && beforeOrAtEnd;
-        }
-        return afterOrAtStart || beforeOrAtEnd;
+        return rule.getTimeFrom().isBefore(rule.getTimeTo()) ? afterOrAtStart && beforeOrAtEnd : afterOrAtStart || beforeOrAtEnd;
     }
 
     public EarningRuleDTO save(EarningRuleDTO earningRuleDTO) {

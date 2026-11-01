@@ -41,6 +41,7 @@ import vn.edu.uit.loyalty.service.ProductService;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO.InvoiceItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
@@ -492,6 +493,64 @@ class PosControllerTest {
 
         mockMvc
             .perform(delete("/api/v1/invoices/100/items/200"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
+
+        verifyNoInteractions(invoiceService);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // POST /invoices/{id}/confirm Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void confirmInvoice_success() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 100L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        InvoiceConfirmResponseDTO responseDTO = new InvoiceConfirmResponseDTO(
+            "INV-20261005-001",
+            BigDecimal.valueOf(500000),
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(450000),
+            50,
+            null
+        );
+
+        when(invoiceService.confirmInvoice(invoiceId)).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(post("/api/v1/invoices/{id}/confirm", invoiceId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.invoiceNo").value("INV-20261005-001"))
+            .andExpect(jsonPath("$.grossTotal").value(500000))
+            .andExpect(jsonPath("$.discountAmount").value(50000))
+            .andExpect(jsonPath("$.totalPaid").value(450000))
+            .andExpect(jsonPath("$.pointsEarned").value(50));
+
+        // Also test /api/invoices/{id}/confirm
+        mockMvc.perform(post("/api/invoices/{id}/confirm", invoiceId)).andExpect(status().isOk());
+    }
+
+    @Test
+    void confirmInvoice_storeInactive_returnsForbidden() throws Exception {
+        Long storeId = 1L;
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.INACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        mockMvc
+            .perform(post("/api/v1/invoices/100/confirm"))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
 

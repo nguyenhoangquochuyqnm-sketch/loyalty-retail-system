@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -43,7 +44,9 @@ import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO.InvoiceItemResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO.InvoiceVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
@@ -551,6 +554,141 @@ class PosControllerTest {
 
         mockMvc
             .perform(post("/api/v1/invoices/100/confirm"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
+
+        verifyNoInteractions(invoiceService);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // 4.8 GET /invoices/{id} Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void getInvoice_draft_success() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        InvoiceItemResponseDTO itemDTO = new InvoiceItemResponseDTO(
+            9001L,
+            101L,
+            "Premium Coffee",
+            "Drinks",
+            BigDecimal.valueOf(50000),
+            10,
+            BigDecimal.valueOf(500000)
+        );
+
+        InvoiceVoucherResponseDTO voucherDTO = new InvoiceVoucherResponseDTO(
+            55L,
+            "a3b8f1d2-0000-0000-0000-000000000000",
+            Instant.parse("2026-10-05T08:45:00Z")
+        );
+
+        InvoiceResponseDTO responseDTO = new InvoiceResponseDTO(
+            2001L,
+            null,
+            InvoiceStatus.DRAFT,
+            1234L,
+            List.of(itemDTO),
+            BigDecimal.valueOf(500000),
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(450000),
+            voucherDTO
+        );
+
+        when(invoiceService.getInvoice(invoiceId)).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(get("/api/v1/invoices/{id}", invoiceId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2001))
+            .andExpect(jsonPath("$.invoiceNo").doesNotExist())
+            .andExpect(jsonPath("$.status").value("DRAFT"))
+            .andExpect(jsonPath("$.memberId").value(1234))
+            .andExpect(jsonPath("$.items").isArray())
+            .andExpect(jsonPath("$.items[0].id").value(9001))
+            .andExpect(jsonPath("$.items[0].productId").value(101))
+            .andExpect(jsonPath("$.items[0].productName").value("Premium Coffee"))
+            .andExpect(jsonPath("$.items[0].categoryName").value("Drinks"))
+            .andExpect(jsonPath("$.items[0].unitPrice").value(50000))
+            .andExpect(jsonPath("$.items[0].quantity").value(10))
+            .andExpect(jsonPath("$.items[0].lineTotal").value(500000))
+            .andExpect(jsonPath("$.grossTotal").value(500000))
+            .andExpect(jsonPath("$.discountAmount").value(50000))
+            .andExpect(jsonPath("$.total").value(450000))
+            .andExpect(jsonPath("$.voucher.id").value(55))
+            .andExpect(jsonPath("$.voucher.code").value("a3b8f1d2-0000-0000-0000-000000000000"))
+            .andExpect(jsonPath("$.voucher.lockExpiresAt").value("2026-10-05T08:45:00Z"));
+
+        // Also test /api/invoices/{id} route
+        mockMvc.perform(get("/api/invoices/{id}", invoiceId)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(2001));
+    }
+
+    @Test
+    void getInvoice_paid_success() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        InvoiceResponseDTO responseDTO = new InvoiceResponseDTO(
+            2001L,
+            "INV-20261005-001",
+            InvoiceStatus.PAID,
+            1234L,
+            Collections.emptyList(),
+            BigDecimal.valueOf(500000),
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(450000),
+            null
+        );
+
+        when(invoiceService.getInvoice(invoiceId)).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(get("/api/v1/invoices/{id}", invoiceId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2001))
+            .andExpect(jsonPath("$.invoiceNo").value("INV-20261005-001"))
+            .andExpect(jsonPath("$.status").value("PAID"))
+            .andExpect(jsonPath("$.grossTotal").value(500000))
+            .andExpect(jsonPath("$.total").value(450000));
+
+        // Also test /api/invoices/{id} route
+        mockMvc
+            .perform(get("/api/invoices/{id}", invoiceId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2001))
+            .andExpect(jsonPath("$.invoiceNo").value("INV-20261005-001"));
+    }
+
+    @Test
+    void getInvoice_storeInactive_returnsForbidden() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.INACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        mockMvc
+            .perform(get("/api/v1/invoices/{id}", invoiceId))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
 

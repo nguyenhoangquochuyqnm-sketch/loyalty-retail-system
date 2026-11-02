@@ -49,10 +49,12 @@ import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
+import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -925,5 +927,219 @@ class InvoiceServiceTest {
                     assertThat(rse.getReason()).isEqualTo(ErrorConstants.VOUCHER_NO_LONGER_VALID);
                 });
         }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // getInvoice Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void getInvoice_draft_success() {
+        Long invoiceId = 2001L;
+        Long cashierId = 10L;
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(cashierId));
+            security.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN)).thenReturn(false);
+
+            UserAccount cashier = new UserAccount();
+            cashier.setId(cashierId);
+
+            Member member = new Member();
+            member.setId(1234L);
+
+            Invoice invoice = Invoice.builder()
+                .id(invoiceId)
+                .status(InvoiceStatus.DRAFT)
+                .cashier(cashier)
+                .member(member)
+                .grossTotal(BigDecimal.valueOf(500000))
+                .discountAmount(BigDecimal.valueOf(50000))
+                .total(BigDecimal.valueOf(450000))
+                .build();
+
+            Product product = new Product();
+            product.setId(101L);
+
+            InvoiceItem item = InvoiceItem.builder()
+                .id(9001L)
+                .product(product)
+                .productName("Premium Coffee")
+                .categoryName("Drinks")
+                .unitPrice(BigDecimal.valueOf(50000))
+                .quantity(10)
+                .lineTotal(BigDecimal.valueOf(500000))
+                .build();
+
+            Voucher voucher = Voucher.builder()
+                .id(55L)
+                .code(UUID.fromString("a3b8f1d2-0000-0000-0000-000000000000"))
+                .discountType(DiscountType.FIXED)
+                .discountValue(BigDecimal.valueOf(50000))
+                .status(VoucherStatus.PENDING_USE)
+                .lockExpiresAt(Instant.parse("2026-10-05T08:45:00Z"))
+                .invoice(invoice)
+                .build();
+
+            when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(invoice));
+            when(invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId)).thenReturn(List.of(item));
+            when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.of(voucher));
+
+            InvoiceResponseDTO response = invoiceService.getInvoice(invoiceId);
+
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(invoiceId);
+            assertThat(response.invoiceNo()).isNull();
+            assertThat(response.status()).isEqualTo(InvoiceStatus.DRAFT);
+            assertThat(response.memberId()).isEqualTo(1234L);
+            assertThat(response.items()).hasSize(1);
+            assertThat(response.items().get(0).id()).isEqualTo(9001L);
+            assertThat(response.items().get(0).productId()).isEqualTo(101L);
+            assertThat(response.items().get(0).productName()).isEqualTo("Premium Coffee");
+            assertThat(response.items().get(0).categoryName()).isEqualTo("Drinks");
+            assertThat(response.items().get(0).unitPrice()).isEqualByComparingTo(BigDecimal.valueOf(50000));
+            assertThat(response.items().get(0).quantity()).isEqualTo(10);
+            assertThat(response.items().get(0).lineTotal()).isEqualByComparingTo(BigDecimal.valueOf(500000));
+            assertThat(response.grossTotal()).isEqualByComparingTo(BigDecimal.valueOf(500000));
+            assertThat(response.discountAmount()).isEqualByComparingTo(BigDecimal.valueOf(50000));
+            assertThat(response.total()).isEqualByComparingTo(BigDecimal.valueOf(450000));
+            assertThat(response.voucher()).isNotNull();
+            assertThat(response.voucher().id()).isEqualTo(55L);
+            assertThat(response.voucher().code()).isEqualTo("a3b8f1d2-0000-0000-0000-000000000000");
+            assertThat(response.voucher().lockExpiresAt()).isEqualTo(Instant.parse("2026-10-05T08:45:00Z"));
+
+            verify(invoiceRepository, never()).save(any(Invoice.class));
+        }
+    }
+
+    @Test
+    void getInvoice_ownPaid_success() {
+        Long invoiceId = 2001L;
+        Long cashierId = 10L;
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(cashierId));
+            security.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN)).thenReturn(false);
+
+            UserAccount cashier = new UserAccount();
+            cashier.setId(cashierId);
+
+            Member member = new Member();
+            member.setId(1234L);
+
+            Invoice paidInvoice = Invoice.builder()
+                .id(invoiceId)
+                .invoiceNo("INV-20261005-001")
+                .status(InvoiceStatus.PAID)
+                .cashier(cashier)
+                .member(member)
+                .grossTotal(BigDecimal.valueOf(500000))
+                .discountAmount(BigDecimal.valueOf(50000))
+                .total(BigDecimal.valueOf(450000))
+                .build();
+
+            InvoiceItem item = InvoiceItem.builder()
+                .id(9001L)
+                .unitPrice(BigDecimal.valueOf(50000))
+                .quantity(10)
+                .lineTotal(BigDecimal.valueOf(500000))
+                .build();
+
+            Voucher voucher = Voucher.builder()
+                .id(55L)
+                .code(UUID.randomUUID())
+                .discountType(DiscountType.FIXED)
+                .discountValue(BigDecimal.valueOf(50000))
+                .status(VoucherStatus.USED)
+                .build();
+
+            when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(paidInvoice));
+            when(invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId)).thenReturn(List.of(item));
+            when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.USED)).thenReturn(Optional.of(voucher));
+
+            InvoiceResponseDTO response = invoiceService.getInvoice(invoiceId);
+
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(invoiceId);
+            assertThat(response.invoiceNo()).isEqualTo("INV-20261005-001");
+            assertThat(response.status()).isEqualTo(InvoiceStatus.PAID);
+            assertThat(response.grossTotal()).isEqualByComparingTo(BigDecimal.valueOf(500000));
+            assertThat(response.discountAmount()).isEqualByComparingTo(BigDecimal.valueOf(50000));
+            assertThat(response.total()).isEqualByComparingTo(BigDecimal.valueOf(450000));
+            assertThat(response.items()).hasSize(1);
+            assertThat(response.voucher()).isNotNull();
+
+            verify(invoiceRepository, never()).save(any(Invoice.class));
+        }
+    }
+
+    @Test
+    void getInvoice_otherCashier_throwsAccessDenied() {
+        Long invoiceId = 2001L;
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(10L));
+            security.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN)).thenReturn(false);
+
+            UserAccount otherCashier = new UserAccount();
+            otherCashier.setId(20L);
+
+            Invoice invoice = Invoice.builder().id(invoiceId).status(InvoiceStatus.DRAFT).cashier(otherCashier).build();
+
+            when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(invoice));
+
+            assertThatThrownBy(() -> invoiceService.getInvoice(invoiceId)).isInstanceOf(AccessDeniedException.class);
+        }
+    }
+
+    @Test
+    void getInvoice_asAdmin_success() {
+        Long invoiceId = 2001L;
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.ADMIN)).thenReturn(true);
+
+            UserAccount cashier = new UserAccount();
+            cashier.setId(20L);
+
+            Invoice paidInvoice = Invoice.builder()
+                .id(invoiceId)
+                .status(InvoiceStatus.PAID)
+                .cashier(cashier)
+                .grossTotal(BigDecimal.valueOf(100000))
+                .discountAmount(BigDecimal.ZERO)
+                .total(BigDecimal.valueOf(100000))
+                .build();
+
+            when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(paidInvoice));
+            when(invoiceItemRepository.findAllByInvoiceIdWithProduct(invoiceId)).thenReturn(List.of());
+            when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.USED)).thenReturn(Optional.empty());
+
+            InvoiceResponseDTO response = invoiceService.getInvoice(invoiceId);
+
+            assertThat(response).isNotNull();
+            assertThat(response.status()).isEqualTo(InvoiceStatus.PAID);
+        }
+    }
+
+    @Test
+    void getInvoice_cancelled_throwsConflict() {
+        Invoice invoice = Invoice.builder().id(1L).status(InvoiceStatus.CANCELLED).build();
+        when(invoiceRepository.findById(1L)).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> invoiceService.getInvoice(1L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.INVOICE_CANCELLED);
+            });
+    }
+
+    @Test
+    void getInvoice_notFound_throwsNotFound() {
+        when(invoiceRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> invoiceService.getInvoice(999L)).isInstanceOf(ResourceNotFoundException.class);
     }
 }

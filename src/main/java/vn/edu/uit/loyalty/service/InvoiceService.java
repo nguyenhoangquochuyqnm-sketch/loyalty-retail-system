@@ -419,8 +419,34 @@ public class InvoiceService {
     }
 
     // ──────────────────────────────────────────────────────────────
+    // GETTING INVOICE
+    // ──────────────────────────────────────────────────────────────
+    @Transactional(readOnly = true)
+    public InvoiceResponseDTO getInvoice(Long id) {
+        Invoice invoice = this.invoiceRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Invoice", id));
+
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_CANCELLED);
+        }
+
+        Long cashierId = SecurityUtils.getCurrentUserId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        if (invoice.getCashier() == null || !invoice.getCashier().getId().equals(cashierId)) throw new AccessDeniedException(
+            "This invoice doesn't belong to current cashier"
+        );
+
+        List<InvoiceItem> items = this.invoiceItemRepository.findAllByInvoiceIdWithProduct(id);
+        Voucher voucher = this.voucherRepository.findByInvoiceIdAndStatus(id, VoucherStatus.PENDING_USE).orElse(null);
+
+        return InvoiceResponseDTO.fromEntity(invoice, items, voucher);
+    }
+
+    // ──────────────────────────────────────────────────────────────
     // HELPER METHOD
     // ──────────────────────────────────────────────────────────────
+
     private InvoiceItemUpdateResponseDTO InvoiceTotalsUpdateAndResponse(Invoice currentInvoice, List<InvoiceItem> currentItems) {
         Long invoiceId = currentInvoice.getId();
         BigDecimal grossTotal = currentItems.stream().map(InvoiceItem::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);

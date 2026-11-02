@@ -39,7 +39,7 @@ import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
 
 @RestController
 @RequestMapping({ "/api/v1", "/api" })
-@PreAuthorize("hasAnyAuthority(\"" + AuthoritiesConstants.CASHIER + "\", \"" + AuthoritiesConstants.ADMIN + "\")")
+@PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.CASHIER + "\")")
 public class PosController {
 
     private static final Logger LOG = LoggerFactory.getLogger(PosController.class);
@@ -70,7 +70,15 @@ public class PosController {
         return ResponseEntity.status(HttpStatus.CREATED).body(invoiceService.createDraftInvoice(request));
     }
 
+    @GetMapping("/invoices/{id}")
+    public ResponseEntity<InvoiceResponseDTO> getInvoice(@PathVariable Long id) {
+        LOG.debug("REST request to get Invoice : {}", id);
+        validateCashierStoreActive();
+        return ResponseEntity.ok(invoiceService.getInvoice(id));
+    }
+
     @GetMapping("/products")
+    @PreAuthorize("hasAnyAuthority(\"" + AuthoritiesConstants.CASHIER + "\", \"" + AuthoritiesConstants.ADMIN + "\")")
     public ResponseEntity<PageResponseDTO<ProductResponseDTO>> getProducts(
         @RequestParam(required = false) String search,
         @RequestParam(required = false) Long categoryId,

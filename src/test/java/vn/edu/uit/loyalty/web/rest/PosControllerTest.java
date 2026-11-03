@@ -39,8 +39,11 @@ import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.InvoiceService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.ProductService;
+import vn.edu.uit.loyalty.service.VoucherService;
+import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
@@ -65,6 +68,9 @@ class PosControllerTest {
 
     @Mock
     private ProductService productService;
+
+    @Mock
+    private VoucherService voucherService;
 
     @InjectMocks
     private PosController posController;
@@ -693,5 +699,69 @@ class PosControllerTest {
             .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
 
         verifyNoInteractions(invoiceService);
+    }
+
+    @Test
+    void applyVoucher_success_returnsOk() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+        java.util.UUID voucherCode = java.util.UUID.randomUUID();
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        ApplyVoucherRequestDTO requestDTO = new ApplyVoucherRequestDTO(voucherCode, false);
+        Instant lockExpiresAt = Instant.parse("2026-10-05T08:45:00Z");
+        ApplyVoucherResponseDTO responseDTO = new ApplyVoucherResponseDTO(
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(450000),
+            lockExpiresAt,
+            null
+        );
+
+        when(voucherService.applyVoucher(eq(invoiceId), any(ApplyVoucherRequestDTO.class))).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(
+                post("/api/v1/invoices/{id}/voucher", invoiceId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(requestDTO))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.discountAmount").value(50000))
+            .andExpect(jsonPath("$.newTotal").value(450000))
+            .andExpect(jsonPath("$.lockExpiresAt").value("2026-10-05T08:45:00Z"))
+            .andExpect(jsonPath("$.replacedVoucherCode").doesNotExist());
+    }
+
+    @Test
+    void applyVoucher_storeInactive_returnsForbidden() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+        java.util.UUID voucherCode = java.util.UUID.randomUUID();
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.INACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        ApplyVoucherRequestDTO requestDTO = new ApplyVoucherRequestDTO(voucherCode, false);
+
+        mockMvc
+            .perform(
+                post("/api/v1/invoices/{id}/voucher", invoiceId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(requestDTO))
+            )
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
+
+        verifyNoInteractions(voucherService);
     }
 }

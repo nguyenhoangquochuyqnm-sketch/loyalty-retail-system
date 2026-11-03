@@ -37,5 +37,12 @@ public final class ErrorConstants {
     public static final String INVOICE_CANCELLED = "INVOICE_CANCELLED";
     public static final String VOUCHER_NO_LONGER_VALID = "VOUCHER_NO_LONGER_VALID";
 
+    // ── Voucher ───────────────────────────────────────────────────
+    public static final String VOUCHER_NOT_FOUND = "VOUCHER_NOT_FOUND";
+    public static final String VOUCHER_UNAVAILABLE = "VOUCHER_UNAVAILABLE";
+    public static final String VOUCHER_OWNER_MISMATCH = "VOUCHER_OWNER_MISMATCH";
+    public static final String BELOW_MIN_AMOUNT = "BELOW_MIN_AMOUNT";
+    public static final String VOUCHER_ALREADY_APPLIED = "VOUCHER_ALREADY_APPLIED";
+
     private ErrorConstants() {}
 }

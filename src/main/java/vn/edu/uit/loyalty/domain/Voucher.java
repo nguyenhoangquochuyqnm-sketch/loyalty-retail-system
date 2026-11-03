@@ -1,6 +1,5 @@
 package vn.edu.uit.loyalty.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serial;
@@ -84,15 +83,12 @@ public class Voucher implements Serializable {
 
     @ManyToOne(optional = false)
     @NotNull
-    @JsonIgnoreProperties(value = { "user", "tier", "wallet" }, allowSetters = true)
     private Member member;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonIgnoreProperties(value = { "member", "store", "cashier" }, allowSetters = true)
     private Invoice invoice;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonIgnoreProperties(value = { "store", "member" }, allowSetters = true)
     private UserAccount cancelledBy;
 
     @Override

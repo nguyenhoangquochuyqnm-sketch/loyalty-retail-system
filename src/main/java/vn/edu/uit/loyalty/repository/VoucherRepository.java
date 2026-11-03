@@ -1,9 +1,8 @@
 package vn.edu.uit.loyalty.repository;
 
-import java.util.List;
+import java.time.Instant;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,30 +11,6 @@ import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 
 @Repository
 public interface VoucherRepository extends JpaRepository<Voucher, Long>, JpaSpecificationExecutor<Voucher> {
-    default Optional<Voucher> findOneWithEagerRelationships(Long id) {
-        return this.findWithRelationshipsById(id);
-    }
-
-    default List<Voucher> findAllWithEagerRelationships() {
-        return this.findAllWithRelationshipsBy();
-    }
-
-    default Page<Voucher> findAllWithEagerRelationships(Pageable pageable) {
-        return this.findAllWithRelationshipsBy(pageable);
-    }
-
-    @EntityGraph(attributePaths = { "reward", "member", "invoice", "cancelledBy" })
-    Optional<Voucher> findWithRelationshipsById(Long id);
-
-    @EntityGraph(attributePaths = { "reward", "member", "invoice", "cancelledBy" })
-    List<Voucher> findAllWithRelationshipsBy();
-
-    @EntityGraph(attributePaths = { "reward", "member", "invoice", "cancelledBy" })
-    Page<Voucher> findAllWithRelationshipsBy(Pageable pageable);
-
-    @EntityGraph(attributePaths = { "reward", "member", "invoice", "cancelledBy" })
-    Page<Voucher> findAll(Pageable pageable);
-
     @Query(
         """
         SELECT v
@@ -45,4 +20,46 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long>, JpaSpec
         """
     )
     Optional<Voucher> findByInvoiceIdAndStatus(@Param("invoiceId") Long invoiceId, @Param("status") VoucherStatus status);
+
+    Optional<Voucher> findByCode(UUID code);
+
+    @Modifying(clearAutomatically = true)
+    @Query(
+        value = """
+        UPDATE voucher
+        SET status = 'PENDING_USE',
+            invoice_id = :invoiceId,
+            locked_at = :now,
+            lock_expires_at = :lockExpiresAt
+        WHERE id = :voucherId
+          AND member_id = :memberId
+          AND expiry_date > :now
+          AND (status = 'ACTIVE'
+               OR (status = 'PENDING_USE' AND lock_expires_at < :now))
+        """,
+        nativeQuery = true
+    )
+    int atomicLockUpdate(
+        @Param("voucherId") Long voucherId,
+        @Param("invoiceId") Long invoiceId,
+        @Param("memberId") Long memberId,
+        @Param("now") Instant now,
+        @Param("lockExpiresAt") Instant lockExpiresAt
+    );
+
+    @Modifying
+    @Query(
+        value = """
+        UPDATE voucher
+        SET status = 'ACTIVE',
+            invoice_id = NULL,
+            locked_at = NULL,
+            lock_expires_at = NULL
+        WHERE id = :voucherId
+          AND invoice_id = :invoiceId
+          AND status = 'PENDING_USE'
+        """,
+        nativeQuery = true
+    )
+    int releaseVoucher(@Param("voucherId") Long voucherId, @Param("invoiceId") Long invoiceId);
 }

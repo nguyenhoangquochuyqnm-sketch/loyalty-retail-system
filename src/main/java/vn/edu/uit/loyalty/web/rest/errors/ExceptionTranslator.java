@@ -195,7 +195,12 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.INVOICE_NOT_DRAFT -> "Invoice is already PAID";
                 case ErrorConstants.INVOICE_CANCELLED -> "Invoice is CANCELLED";
                 case ErrorConstants.EMPTY_ITEMS -> "Invoice must contain at least one item";
+                case ErrorConstants.VOUCHER_NOT_FOUND -> "Voucher not found";
                 case ErrorConstants.VOUCHER_NO_LONGER_VALID -> "Voucher is no longer valid";
+                case ErrorConstants.VOUCHER_UNAVAILABLE -> "Voucher cannot be used";
+                case ErrorConstants.VOUCHER_OWNER_MISMATCH -> "Voucher belongs to another customer";
+                case ErrorConstants.BELOW_MIN_AMOUNT -> "Invoice total is below minimum amount required";
+                case ErrorConstants.VOUCHER_ALREADY_APPLIED -> "Invoice already has a voucher. Remove it first";
                 default -> rse.getReason();
             };
         }
@@ -246,6 +251,14 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 .stream()
                 .map(cv -> new ErrorDetail(cv.getPropertyPath().toString(), cv.getMessage()))
                 .toList();
+        }
+
+        if (
+            ex instanceof ErrorResponse errorResponse &&
+            errorResponse.getBody().getProperties() != null &&
+            !errorResponse.getBody().getProperties().isEmpty()
+        ) {
+            return List.of(new ErrorDetail(errorResponse.getBody().getProperties()));
         }
 
         return null;

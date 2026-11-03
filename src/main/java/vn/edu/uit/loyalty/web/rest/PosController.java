@@ -25,10 +25,13 @@ import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.InvoiceService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.ProductService;
+import vn.edu.uit.loyalty.service.VoucherService;
+import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.IdentifyMemberRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.IdentifyMemberResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
@@ -55,6 +58,9 @@ public class PosController {
 
     @Autowired
     private ProductService productService;
+
+    @Autowired
+    private VoucherService voucherService;
 
     @PostMapping("/members/identify")
     public ResponseEntity<IdentifyMemberResponseDTO> identifyMember(@Valid @RequestBody IdentifyMemberRequestDTO request) {
@@ -130,6 +136,13 @@ public class PosController {
     public ResponseEntity<InvoiceConfirmResponseDTO> comfirmInvoice(@PathVariable Long id) {
         validateCashierStoreActive();
         return ResponseEntity.ok(invoiceService.confirmInvoice(id));
+    }
+
+    @PostMapping("/invoices/{id}/voucher")
+    public ResponseEntity<ApplyVoucherResponseDTO> applyVoucher(@PathVariable Long id, @Valid @RequestBody ApplyVoucherRequestDTO request) {
+        LOG.debug("REST request to apply Voucher : {} to Invoice : {}", request, id);
+        validateCashierStoreActive();
+        return ResponseEntity.ok(voucherService.applyVoucher(id, request));
     }
 
     // ──────────────────────────────────────────────────────────────

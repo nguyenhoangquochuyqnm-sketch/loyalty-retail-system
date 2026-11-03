@@ -1,48 +1,27 @@
 package vn.edu.uit.loyalty.service;
 
-import java.util.Optional;
-import vn.edu.uit.loyalty.service.dto.LedgerAllocationDTO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.edu.uit.loyalty.repository.LedgerAllocationRepository;
 
 /**
- * Service Interface for managing {@link vn.edu.uit.loyalty.domain.LedgerAllocation}.
+ * Service Implementation for managing
+ * {@link vn.edu.uit.loyalty.domain.LedgerAllocation}.
  */
-public interface LedgerAllocationService {
-    /**
-     * Save a ledgerAllocation.
-     *
-     * @param ledgerAllocationDTO the entity to save.
-     * @return the persisted entity.
-     */
-    LedgerAllocationDTO save(LedgerAllocationDTO ledgerAllocationDTO);
+@Service
+@Transactional
+public class LedgerAllocationService {
 
-    /**
-     * Updates a ledgerAllocation.
-     *
-     * @param ledgerAllocationDTO the entity to update.
-     * @return the persisted entity.
-     */
-    LedgerAllocationDTO update(LedgerAllocationDTO ledgerAllocationDTO);
+    private static final Logger LOG = LoggerFactory.getLogger(LedgerAllocationService.class);
 
-    /**
-     * Partially updates a ledgerAllocation.
-     *
-     * @param ledgerAllocationDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<LedgerAllocationDTO> partialUpdate(LedgerAllocationDTO ledgerAllocationDTO);
+    @Autowired
+    private LedgerAllocationRepository ledgerAllocationRepository;
 
-    /**
-     * Get the "id" ledgerAllocation.
-     *
-     * @param id the id of the entity.
-     * @return the entity.
-     */
-    Optional<LedgerAllocationDTO> findOne(Long id);
-
-    /**
-     * Delete the "id" ledgerAllocation.
-     *
-     * @param id the id of the entity.
-     */
-    void delete(Long id);
+    public void delete(Long id) {
+        LOG.debug("Request to delete LedgerAllocation : {}", id);
+        ledgerAllocationRepository.deleteById(id);
+    }
 }

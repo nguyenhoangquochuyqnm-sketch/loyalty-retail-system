@@ -6,20 +6,19 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-/**
- * A AuditLog.
- */
 @Entity
 @Table(name = "audit_log")
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class AuditLog implements Serializable {
 
     @Serial
@@ -61,8 +60,6 @@ public class AuditLog implements Serializable {
     @ManyToOne(fetch = FetchType.LAZY)
     @JsonIgnoreProperties(value = { "store", "member" }, allowSetters = true)
     private UserAccount actor;
-
-    // jhipster-needle-entity-add-field - JHipster will add fields here
 
     public AuditLog id(Long id) {
         this.setId(id);
@@ -109,8 +106,6 @@ public class AuditLog implements Serializable {
         return this;
     }
 
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
-
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -124,22 +119,36 @@ public class AuditLog implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
     }
 
-    // prettier-ignore
     @Override
     public String toString() {
-        return "AuditLog{" +
-            "id=" + getId() +
-            ", action='" + getAction() + "'" +
-            ", reason='" + getReason() + "'" +
-            ", entityType='" + getEntityType() + "'" +
-            ", entityId=" + getEntityId() +
-            ", oldValue='" + getOldValue() + "'" +
-            ", newValue='" + getNewValue() + "'" +
-            ", createdAt='" + getCreatedAt() + "'" +
-            "}";
+        return (
+            "AuditLog{" +
+            "id=" +
+            getId() +
+            ", action='" +
+            getAction() +
+            "'" +
+            ", reason='" +
+            getReason() +
+            "'" +
+            ", entityType='" +
+            getEntityType() +
+            "'" +
+            ", entityId=" +
+            getEntityId() +
+            ", oldValue='" +
+            getOldValue() +
+            "'" +
+            ", newValue='" +
+            getNewValue() +
+            "'" +
+            ", createdAt='" +
+            getCreatedAt() +
+            "'" +
+            "}"
+        );
     }
 }

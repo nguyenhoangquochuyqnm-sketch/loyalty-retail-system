@@ -1,58 +1,230 @@
 package vn.edu.uit.loyalty.service;
 
-import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import vn.edu.uit.loyalty.service.dto.VoucherDTO;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
+import vn.edu.uit.loyalty.domain.Invoice;
+import vn.edu.uit.loyalty.domain.Voucher;
+import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
+import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
+import vn.edu.uit.loyalty.repository.InvoiceRepository;
+import vn.edu.uit.loyalty.repository.SystemConfigRepository;
+import vn.edu.uit.loyalty.repository.VoucherRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
-/**
- * Service Interface for managing {@link vn.edu.uit.loyalty.domain.Voucher}.
- */
-public interface VoucherService {
-    /**
-     * Save a voucher.
-     *
-     * @param voucherDTO the entity to save.
-     * @return the persisted entity.
-     */
-    VoucherDTO save(VoucherDTO voucherDTO);
+@Service
+@Transactional
+public class VoucherService {
 
-    /**
-     * Updates a voucher.
-     *
-     * @param voucherDTO the entity to update.
-     * @return the persisted entity.
-     */
-    VoucherDTO update(VoucherDTO voucherDTO);
+    private static final Logger LOG = LoggerFactory.getLogger(VoucherService.class);
 
-    /**
-     * Partially updates a voucher.
-     *
-     * @param voucherDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<VoucherDTO> partialUpdate(VoucherDTO voucherDTO);
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final int DEFAULT_VOUCHER_LOCK_TTL_MINUTES = 15;
 
-    /**
-     * Get all the vouchers with eager load of many-to-many relationships.
-     *
-     * @param pageable the pagination information.
-     * @return the list of entities.
-     */
-    Page<VoucherDTO> findAllWithEagerRelationships(Pageable pageable);
+    @Autowired
+    private VoucherRepository voucherRepository;
 
-    /**
-     * Get the "id" voucher.
-     *
-     * @param id the id of the entity.
-     * @return the entity.
-     */
-    Optional<VoucherDTO> findOne(Long id);
+    @Autowired
+    private InvoiceRepository invoiceRepository;
 
-    /**
-     * Delete the "id" voucher.
-     *
-     * @param id the id of the entity.
-     */
-    void delete(Long id);
+    @Autowired
+    private SystemConfigRepository systemConfigRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
+
+    // ──────────────────────────────────────────────────────────────
+    // APPLYING / REPLACING VOUCHER ON DRAFT INVOICE (UC8)
+    // ──────────────────────────────────────────────────────────────
+    @Transactional
+    public ApplyVoucherResponseDTO applyVoucher(Long invoiceId, ApplyVoucherRequestDTO request) {
+        Instant now = Instant.now();
+
+        // 1. CASHIER AND INVOICE VALIDATION
+        // ────────────────────────────────────────────────────────────────
+        Long cashierId = SecurityUtils.getCurrentUserId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+        Long storeId = SecurityUtils.getCurrentUserStoreId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.MISSING_STORE_ID)
+        );
+
+        Invoice invoice = this.invoiceRepository
+            .findForUpdateById(invoiceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice", invoiceId));
+
+        if (!invoice.getCashier().getId().equals(cashierId) || !invoice.getStore().getId().equals(storeId)) {
+            throw new AccessDeniedException("This invoice doesn't belong to current cashier");
+        }
+        if (invoice.getStatus() != InvoiceStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_NOT_DRAFT);
+        }
+        // ────────────────────────────────────────────────────────────────
+
+        // 2. LOAD VOUCHER
+        Voucher voucher = this.voucherRepository
+            .findByCode(request.voucherCode())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.VOUCHER_NOT_FOUND));
+
+        // 3. OWNER VALIDATION
+        if (
+            voucher.getMember() == null || invoice.getMember() == null || !voucher.getMember().getId().equals(invoice.getMember().getId())
+        ) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.VOUCHER_OWNER_MISMATCH);
+        }
+
+        // 4. VOUCHER AVAILABILITY VALIDATION
+        boolean isCurrentVoucher =
+            voucher.getStatus() == VoucherStatus.PENDING_USE &&
+            voucher.getInvoice() != null &&
+            invoice.getId().equals(voucher.getInvoice().getId());
+        boolean isExpired =
+            voucher.getStatus() == VoucherStatus.EXPIRED || (voucher.getExpiryDate() != null && !voucher.getExpiryDate().isAfter(now));
+        boolean lockExpired = voucher.getLockExpiresAt() != null && !voucher.getLockExpiresAt().isAfter(now);
+        boolean available =
+            !isExpired &&
+            (voucher.getStatus() == VoucherStatus.ACTIVE ||
+                (voucher.getStatus() == VoucherStatus.PENDING_USE && lockExpired) ||
+                isCurrentVoucher);
+        if (!available) {
+            throw createVoucherUnavailableException(voucher, now);
+        }
+
+        // 5. CHECK EXISTING VOUCHER ON INVOICE
+        Voucher oldVoucher = this.voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE).orElse(null);
+
+        if (oldVoucher != null) {
+            if (oldVoucher.getId().equals(voucher.getId())) {
+                return new ApplyVoucherResponseDTO(invoice.getDiscountAmount(), invoice.getTotal(), oldVoucher.getLockExpiresAt(), null);
+            }
+
+            // DIFFERENT VOUCHER STILL APPLIED BUT REPLACE = FALSE
+            if (!Boolean.TRUE.equals(request.replace())) {
+                ResponseStatusException ex = new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VOUCHER_ALREADY_APPLIED);
+                ex.getBody().setProperty("currentVoucherCode", oldVoucher.getCode().toString());
+                throw ex;
+            }
+        }
+
+        // 6. CALCULATE DISCOUNT
+        BigDecimal grossTotal = invoice.getGrossTotal() != null ? invoice.getGrossTotal() : BigDecimal.ZERO;
+        BigDecimal discountAmount = switch (voucher.getDiscountType()) {
+            case FIXED -> voucher.getDiscountValue();
+            case PERCENT -> grossTotal.multiply(voucher.getDiscountValue()).divide(BigDecimal.valueOf(100), 0, RoundingMode.FLOOR);
+        };
+        discountAmount = discountAmount.min(grossTotal);
+
+        // 7. MINIMUM INVOICE AMOUNT CHECK
+        if (voucher.getMinInvoiceAmount() != null && grossTotal.compareTo(voucher.getMinInvoiceAmount()) < 0) {
+            BigDecimal shortfall = voucher.getMinInvoiceAmount().subtract(grossTotal);
+            ResponseStatusException ex = new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.BELOW_MIN_AMOUNT);
+            ex.getBody().setProperty("shortfall", shortfall);
+            throw ex;
+        }
+
+        // 8. VOUCHER LOCK TIME (TTL)
+        int ttlMinutes = getVoucherLockTtlMinutes();
+        Instant lockExpiresAt = now.plus(ttlMinutes, ChronoUnit.MINUTES);
+
+        // 9. ATOMIC LOCK NEW VOUCHER
+        int rowsUpdated = this.voucherRepository.atomicLockUpdate(
+            voucher.getId(),
+            invoiceId,
+            voucher.getMember().getId(),
+            now,
+            lockExpiresAt
+        );
+
+        if (rowsUpdated == 0) {
+            Voucher freshVoucher = this.voucherRepository.findById(voucher.getId()).orElse(voucher);
+            throw createVoucherUnavailableException(freshVoucher, now);
+        }
+
+        // 10. RELEASE OLD VOUCHER AND AUDIT LOG (IF REPLACEMENT)
+        String replacedVoucherCode = null;
+        if (oldVoucher != null && !oldVoucher.getId().equals(voucher.getId())) {
+            this.voucherRepository.releaseVoucher(oldVoucher.getId(), invoiceId);
+
+            AuditLog auditLog = AuditLog.builder()
+                .action("VOUCHER_REPLACED")
+                .entityType("INVOICE")
+                .entityId(invoiceId)
+                .oldValue(oldVoucher.getCode().toString())
+                .newValue(voucher.getCode().toString())
+                .createdAt(now)
+                .actor(invoice.getCashier())
+                .build();
+            this.auditLogRepository.save(auditLog);
+
+            replacedVoucherCode = oldVoucher.getCode().toString();
+        }
+
+        // 11. UPDATE INVOICE TOTALS
+        BigDecimal newTotal = grossTotal.subtract(discountAmount);
+        invoice.setDiscountAmount(discountAmount);
+        invoice.setTotal(newTotal);
+        this.invoiceRepository.save(invoice);
+
+        // 12. BUILD AND RETURN RESPONSE
+        return new ApplyVoucherResponseDTO(discountAmount, newTotal, lockExpiresAt, replacedVoucherCode);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // HELPER METHODS
+    // ──────────────────────────────────────────────────────────────
+
+    private ResponseStatusException createVoucherUnavailableException(Voucher v, Instant now) {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VOUCHER_UNAVAILABLE);
+
+        boolean expired = isExpired(v, now);
+        String reason = switch (v.getStatus()) {
+            case USED -> "USED";
+            case CANCELLED -> "CANCELLED";
+            default -> expired ? "EXPIRED" : "IN_USE_ON_ANOTHER_INVOICE";
+        };
+        ex.getBody().setProperty("reason", reason);
+
+        if (expired && v.getExpiryDate() != null) {
+            ex.getBody().setProperty("expiredOn", v.getExpiryDate().atZone(BUSINESS_ZONE).toLocalDate().toString());
+        }
+        return ex;
+    }
+
+    private boolean isExpired(Voucher v, Instant now) {
+        return v.getStatus() == VoucherStatus.EXPIRED || (v.getExpiryDate() != null && !v.getExpiryDate().isAfter(now));
+    }
+
+    private int getVoucherLockTtlMinutes() {
+        return this.systemConfigRepository
+            .findByConfigKey("voucher_lock_ttl_minutes")
+            .map(config -> {
+                try {
+                    return Integer.parseInt(config.getConfigValue());
+                } catch (NumberFormatException e) {
+                    LOG.warn(
+                        "Invalid voucher_lock_ttl_minutes config value: '{}', using default {}",
+                        config.getConfigValue(),
+                        DEFAULT_VOUCHER_LOCK_TTL_MINUTES
+                    );
+                    return DEFAULT_VOUCHER_LOCK_TTL_MINUTES;
+                }
+            })
+            .orElse(DEFAULT_VOUCHER_LOCK_TTL_MINUTES);
+    }
 }

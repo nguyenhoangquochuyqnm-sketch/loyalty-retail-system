@@ -309,14 +309,15 @@ public class InvoiceService {
             .findForUpdateById(invoiceId)
             .orElseThrow(() -> new ResourceNotFoundException("Invoice", invoiceId));
 
-        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_CANCELLED);
-        }
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            ErrorConstants.INVOICE_CANCELLED
+        );
 
         // CASHIER & STORE VALIDATION
-        if (!invoice.getCashier().getId().equals(cashierId) || !invoice.getStore().getId().equals(storeId)) {
-            throw new AccessDeniedException("This invoice doesn't belong to current cashier");
-        }
+        if (!invoice.getCashier().getId().equals(cashierId) || !invoice.getStore().getId().equals(storeId)) throw new AccessDeniedException(
+            "This invoice doesn't belong to current cashier"
+        );
 
         // RETURN THE PREVIOUS RESULT IF THE INVOICE IS PAID (IDEMPOTENT)
         if (invoice.getStatus() == InvoiceStatus.PAID) {
@@ -429,16 +430,19 @@ public class InvoiceService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_CANCELLED);
         }
 
-        Long cashierId = SecurityUtils.getCurrentUserId().orElseThrow(() ->
-            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
-        );
+        if (!SecurityUtils.hasCurrentUserThisAuthority(vn.edu.uit.loyalty.security.AuthoritiesConstants.ADMIN)) {
+            Long cashierId = SecurityUtils.getCurrentUserId().orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+            );
 
-        if (invoice.getCashier() == null || !invoice.getCashier().getId().equals(cashierId)) throw new AccessDeniedException(
-            "This invoice doesn't belong to current cashier"
-        );
+            if (invoice.getCashier() == null || !invoice.getCashier().getId().equals(cashierId)) {
+                throw new AccessDeniedException("This invoice doesn't belong to current cashier");
+            }
+        }
 
         List<InvoiceItem> items = this.invoiceItemRepository.findAllByInvoiceIdWithProduct(id);
-        Voucher voucher = this.voucherRepository.findByInvoiceIdAndStatus(id, VoucherStatus.PENDING_USE).orElse(null);
+        VoucherStatus expectedStatus = invoice.getStatus() == InvoiceStatus.PAID ? VoucherStatus.USED : VoucherStatus.PENDING_USE;
+        Voucher voucher = this.voucherRepository.findByInvoiceIdAndStatus(id, expectedStatus).orElse(null);
 
         return InvoiceResponseDTO.fromEntity(invoice, items, voucher);
     }

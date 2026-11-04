@@ -111,7 +111,7 @@ public class PosController {
         return ResponseEntity.ok(response);
     }
 
-    @PostMapping("invoices/{id}/items")
+    @PostMapping("/invoices/{id}/items")
     public ResponseEntity<InvoiceResponseDTO> postInvoiceItem(@PathVariable Long id, @Valid @RequestBody InvoiceItemRequestDTO request) {
         LOG.debug("REST request to add item to Invoice : {}", request);
         validateCashierStoreActive();

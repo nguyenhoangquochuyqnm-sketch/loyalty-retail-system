@@ -82,6 +82,7 @@ public class InvoiceItemQueryService extends QueryService<InvoiceItem> {
                     buildRangeSpecification(criteria.getId(), InvoiceItem_.id),
                     buildStringSpecification(criteria.getProductName(), InvoiceItem_.productName),
                     buildStringSpecification(criteria.getCategoryName(), InvoiceItem_.categoryName),
+                    buildRangeSpecification(criteria.getCategoryId(), InvoiceItem_.categoryId),
                     buildRangeSpecification(criteria.getUnitPrice(), InvoiceItem_.unitPrice),
                     buildRangeSpecification(criteria.getQuantity(), InvoiceItem_.quantity),
                     buildRangeSpecification(criteria.getLineTotal(), InvoiceItem_.lineTotal),

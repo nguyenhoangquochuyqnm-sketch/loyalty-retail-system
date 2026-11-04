@@ -75,6 +75,7 @@ public class RewardQueryService extends QueryService<Reward> {
                     Boolean.TRUE.equals(criteria.getDistinct()) ? distinct(criteria.getDistinct()) : Specification.unrestricted(),
                     buildRangeSpecification(criteria.getId(), Reward_.id),
                     buildStringSpecification(criteria.getName(), Reward_.name),
+                    buildStringSpecification(criteria.getDescription(), Reward_.description),
                     buildSpecification(criteria.getDiscountType(), Reward_.discountType),
                     buildRangeSpecification(criteria.getDiscountValue(), Reward_.discountValue),
                     buildRangeSpecification(criteria.getMinInvoiceAmount(), Reward_.minInvoiceAmount),

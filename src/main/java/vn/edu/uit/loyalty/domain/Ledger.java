@@ -1,26 +1,34 @@
 package vn.edu.uit.loyalty.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 
-/**
- * A Ledger.
- */
 @Entity
-@Table(name = "ledger")
+@Table(
+    name = "ledger",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "ux_ledger__invoice_id", columnNames = { "invoice_id" }),
+        @UniqueConstraint(name = "ux_ledger__voucher_id", columnNames = { "voucher_id" }),
+        @UniqueConstraint(name = "ux_ledger__reference_ledger_id__entry_type", columnNames = { "reference_ledger_id", "entry_type" }),
+    }
+)
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Ledger implements Serializable {
 
     @Serial
@@ -50,69 +58,19 @@ public class Ledger implements Serializable {
 
     @ManyToOne(optional = false)
     @NotNull
-    @JsonIgnoreProperties(value = { "member" }, allowSetters = true)
     private Wallet wallet;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonIgnoreProperties(value = { "member", "store", "cashier" }, allowSetters = true)
+    @JoinColumn(name = "invoice_id")
     private Invoice invoice;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonIgnoreProperties(value = { "reward", "member", "invoice", "cancelledBy" }, allowSetters = true)
+    @JoinColumn(name = "voucher_id")
     private Voucher voucher;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonIgnoreProperties(value = { "wallet", "invoice", "voucher", "referenceLedger" }, allowSetters = true)
+    @JoinColumn(name = "reference_ledger_id")
     private Ledger referenceLedger;
-
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public Ledger id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public Ledger entryType(LedgerEntryType entryType) {
-        this.setEntryType(entryType);
-        return this;
-    }
-
-    public Ledger pointsDelta(Integer pointsDelta) {
-        this.setPointsDelta(pointsDelta);
-        return this;
-    }
-
-    public Ledger expiresAt(Instant expiresAt) {
-        this.setExpiresAt(expiresAt);
-        return this;
-    }
-
-    public Ledger createdAt(Instant createdAt) {
-        this.setCreatedAt(createdAt);
-        return this;
-    }
-
-    public Ledger wallet(Wallet wallet) {
-        this.setWallet(wallet);
-        return this;
-    }
-
-    public Ledger invoice(Invoice invoice) {
-        this.setInvoice(invoice);
-        return this;
-    }
-
-    public Ledger voucher(Voucher voucher) {
-        this.setVoucher(voucher);
-        return this;
-    }
-
-    public Ledger referenceLedger(Ledger ledger) {
-        this.setReferenceLedger(ledger);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
 
     @Override
     public boolean equals(Object o) {
@@ -127,19 +85,6 @@ public class Ledger implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
-    }
-
-    // prettier-ignore
-    @Override
-    public String toString() {
-        return "Ledger{" +
-            "id=" + getId() +
-            ", entryType='" + getEntryType() + "'" +
-            ", pointsDelta=" + getPointsDelta() +
-            ", expiresAt='" + getExpiresAt() + "'" +
-            ", createdAt='" + getCreatedAt() + "'" +
-            "}";
     }
 }

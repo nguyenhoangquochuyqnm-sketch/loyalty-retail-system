@@ -11,6 +11,10 @@
       "fieldValidateRules": ["required", "unique"]
     },
     {
+      "fieldName": "description",
+      "fieldType": "String"
+    },
+    {
       "fieldName": "discountType",
       "fieldType": "DiscountType",
       "fieldValidateRules": ["required"],

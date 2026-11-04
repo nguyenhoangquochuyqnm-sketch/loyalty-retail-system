@@ -1,58 +1,148 @@
 package vn.edu.uit.loyalty.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.edu.uit.loyalty.domain.EarningRule;
+import vn.edu.uit.loyalty.domain.Invoice;
+import vn.edu.uit.loyalty.domain.InvoiceItem;
+import vn.edu.uit.loyalty.domain.InvoiceRuleHit;
+import vn.edu.uit.loyalty.domain.MembershipTier;
+import vn.edu.uit.loyalty.repository.EarningRuleRepository;
+import vn.edu.uit.loyalty.repository.InvoiceRuleHitRepository;
 import vn.edu.uit.loyalty.service.dto.EarningRuleDTO;
+import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
+import vn.edu.uit.loyalty.service.mapper.EarningRuleMapper;
 
-/**
- * Service Interface for managing {@link vn.edu.uit.loyalty.domain.EarningRule}.
- */
-public interface EarningRuleService {
-    /**
-     * Save a earningRule.
-     *
-     * @param earningRuleDTO the entity to save.
-     * @return the persisted entity.
-     */
-    EarningRuleDTO save(EarningRuleDTO earningRuleDTO);
+@Service
+public class EarningRuleService {
 
-    /**
-     * Updates a earningRule.
-     *
-     * @param earningRuleDTO the entity to update.
-     * @return the persisted entity.
-     */
-    EarningRuleDTO update(EarningRuleDTO earningRuleDTO);
+    private static final Logger LOG = LoggerFactory.getLogger(EarningRuleService.class);
+    // use business time zone (Vietnamese time zone) to determine date and time
+    private static final ZoneId BUSINESS_ZONE_VN = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    /**
-     * Partially updates a earningRule.
-     *
-     * @param earningRuleDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<EarningRuleDTO> partialUpdate(EarningRuleDTO earningRuleDTO);
+    @Autowired
+    private EarningRuleRepository earningRuleRepository;
 
-    /**
-     * Get all the earningRules with eager load of many-to-many relationships.
-     *
-     * @param pageable the pagination information.
-     * @return the list of entities.
-     */
-    Page<EarningRuleDTO> findAllWithEagerRelationships(Pageable pageable);
+    @Autowired
+    private EarningRuleMapper earningRuleMapper;
 
-    /**
-     * Get the "id" earningRule.
-     *
-     * @param id the id of the entity.
-     * @return the entity.
-     */
-    Optional<EarningRuleDTO> findOne(Long id);
+    @Autowired
+    private InvoiceRuleHitRepository invoiceRuleHitRepository;
 
-    /**
-     * Delete the "id" earningRule.
-     *
-     * @param id the id of the entity.
-     */
-    void delete(Long id);
+    @Transactional
+    public PointEvaluationResult calculatePoints(Invoice invoice, List<InvoiceItem> items, MembershipTier tier, Instant transactionTime) {
+        ZonedDateTime zdt = transactionTime.atZone(BUSINESS_ZONE_VN);
+        LocalDate today = zdt.toLocalDate();
+        LocalTime timeNow = zdt.toLocalTime();
+
+        List<EarningRule> activeRules = earningRuleRepository
+            .findActiveRulesByDate(today)
+            .stream()
+            .filter(r -> isRuleApplicable(r, timeNow))
+            .toList();
+
+        List<InvoiceRuleHit> ruleHits = new ArrayList<>();
+        BigDecimal totalRawPoints = BigDecimal.ZERO;
+
+        // CALCULATE RAW POINTS FOR EACH RULE
+        for (EarningRule r : activeRules) {
+            BigDecimal matchedAmount;
+
+            if (r.getCategory() == null) {
+                matchedAmount = invoice.getGrossTotal();
+            } else {
+                matchedAmount = items
+                    .stream()
+                    .filter(
+                        item ->
+                            item.getCategoryId() != null && r.getCategory() != null && item.getCategoryId().equals(r.getCategory().getId())
+                    )
+                    .map(InvoiceItem::getLineTotal)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            }
+
+            if (matchedAmount.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal rawPoints = matchedAmount.divide(r.getAmountPerPoint(), 4, RoundingMode.HALF_UP);
+                totalRawPoints = totalRawPoints.add(rawPoints);
+
+                InvoiceRuleHit hit = InvoiceRuleHit.builder()
+                    .rule(r)
+                    .matchedAmount(matchedAmount)
+                    .rawPoints(rawPoints)
+                    .invoice(invoice)
+                    .build();
+                ruleHits.add(hit);
+            }
+        }
+
+        this.invoiceRuleHitRepository.saveAll(ruleHits);
+
+        // CACULATE FINAL POINTS
+        BigDecimal multiplier = tier != null && tier.getPointMultiplier() != null ? tier.getPointMultiplier() : BigDecimal.ONE;
+
+        int points = totalRawPoints.multiply(multiplier).setScale(0, RoundingMode.FLOOR).intValue();
+
+        return new PointEvaluationResult(points, multiplier);
+    }
+
+    private boolean isRuleApplicable(EarningRule rule, LocalTime timeNow) {
+        if (rule.getTimeFrom() == null || rule.getTimeTo() == null) {
+            return true;
+        }
+        boolean afterOrAtStart = !timeNow.isBefore(rule.getTimeFrom()); // now>=from
+        boolean beforeOrAtEnd = timeNow.isBefore(rule.getTimeTo()); // now<to
+
+        return rule.getTimeFrom().isBefore(rule.getTimeTo()) ? afterOrAtStart && beforeOrAtEnd : afterOrAtStart || beforeOrAtEnd;
+    }
+
+    public EarningRuleDTO save(EarningRuleDTO earningRuleDTO) {
+        LOG.debug("Request to save EarningRule : {}", earningRuleDTO);
+        EarningRule earningRule = earningRuleMapper.toEntity(earningRuleDTO);
+        earningRule = earningRuleRepository.save(earningRule);
+        return earningRuleMapper.toDto(earningRule);
+    }
+
+    public EarningRuleDTO update(EarningRuleDTO earningRuleDTO) {
+        LOG.debug("Request to update EarningRule : {}", earningRuleDTO);
+        EarningRule earningRule = earningRuleMapper.toEntity(earningRuleDTO);
+        earningRule = earningRuleRepository.save(earningRule);
+        return earningRuleMapper.toDto(earningRule);
+    }
+
+    public Optional<EarningRuleDTO> partialUpdate(EarningRuleDTO earningRuleDTO) {
+        LOG.debug("Request to partially update EarningRule : {}", earningRuleDTO);
+
+        return earningRuleRepository
+            .findById(earningRuleDTO.getId())
+            .map(existingEarningRule -> {
+                earningRuleMapper.partialUpdate(existingEarningRule, earningRuleDTO);
+
+                return existingEarningRule;
+            })
+            .map(earningRuleRepository::save)
+            .map(earningRuleMapper::toDto);
+    }
+
+    public Optional<EarningRuleDTO> findOne(Long id) {
+        LOG.debug("Request to get EarningRule : {}", id);
+        return earningRuleRepository.findOneWithEagerRelationshipsById(id).map(earningRuleMapper::toDto);
+    }
+
+    public void delete(Long id) {
+        LOG.debug("Request to delete EarningRule : {}", id);
+        earningRuleRepository.deleteById(id);
+    }
 }

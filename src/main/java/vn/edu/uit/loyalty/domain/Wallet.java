@@ -6,20 +6,22 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-/**
- * A Wallet.
- */
 @Entity
 @Table(name = "wallet")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Wallet implements Serializable {
 
     @Serial
@@ -35,6 +37,7 @@ public class Wallet implements Serializable {
     @Column(name = "balance_cache", nullable = false)
     private Integer balanceCache;
 
+    @Version
     @Column(name = "version")
     private Long version;
 
@@ -48,35 +51,7 @@ public class Wallet implements Serializable {
     @JoinColumn(unique = true)
     private Member member;
 
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public Wallet id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public Wallet balanceCache(Integer balanceCache) {
-        this.setBalanceCache(balanceCache);
-        return this;
-    }
-
-    public Wallet version(Long version) {
-        this.setVersion(version);
-        return this;
-    }
-
-    public Wallet updatedAt(Instant updatedAt) {
-        this.setUpdatedAt(updatedAt);
-        return this;
-    }
-
-    public Wallet member(Member member) {
-        this.setMember(member);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
-
+    // EQUALS & HASHCODE
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -90,18 +65,14 @@ public class Wallet implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
     }
 
-    // prettier-ignore
-    @Override
-    public String toString() {
-        return "Wallet{" +
-            "id=" + getId() +
-            ", balanceCache=" + getBalanceCache() +
-            ", version=" + getVersion() +
-            ", updatedAt='" + getUpdatedAt() + "'" +
-            "}";
+    // HELPERS
+    public void addPoints(int points) {
+        if (points > 0) {
+            this.balanceCache = (this.balanceCache == null ? 0 : this.balanceCache) + points;
+            this.updatedAt = Instant.now();
+        }
     }
 }

@@ -4,6 +4,7 @@ import { RewardStatus } from 'app/shared/model/enumerations/reward-status.model'
 export interface IReward {
   id?: number;
   name?: string;
+  description?: string | null;
   discountType?: keyof typeof DiscountType;
   discountValue?: number;
   minInvoiceAmount?: number | null;

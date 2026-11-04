@@ -1,27 +1,28 @@
 package vn.edu.uit.loyalty.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
 
-/**
- * A Invoice.
- */
 @Entity
 @Table(name = "invoice")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Invoice implements Serializable {
 
     @Serial
@@ -33,8 +34,7 @@ public class Invoice implements Serializable {
     @Column(name = "id")
     private Long id;
 
-    @NotNull
-    @Column(name = "invoice_no", nullable = false, unique = true)
+    @Column(name = "invoice_no", unique = true)
     private String invoiceNo;
 
     @NotNull
@@ -56,8 +56,7 @@ public class Invoice implements Serializable {
     @Column(name = "multiplier_snapshot", precision = 21, scale = 2)
     private BigDecimal multiplierSnapshot;
 
-    @NotNull
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at")
     private Instant createdAt;
 
     @Column(name = "paid_at")
@@ -65,7 +64,6 @@ public class Invoice implements Serializable {
 
     @ManyToOne(optional = false)
     @NotNull
-    @JsonIgnoreProperties(value = { "user", "tier", "wallet" }, allowSetters = true)
     private Member member;
 
     @ManyToOne(optional = false)
@@ -74,72 +72,7 @@ public class Invoice implements Serializable {
 
     @ManyToOne(optional = false)
     @NotNull
-    @JsonIgnoreProperties(value = { "store", "member" }, allowSetters = true)
     private UserAccount cashier;
-
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public Invoice id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public Invoice invoiceNo(String invoiceNo) {
-        this.setInvoiceNo(invoiceNo);
-        return this;
-    }
-
-    public Invoice status(InvoiceStatus status) {
-        this.setStatus(status);
-        return this;
-    }
-
-    public Invoice grossTotal(BigDecimal grossTotal) {
-        this.setGrossTotal(grossTotal);
-        return this;
-    }
-
-    public Invoice discountAmount(BigDecimal discountAmount) {
-        this.setDiscountAmount(discountAmount);
-        return this;
-    }
-
-    public Invoice total(BigDecimal total) {
-        this.setTotal(total);
-        return this;
-    }
-
-    public Invoice multiplierSnapshot(BigDecimal multiplierSnapshot) {
-        this.setMultiplierSnapshot(multiplierSnapshot);
-        return this;
-    }
-
-    public Invoice createdAt(Instant createdAt) {
-        this.setCreatedAt(createdAt);
-        return this;
-    }
-
-    public Invoice paidAt(Instant paidAt) {
-        this.setPaidAt(paidAt);
-        return this;
-    }
-
-    public Invoice member(Member member) {
-        this.setMember(member);
-        return this;
-    }
-
-    public Invoice store(Store store) {
-        this.setStore(store);
-        return this;
-    }
-
-    public Invoice cashier(UserAccount userAccount) {
-        this.setCashier(userAccount);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
 
     @Override
     public boolean equals(Object o) {
@@ -154,23 +87,6 @@ public class Invoice implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
-    }
-
-    // prettier-ignore
-    @Override
-    public String toString() {
-        return "Invoice{" +
-            "id=" + getId() +
-            ", invoiceNo='" + getInvoiceNo() + "'" +
-            ", status='" + getStatus() + "'" +
-            ", grossTotal=" + getGrossTotal() +
-            ", discountAmount=" + getDiscountAmount() +
-            ", total=" + getTotal() +
-            ", multiplierSnapshot=" + getMultiplierSnapshot() +
-            ", createdAt='" + getCreatedAt() + "'" +
-            ", paidAt='" + getPaidAt() + "'" +
-            "}";
     }
 }

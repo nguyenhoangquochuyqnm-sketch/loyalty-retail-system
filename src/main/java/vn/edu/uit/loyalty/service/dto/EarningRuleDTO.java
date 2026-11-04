@@ -24,14 +24,17 @@ public class EarningRuleDTO implements Serializable {
     private String name;
 
     @NotNull
+    @Positive
     private BigDecimal amountPerPoint;
 
     private LocalTime timeFrom;
 
     private LocalTime timeTo;
 
+    @NotNull
     private LocalDate validFrom;
 
+    @NotNull
     private LocalDate validTo;
 
     @NotNull

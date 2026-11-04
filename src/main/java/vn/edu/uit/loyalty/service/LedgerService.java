@@ -1,58 +1,61 @@
 package vn.edu.uit.loyalty.service;
 
-import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import vn.edu.uit.loyalty.service.dto.LedgerDTO;
+import java.time.Instant;
+import java.time.ZoneId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.edu.uit.loyalty.domain.Invoice;
+import vn.edu.uit.loyalty.domain.Ledger;
+import vn.edu.uit.loyalty.domain.Wallet;
+import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
+import vn.edu.uit.loyalty.repository.LedgerRepository;
+import vn.edu.uit.loyalty.repository.WalletRepository;
 
-/**
- * Service Interface for managing {@link vn.edu.uit.loyalty.domain.Ledger}.
- */
-public interface LedgerService {
-    /**
-     * Save a ledger.
-     *
-     * @param ledgerDTO the entity to save.
-     * @return the persisted entity.
-     */
-    LedgerDTO save(LedgerDTO ledgerDTO);
+@Service
+@Transactional
+public class LedgerService {
 
-    /**
-     * Updates a ledger.
-     *
-     * @param ledgerDTO the entity to update.
-     * @return the persisted entity.
-     */
-    LedgerDTO update(LedgerDTO ledgerDTO);
+    private static final Logger LOG = LoggerFactory.getLogger(LedgerService.class);
 
-    /**
-     * Partially updates a ledger.
-     *
-     * @param ledgerDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<LedgerDTO> partialUpdate(LedgerDTO ledgerDTO);
+    @Autowired
+    private LedgerRepository ledgerRepository;
 
-    /**
-     * Get all the ledgers with eager load of many-to-many relationships.
-     *
-     * @param pageable the pagination information.
-     * @return the list of entities.
-     */
-    Page<LedgerDTO> findAllWithEagerRelationships(Pageable pageable);
+    @Autowired
+    private WalletRepository walletRepository;
 
-    /**
-     * Get the "id" ledger.
-     *
-     * @param id the id of the entity.
-     * @return the entity.
-     */
-    Optional<LedgerDTO> findOne(Long id);
+    @Transactional
+    public Ledger createEarnEntry(Wallet wallet, Invoice invoice, int points) {
+        if (points <= 0) {
+            LOG.debug("Points to earn is <= 0 for invoice {}, skipping ledger entry", invoice.getId());
+            return null;
+        }
 
-    /**
-     * Delete the "id" ledger.
-     *
-     * @param id the id of the entity.
-     */
-    void delete(Long id);
+        // Check if the invoice has already been awarded points
+        if (invoice.getId() != null && ledgerRepository.existsByInvoiceId(invoice.getId())) {
+            LOG.warn("Invoice {} has already been awarded points", invoice.getId());
+            return null;
+        }
+
+        Instant now = Instant.now();
+        Instant expiresAt = now.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(12).toInstant();
+
+        Ledger ledger = Ledger.builder()
+            .wallet(wallet)
+            .invoice(invoice)
+            .entryType(LedgerEntryType.EARN)
+            .pointsDelta(points)
+            .createdAt(now)
+            .expiresAt(expiresAt)
+            .build();
+
+        wallet.addPoints(points);
+        walletRepository.save(wallet);
+
+        LOG.info("Created ledger EARN entry: {} points for wallet: {} - {}", points, wallet.getId(), now);
+
+        return ledgerRepository.save(ledger);
+    }
 }

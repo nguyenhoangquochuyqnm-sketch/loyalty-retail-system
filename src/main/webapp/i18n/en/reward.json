@@ -19,6 +19,7 @@
       },
       "id": "ID",
       "name": "Name",
+      "description": "Description",
       "discountType": "Discount Type",
       "discountValue": "Discount Value",
       "minInvoiceAmount": "Min Invoice Amount",

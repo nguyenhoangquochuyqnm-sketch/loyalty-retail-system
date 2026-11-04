@@ -21,31 +21,47 @@ public class ResourceNotFoundException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     private final String entityName;
-    private final Object id;
+    private final String fieldName;
+    private final Object fieldValue;
 
     public ResourceNotFoundException() {
-        super("Resource does not exist");
-        this.entityName = null;
-        this.id = null;
+        this("Resource does not exist");
     }
 
     public ResourceNotFoundException(String message) {
         super(message);
         this.entityName = null;
-        this.id = null;
+        this.fieldName = null;
+        this.fieldValue = null;
     }
 
+    // Find by primary key (id)
     public ResourceNotFoundException(String entityName, Object id) {
-        super("%s with id '%s' does not exist".formatted(entityName, id));
+        this(entityName, "id", id);
+    }
+
+    // Find by any unique field (e.g. "qrCode", "email", "barcode", "code")
+    public ResourceNotFoundException(String entityName, String fieldName, Object fieldValue) {
+        super("%s with %s '%s' does not exist".formatted(entityName, fieldName, fieldValue));
         this.entityName = entityName;
-        this.id = id;
+        this.fieldName = fieldName;
+        this.fieldValue = fieldValue;
     }
 
     public String getEntityName() {
         return entityName;
     }
 
+    public String getFieldName() {
+        return fieldName;
+    }
+
+    public Object getFieldValue() {
+        return fieldValue;
+    }
+
+    // Backward-compatible getter for id
     public Object getId() {
-        return id;
+        return fieldValue;
     }
 }

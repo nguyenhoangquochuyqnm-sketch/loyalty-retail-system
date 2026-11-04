@@ -134,9 +134,6 @@ export const InvoiceUpdate = () => {
                 name="invoiceNo"
                 data-cy="invoiceNo"
                 type="text"
-                validate={{
-                  required: { value: true, message: translate('entity.validation.required') },
-                }}
               />
               <ValidatedField
                 label={translate('loyaltySystemApp.invoice.status')}
@@ -194,9 +191,6 @@ export const InvoiceUpdate = () => {
                 data-cy="createdAt"
                 type="datetime-local"
                 placeholder="YYYY-MM-DD HH:mm"
-                validate={{
-                  required: { value: true, message: translate('entity.validation.required') },
-                }}
               />
               <ValidatedField
                 label={translate('loyaltySystemApp.invoice.paidAt')}

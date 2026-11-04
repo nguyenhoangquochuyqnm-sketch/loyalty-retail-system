@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import lombok.Getter;
 import lombok.Setter;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 
 /**
  * A DTO for the {@link vn.edu.uit.loyalty.domain.InvoiceRuleHit} entity.
@@ -24,7 +25,7 @@ public class InvoiceRuleHitDTO implements Serializable {
     private BigDecimal rawPoints;
 
     @NotNull
-    private InvoiceDTO invoice;
+    private InvoiceResponseDTO invoice;
 
     @NotNull
     private EarningRuleDTO rule;
@@ -54,11 +55,11 @@ public class InvoiceRuleHitDTO implements Serializable {
     @Override
     public String toString() {
         return "InvoiceRuleHitDTO{" +
-            "id=" + getId() +
-            ", matchedAmount=" + getMatchedAmount() +
-            ", rawPoints=" + getRawPoints() +
-            ", invoice=" + getInvoice() +
-            ", rule=" + getRule() +
-            "}";
+                "id=" + getId() +
+                ", matchedAmount=" + getMatchedAmount() +
+                ", rawPoints=" + getRawPoints() +
+                ", invoice=" + getInvoice() +
+                ", rule=" + getRule() +
+                "}";
     }
 }

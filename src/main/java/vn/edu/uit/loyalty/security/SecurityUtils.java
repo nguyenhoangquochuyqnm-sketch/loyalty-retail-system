@@ -77,7 +77,10 @@ public final class SecurityUtils {
         return Optional.ofNullable(securityContext.getAuthentication())
             .filter(authentication -> authentication.getPrincipal() instanceof ClaimAccessor)
             .map(authentication -> (ClaimAccessor) authentication.getPrincipal())
-            .map(principal -> principal.getClaim(USER_ID_CLAIM));
+            .map(principal -> {
+                Object claim = principal.getClaim(USER_ID_CLAIM);
+                return claim instanceof Number n ? n.longValue() : null;
+            });
     }
 
     // Get the Role from the current user JWT

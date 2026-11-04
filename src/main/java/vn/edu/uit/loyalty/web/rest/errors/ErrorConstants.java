@@ -16,6 +16,8 @@ public final class ErrorConstants {
 
     // ── Authentication / Authorization ───────────────────────────
     public static final String ACCESS_DENIED = "ACCESS_DENIED";
+    public static final String UNAUTHORIZED = "UNAUTHORIZED";
+    public static final String MISSING_STORE_ID = "MISSING_STORE_ID";
     public static final String BAD_CREDENTIALS = "BAD_CREDENTIALS";
     public static final String INVALID_PASSWORD = "INVALID_PASSWORD";
     public static final String ACCOUNT_UNVERIFIED = "ACCOUNT_UNVERIFIED";
@@ -27,6 +29,21 @@ public final class ErrorConstants {
     // ── HTTP Status Codes ─────────────────────────────────────────
     public static final String NOT_FOUND = "NOT_FOUND";
     public static final String INVALID_TOKEN = "INVALID_TOKEN";
+
+    // ── Invoice ───────────────────────────────────────────────────
+    public static final String INVALID_QUANTITY = "INVALID_QUANTITY";
+    public static final String INVOICE_NOT_DRAFT = "INVOICE_NOT_DRAFT";
+    public static final String EMPTY_ITEMS = "EMPTY_ITEMS";
+    public static final String INVOICE_CANCELLED = "INVOICE_CANCELLED";
+    public static final String VOUCHER_NO_LONGER_VALID = "VOUCHER_NO_LONGER_VALID";
+
+    // ── Voucher ───────────────────────────────────────────────────
+    public static final String VOUCHER_NOT_FOUND = "VOUCHER_NOT_FOUND";
+    public static final String VOUCHER_UNAVAILABLE = "VOUCHER_UNAVAILABLE";
+    public static final String VOUCHER_OWNER_MISMATCH = "VOUCHER_OWNER_MISMATCH";
+    public static final String BELOW_MIN_AMOUNT = "BELOW_MIN_AMOUNT";
+    public static final String VOUCHER_ALREADY_APPLIED = "VOUCHER_ALREADY_APPLIED";
+    public static final String NO_VOUCHER_APPLIED = "NO_VOUCHER_APPLIED";
 
     private ErrorConstants() {}
 }

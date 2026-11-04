@@ -30,7 +30,8 @@ public class CacheConfiguration {
         URI redisUri = URI.create(jHipsterProperties.getCache().getRedis().getServer()[0]);
 
         Config config = new Config();
-        // Fix Hibernate lazy initialization https://github.com/jhipster/generator-jhipster/issues/22889
+        // Fix Hibernate lazy initialization
+        // https://github.com/jhipster/generator-jhipster/issues/22889
         config.setCodec(new org.redisson.codec.SerializationCodec());
         if (jHipsterProperties.getCache().getRedis().isCluster()) {
             ClusterServersConfig clusterServersConfig = config
@@ -91,7 +92,6 @@ public class CacheConfiguration {
             createCache(cm, vn.edu.uit.loyalty.domain.AuditLog.class.getName(), jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.SystemConfig.class.getName(), jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.IdempotencyKey.class.getName(), jcacheConfiguration);
-            createCache(cm, vn.edu.uit.loyalty.domain.Authority.class.getName(), jcacheConfiguration);
             // jhipster-needle-redis-add-entry
         };
     }

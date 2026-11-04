@@ -4,37 +4,29 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.Member;
 
-/**
- * Spring Data JPA repository for the Member entity.
- */
 @Repository
 public interface MemberRepository extends JpaRepository<Member, Long>, JpaSpecificationExecutor<Member> {
-    default Optional<Member> findOneWithEagerRelationships(Long id) {
-        return this.findOneWithToOneRelationships(id);
-    }
-
-    default List<Member> findAllWithEagerRelationships() {
-        return this.findAllWithToOneRelationships();
-    }
-
-    default Page<Member> findAllWithEagerRelationships(Pageable pageable) {
-        return this.findAllWithToOneRelationships(pageable);
-    }
-
     @Query(
-        value = "select member from Member member left join fetch member.user left join fetch member.tier",
-        countQuery = "select count(member) from Member member"
+        "select m from Member m left join fetch m.user left join fetch m.tier left join fetch m.wallet where m.qrCode = :identifier or lower(m.user.email) = lower(:identifier)"
     )
-    Page<Member> findAllWithToOneRelationships(Pageable pageable);
+    Optional<Member> findByQrCodeWithUserAndTier(@Param("identifier") String identifier);
 
-    @Query("select member from Member member left join fetch member.user left join fetch member.tier")
-    List<Member> findAllWithToOneRelationships();
+    @EntityGraph(attributePaths = { "user", "tier" })
+    Optional<Member> findWithRelationshipsById(Long id);
 
-    @Query("select member from Member member left join fetch member.user left join fetch member.tier where member.id =:id")
-    Optional<Member> findOneWithToOneRelationships(@Param("id") Long id);
+    @EntityGraph(attributePaths = { "user", "tier" })
+    List<Member> findAllWithRelationshipsBy();
+
+    @EntityGraph(attributePaths = { "user", "tier" })
+    Page<Member> findAllWithRelationshipsBy(Pageable pageable);
+
+    @Override
+    @EntityGraph(attributePaths = { "user", "tier" })
+    Page<Member> findAll(Specification<Member> spec, Pageable pageable);
 }

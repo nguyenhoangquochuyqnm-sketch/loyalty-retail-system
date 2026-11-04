@@ -64,6 +64,8 @@ public class RewardCriteria implements Serializable, Criteria {
 
     private StringFilter name;
 
+    private StringFilter description;
+
     private DiscountTypeFilter discountType;
 
     private BigDecimalFilter discountValue;
@@ -87,6 +89,7 @@ public class RewardCriteria implements Serializable, Criteria {
     public RewardCriteria(RewardCriteria other) {
         this.id = other.optionalId().map(LongFilter::copy).orElse(null);
         this.name = other.optionalName().map(StringFilter::copy).orElse(null);
+        this.description = other.optionalDescription().map(StringFilter::copy).orElse(null);
         this.discountType = other.optionalDiscountType().map(DiscountTypeFilter::copy).orElse(null);
         this.discountValue = other.optionalDiscountValue().map(BigDecimalFilter::copy).orElse(null);
         this.minInvoiceAmount = other.optionalMinInvoiceAmount().map(BigDecimalFilter::copy).orElse(null);
@@ -139,6 +142,25 @@ public class RewardCriteria implements Serializable, Criteria {
 
     public void setName(StringFilter name) {
         this.name = name;
+    }
+
+    public StringFilter getDescription() {
+        return description;
+    }
+
+    public Optional<StringFilter> optionalDescription() {
+        return Optional.ofNullable(description);
+    }
+
+    public StringFilter description() {
+        if (description == null) {
+            setDescription(new StringFilter());
+        }
+        return description;
+    }
+
+    public void setDescription(StringFilter description) {
+        this.description = description;
     }
 
     public DiscountTypeFilter getDiscountType() {
@@ -324,6 +346,7 @@ public class RewardCriteria implements Serializable, Criteria {
         return (
             Objects.equals(id, that.id) &&
             Objects.equals(name, that.name) &&
+            Objects.equals(description, that.description) &&
             Objects.equals(discountType, that.discountType) &&
             Objects.equals(discountValue, that.discountValue) &&
             Objects.equals(minInvoiceAmount, that.minInvoiceAmount) &&
@@ -341,6 +364,7 @@ public class RewardCriteria implements Serializable, Criteria {
         return Objects.hash(
             id,
             name,
+            description,
             discountType,
             discountValue,
             minInvoiceAmount,
@@ -359,6 +383,7 @@ public class RewardCriteria implements Serializable, Criteria {
         return "RewardCriteria{" +
             optionalId().map(f -> "id=" + f + ", ").orElse("") +
             optionalName().map(f -> "name=" + f + ", ").orElse("") +
+            optionalDescription().map(f -> "description=" + f + ", ").orElse("") +
             optionalDiscountType().map(f -> "discountType=" + f + ", ").orElse("") +
             optionalDiscountValue().map(f -> "discountValue=" + f + ", ").orElse("") +
             optionalMinInvoiceAmount().map(f -> "minInvoiceAmount=" + f + ", ").orElse("") +

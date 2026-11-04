@@ -1,44 +1,51 @@
 package vn.edu.uit.loyalty.repository;
 
+import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.Invoice;
+import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
 
-/**
- * Spring Data JPA repository for the Invoice entity.
- */
 @Repository
 public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpecificationExecutor<Invoice> {
-    default Optional<Invoice> findOneWithEagerRelationships(Long id) {
-        return this.findOneWithToOneRelationships(id);
-    }
+    @EntityGraph(attributePaths = { "member", "store", "cashier" })
+    Optional<Invoice> findWithRelationshipsById(Long id);
 
-    default List<Invoice> findAllWithEagerRelationships() {
-        return this.findAllWithToOneRelationships();
-    }
+    @EntityGraph(attributePaths = { "member", "store", "cashier" })
+    List<Invoice> findAllWithRelationshipsBy();
 
-    default Page<Invoice> findAllWithEagerRelationships(Pageable pageable) {
-        return this.findAllWithToOneRelationships(pageable);
-    }
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Invoice i where i.id = :id")
+    Optional<Invoice> findForUpdateById(@Param("id") Long id);
 
-    @Query(
-        value = "select invoice from Invoice invoice left join fetch invoice.member left join fetch invoice.store left join fetch invoice.cashier",
-        countQuery = "select count(invoice) from Invoice invoice"
-    )
-    Page<Invoice> findAllWithToOneRelationships(Pageable pageable);
+    long countByInvoiceNoStartingWith(String prefix);
+
+    @Query("select i from Invoice i where i.status = :status and i.createdAt < :cutoff")
+    List<Invoice> findByStatusAndCreatedAtBefore(@Param("status") InvoiceStatus status, @Param("cutoff") Instant cutoff);
 
     @Query(
-        "select invoice from Invoice invoice left join fetch invoice.member left join fetch invoice.store left join fetch invoice.cashier"
+        """
+        select coalesce(sum(i.total), 0)
+        from Invoice i
+        where i.member.id = :memberId
+        and i.status = vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus.PAID
+        and i.paidAt >= :start
+        """
     )
-    List<Invoice> findAllWithToOneRelationships();
+    BigDecimal sumTotalByMemberIdAndPaidAtAfter(@Param("memberId") Long memberId, @Param("start") Instant start);
 
     @Query(
-        "select invoice from Invoice invoice left join fetch invoice.member left join fetch invoice.store left join fetch invoice.cashier where invoice.id =:id"
+        """
+        select i.id from Invoice i
+        where i.status = :status and i.createdAt < :cutoff
+        order by i.createdAt
+        """
     )
-    Optional<Invoice> findOneWithToOneRelationships(@Param("id") Long id);
+    List<Long> findIdsByStatusAndCreatedAtBefore(@Param("status") InvoiceStatus status, @Param("cutoff") Instant cutoff, Pageable pageable);
 }

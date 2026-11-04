@@ -1,5 +1,6 @@
 package vn.edu.uit.loyalty.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -9,32 +10,22 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.EarningRule;
 
-/**
- * Spring Data JPA repository for the EarningRule entity.
- */
 @Repository
 public interface EarningRuleRepository extends JpaRepository<EarningRule, Long>, JpaSpecificationExecutor<EarningRule> {
-    default Optional<EarningRule> findOneWithEagerRelationships(Long id) {
-        return this.findOneWithToOneRelationships(id);
-    }
+    @EntityGraph(attributePaths = "category")
+    Optional<EarningRule> findOneWithEagerRelationshipsById(Long id);
 
-    default List<EarningRule> findAllWithEagerRelationships() {
-        return this.findAllWithToOneRelationships();
-    }
+    @EntityGraph(attributePaths = "category")
+    List<EarningRule> findAllWithEagerRelationshipsBy();
 
-    default Page<EarningRule> findAllWithEagerRelationships(Pageable pageable) {
-        return this.findAllWithToOneRelationships(pageable);
-    }
+    @EntityGraph(attributePaths = "category")
+    Page<EarningRule> findAllWithEagerRelationshipsBy(Pageable pageable);
 
     @Query(
-        value = "select earningRule from EarningRule earningRule left join fetch earningRule.category",
-        countQuery = "select count(earningRule) from EarningRule earningRule"
+        """
+        select r from EarningRule r left join fetch r.category
+        where r.status = 'ACTIVE' and r.validFrom <= :today and r.validTo >= :today
+        """
     )
-    Page<EarningRule> findAllWithToOneRelationships(Pageable pageable);
-
-    @Query("select earningRule from EarningRule earningRule left join fetch earningRule.category")
-    List<EarningRule> findAllWithToOneRelationships();
-
-    @Query("select earningRule from EarningRule earningRule left join fetch earningRule.category where earningRule.id =:id")
-    Optional<EarningRule> findOneWithToOneRelationships(@Param("id") Long id);
+    List<EarningRule> findActiveRulesByDate(@Param("today") LocalDate today);
 }

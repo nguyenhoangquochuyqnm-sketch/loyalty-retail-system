@@ -5,36 +5,21 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.Ledger;
 
-/**
- * Spring Data JPA repository for the Ledger entity.
- */
 @Repository
 public interface LedgerRepository extends JpaRepository<Ledger, Long>, JpaSpecificationExecutor<Ledger> {
-    default Optional<Ledger> findOneWithEagerRelationships(Long id) {
-        return this.findOneWithToOneRelationships(id);
-    }
+    boolean existsByInvoiceId(Long invoiceId);
 
-    default List<Ledger> findAllWithEagerRelationships() {
-        return this.findAllWithToOneRelationships();
-    }
+    Optional<Ledger> findByInvoiceId(Long invoiceId);
 
-    default Page<Ledger> findAllWithEagerRelationships(Pageable pageable) {
-        return this.findAllWithToOneRelationships(pageable);
-    }
+    @EntityGraph(attributePaths = { "invoice", "voucher" })
+    Optional<Ledger> findOneWithEagerRelationshipsById(Long id);
 
-    @Query(
-        value = "select ledger from Ledger ledger left join fetch ledger.invoice left join fetch ledger.voucher",
-        countQuery = "select count(ledger) from Ledger ledger"
-    )
-    Page<Ledger> findAllWithToOneRelationships(Pageable pageable);
+    @EntityGraph(attributePaths = { "invoice", "voucher" })
+    List<Ledger> findAllWithEagerRelationshipsBy();
 
-    @Query("select ledger from Ledger ledger left join fetch ledger.invoice left join fetch ledger.voucher")
-    List<Ledger> findAllWithToOneRelationships();
-
-    @Query("select ledger from Ledger ledger left join fetch ledger.invoice left join fetch ledger.voucher where ledger.id =:id")
-    Optional<Ledger> findOneWithToOneRelationships(@Param("id") Long id);
+    @EntityGraph(attributePaths = { "invoice", "voucher" })
+    Page<Ledger> findAllWithEagerRelationshipsBy(Pageable pageable);
 }

@@ -186,7 +186,25 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         if (ex instanceof BadRequestAlertException bre) return bre.getMessage();
 
         // ResponseStatusException may carry a reason
-        if (ex instanceof ResponseStatusException rse && rse.getReason() != null) return rse.getReason();
+        if (ex instanceof ResponseStatusException rse && rse.getReason() != null) {
+            return switch (rse.getReason()) {
+                case ErrorConstants.UNAUTHORIZED -> "User is not authenticated";
+                case ErrorConstants.MISSING_STORE_ID -> "Current user does not belong to any store";
+                case ErrorConstants.ACCESS_DENIED -> "Access is denied";
+                case ErrorConstants.INVALID_QUANTITY -> "Quantity must be at least 1";
+                case ErrorConstants.INVOICE_NOT_DRAFT -> "Invoice is already PAID";
+                case ErrorConstants.INVOICE_CANCELLED -> "Invoice is CANCELLED";
+                case ErrorConstants.EMPTY_ITEMS -> "Invoice must contain at least one item";
+                case ErrorConstants.VOUCHER_NOT_FOUND -> "Voucher not found";
+                case ErrorConstants.VOUCHER_NO_LONGER_VALID -> "Voucher is no longer valid";
+                case ErrorConstants.VOUCHER_UNAVAILABLE -> "Voucher cannot be used";
+                case ErrorConstants.VOUCHER_OWNER_MISMATCH -> "Voucher belongs to another customer";
+                case ErrorConstants.BELOW_MIN_AMOUNT -> "Invoice total is below minimum amount required";
+                case ErrorConstants.VOUCHER_ALREADY_APPLIED -> "Invoice already has a voucher. Remove it first";
+                case ErrorConstants.NO_VOUCHER_APPLIED -> "No voucher applied to this invoice";
+                default -> rse.getReason();
+            };
+        }
 
         // Production-safe defaults
         return getProductionSafeMessage(ex);
@@ -234,6 +252,14 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 .stream()
                 .map(cv -> new ErrorDetail(cv.getPropertyPath().toString(), cv.getMessage()))
                 .toList();
+        }
+
+        if (
+            ex instanceof ErrorResponse errorResponse &&
+            errorResponse.getBody().getProperties() != null &&
+            !errorResponse.getBody().getProperties().isEmpty()
+        ) {
+            return List.of(new ErrorDetail(errorResponse.getBody().getProperties()));
         }
 
         return null;

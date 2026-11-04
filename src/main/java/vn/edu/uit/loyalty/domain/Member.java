@@ -6,20 +6,22 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-/**
- * A Member.
- */
 @Entity
 @Table(name = "member")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Member implements Serializable {
 
     @Serial
@@ -56,55 +58,6 @@ public class Member implements Serializable {
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "member")
     private Wallet wallet;
 
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public Member id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public Member qrCode(String qrCode) {
-        this.setQrCode(qrCode);
-        return this;
-    }
-
-    public Member tierChangedAt(Instant tierChangedAt) {
-        this.setTierChangedAt(tierChangedAt);
-        return this;
-    }
-
-    public Member createdAt(Instant createdAt) {
-        this.setCreatedAt(createdAt);
-        return this;
-    }
-
-    public Member user(UserAccount userAccount) {
-        this.setUser(userAccount);
-        return this;
-    }
-
-    public Member tier(MembershipTier membershipTier) {
-        this.setTier(membershipTier);
-        return this;
-    }
-
-    public void setWallet(Wallet wallet) {
-        if (this.wallet != null) {
-            this.wallet.setMember(null);
-        }
-        if (wallet != null) {
-            wallet.setMember(this);
-        }
-        this.wallet = wallet;
-    }
-
-    public Member wallet(Wallet wallet) {
-        this.setWallet(wallet);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
-
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -118,18 +71,6 @@ public class Member implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
-    }
-
-    // prettier-ignore
-    @Override
-    public String toString() {
-        return "Member{" +
-            "id=" + getId() +
-            ", qrCode='" + getQrCode() + "'" +
-            ", tierChangedAt='" + getTierChangedAt() + "'" +
-            ", createdAt='" + getCreatedAt() + "'" +
-            "}";
     }
 }

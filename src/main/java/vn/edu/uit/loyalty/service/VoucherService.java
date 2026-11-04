@@ -25,6 +25,7 @@ import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -183,6 +184,45 @@ public class VoucherService {
 
         // 12. BUILD AND RETURN RESPONSE
         return new ApplyVoucherResponseDTO(discountAmount, newTotal, lockExpiresAt, replacedVoucherCode);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // REMOVE VOUCHER
+    // ──────────────────────────────────────────────────────────────
+    @Transactional
+    public RemoveVoucherResponseDTO removeVoucher(Long invoiceId) {
+        Long cashierId = SecurityUtils.getCurrentUserId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+        Long storeId = SecurityUtils.getCurrentUserStoreId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.MISSING_STORE_ID)
+        );
+
+        Invoice invoice = this.invoiceRepository
+            .findForUpdateById(invoiceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice", invoiceId));
+
+        if (!invoice.getCashier().getId().equals(cashierId) || !invoice.getStore().getId().equals(storeId)) {
+            throw new AccessDeniedException("This invoice doesn't belong to current cashier");
+        }
+        if (invoice.getStatus() != InvoiceStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_NOT_DRAFT);
+        }
+
+        Voucher voucher = this.voucherRepository
+            .findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.NO_VOUCHER_APPLIED));
+
+        int isSucccess = this.voucherRepository.releaseVoucher(voucher.getId(), invoiceId);
+        if (isSucccess == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VOUCHER_NO_LONGER_VALID);
+        }
+
+        BigDecimal newTotal = invoice.getGrossTotal() != null ? invoice.getGrossTotal() : BigDecimal.ZERO;
+        invoice.setDiscountAmount(BigDecimal.ZERO);
+        invoice.setTotal(newTotal);
+
+        return new RemoveVoucherResponseDTO("Voucher released", BigDecimal.ZERO, newTotal);
     }
 
     // ──────────────────────────────────────────────────────────────

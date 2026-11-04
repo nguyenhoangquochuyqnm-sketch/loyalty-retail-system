@@ -40,7 +40,9 @@ import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class VoucherServiceTest {
@@ -529,5 +531,113 @@ class VoucherServiceTest {
         ApplyVoucherRequestDTO request = new ApplyVoucherRequestDTO(UUID.randomUUID(), false);
 
         assertThatThrownBy(() -> voucherService.applyVoucher(invoiceId, request)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // REMOVE VOUCHER (4.10)
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void removeVoucher_success() {
+        invoice.setGrossTotal(BigDecimal.valueOf(500000));
+        invoice.setDiscountAmount(BigDecimal.valueOf(50000));
+        invoice.setTotal(BigDecimal.valueOf(450000));
+
+        Voucher voucher = Voucher.builder()
+            .id(10L)
+            .code(UUID.randomUUID())
+            .member(member)
+            .invoice(invoice)
+            .status(VoucherStatus.PENDING_USE)
+            .lockedAt(Instant.now().minus(5, ChronoUnit.MINUTES))
+            .lockExpiresAt(Instant.now().plus(10, ChronoUnit.MINUTES))
+            .build();
+
+        when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
+        when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.of(voucher));
+
+        RemoveVoucherResponseDTO response = voucherService.removeVoucher(invoiceId);
+
+        assertThat(response).isNotNull();
+        assertThat(response.message()).isEqualTo("Voucher released");
+        assertThat(response.discountAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(response.newTotal()).isEqualByComparingTo(BigDecimal.valueOf(500000));
+
+        verify(voucherRepository).releaseVoucher(10L, invoiceId);
+        assertThat(voucher.getStatus()).isEqualTo(VoucherStatus.ACTIVE);
+        assertThat(voucher.getInvoice()).isNull();
+        assertThat(voucher.getLockedAt()).isNull();
+        assertThat(voucher.getLockExpiresAt()).isNull();
+
+        assertThat(invoice.getDiscountAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(invoice.getTotal()).isEqualByComparingTo(BigDecimal.valueOf(500000));
+        verify(invoiceRepository).save(invoice);
+    }
+
+    @Test
+    void removeVoucher_noVoucherApplied_throwsNotFound() {
+        when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
+        when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> voucherService.removeVoucher(invoiceId))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.NO_VOUCHER_APPLIED);
+            });
+
+        verify(voucherRepository, never()).releaseVoucher(any(), any());
+    }
+
+    @Test
+    void removeVoucher_invoiceNotFound_throwsNotFound() {
+        when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> voucherService.removeVoucher(invoiceId)).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(voucherRepository, never()).findByInvoiceIdAndStatus(any(), any());
+    }
+
+    @Test
+    void removeVoucher_invoiceNotDraft_throwsConflict() {
+        invoice.setStatus(InvoiceStatus.PAID);
+        when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> voucherService.removeVoucher(invoiceId))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.INVOICE_NOT_DRAFT);
+            });
+
+        verify(voucherRepository, never()).findByInvoiceIdAndStatus(any(), any());
+    }
+
+    @Test
+    void removeVoucher_cashierMismatch_throwsAccessDenied() {
+        UserAccount otherCashier = new UserAccount();
+        otherCashier.setId(999L);
+        invoice.setCashier(otherCashier);
+
+        when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> voucherService.removeVoucher(invoiceId)).isInstanceOf(AccessDeniedException.class);
+
+        verify(voucherRepository, never()).findByInvoiceIdAndStatus(any(), any());
+    }
+
+    @Test
+    void removeVoucher_storeMismatch_throwsAccessDenied() {
+        Store otherStore = new Store();
+        otherStore.setId(999L);
+        invoice.setStore(otherStore);
+
+        when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> voucherService.removeVoucher(invoiceId)).isInstanceOf(AccessDeniedException.class);
+
+        verify(voucherRepository, never()).findByInvoiceIdAndStatus(any(), any());
     }
 }

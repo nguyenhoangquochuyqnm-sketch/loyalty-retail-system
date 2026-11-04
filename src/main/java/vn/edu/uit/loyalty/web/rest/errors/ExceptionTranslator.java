@@ -201,6 +201,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.VOUCHER_OWNER_MISMATCH -> "Voucher belongs to another customer";
                 case ErrorConstants.BELOW_MIN_AMOUNT -> "Invoice total is below minimum amount required";
                 case ErrorConstants.VOUCHER_ALREADY_APPLIED -> "Invoice already has a voucher. Remove it first";
+                case ErrorConstants.NO_VOUCHER_APPLIED -> "No voucher applied to this invoice";
                 default -> rse.getReason();
             };
         }

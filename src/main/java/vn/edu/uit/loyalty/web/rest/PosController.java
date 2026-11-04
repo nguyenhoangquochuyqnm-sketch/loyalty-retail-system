@@ -39,6 +39,7 @@ import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
 
 @RestController
 @RequestMapping({ "/api/v1", "/api" })
@@ -143,6 +144,13 @@ public class PosController {
         LOG.debug("REST request to apply Voucher : {} to Invoice : {}", request, id);
         validateCashierStoreActive();
         return ResponseEntity.ok(voucherService.applyVoucher(id, request));
+    }
+
+    @DeleteMapping("/invoices/{id}/voucher")
+    public ResponseEntity<RemoveVoucherResponseDTO> removeVoucher(@PathVariable Long id) {
+        LOG.debug("REST request to remove Voucher from Invoice : {}", id);
+        validateCashierStoreActive();
+        return ResponseEntity.ok(voucherService.removeVoucher(id));
     }
 
     // ──────────────────────────────────────────────────────────────

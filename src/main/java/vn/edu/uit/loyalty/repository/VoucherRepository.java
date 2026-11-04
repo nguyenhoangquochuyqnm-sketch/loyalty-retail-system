@@ -47,7 +47,7 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long>, JpaSpec
         @Param("lockExpiresAt") Instant lockExpiresAt
     );
 
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query(
         value = """
         UPDATE voucher

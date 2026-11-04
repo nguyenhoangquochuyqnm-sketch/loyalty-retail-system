@@ -52,6 +52,8 @@ import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO.InvoiceItemRes
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO.InvoiceVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 
 @ExtendWith(MockitoExtension.class)
@@ -759,6 +761,88 @@ class PosControllerTest {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(requestDTO))
             )
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
+
+        verifyNoInteractions(voucherService);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // 4.10 DELETE /invoices/{id}/voucher Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void removeVoucher_success_returnsOk() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        RemoveVoucherResponseDTO responseDTO = new RemoveVoucherResponseDTO(
+            "Voucher released",
+            BigDecimal.ZERO,
+            BigDecimal.valueOf(500000)
+        );
+
+        when(voucherService.removeVoucher(invoiceId)).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(delete("/api/v1/invoices/{id}/voucher", invoiceId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").value("Voucher released"))
+            .andExpect(jsonPath("$.discountAmount").value(0))
+            .andExpect(jsonPath("$.newTotal").value(500000));
+
+        // Also test /api/invoices/{id}/voucher route
+        mockMvc
+            .perform(delete("/api/invoices/{id}/voucher", invoiceId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").value("Voucher released"))
+            .andExpect(jsonPath("$.discountAmount").value(0))
+            .andExpect(jsonPath("$.newTotal").value(500000));
+    }
+
+    @Test
+    void removeVoucher_noVoucherApplied_returnsNotFound() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        when(voucherService.removeVoucher(invoiceId)).thenThrow(
+            new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.NO_VOUCHER_APPLIED)
+        );
+
+        mockMvc
+            .perform(delete("/api/v1/invoices/{id}/voucher", invoiceId))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NO_VOUCHER_APPLIED"));
+    }
+
+    @Test
+    void removeVoucher_storeInactive_returnsForbidden() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.INACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        mockMvc
+            .perform(delete("/api/v1/invoices/{id}/voucher", invoiceId))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
 

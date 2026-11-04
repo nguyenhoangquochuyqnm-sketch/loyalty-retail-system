@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +30,7 @@ import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.domain.Product;
 import vn.edu.uit.loyalty.domain.ProductCategory;
 import vn.edu.uit.loyalty.domain.Store;
+import vn.edu.uit.loyalty.domain.SystemConfig;
 import vn.edu.uit.loyalty.domain.TierHistory;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.Voucher;
@@ -52,6 +54,7 @@ import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceCancelResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
@@ -212,7 +215,8 @@ class InvoiceServiceTest {
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.of(voucher));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Update quantity to 3 -> grossTotal = 150000 >= minInvoiceAmount 100000 -> 10% discount = 15000
+        // Update quantity to 3 -> grossTotal = 150000 >= minInvoiceAmount 100000 -> 10%
+        // discount = 15000
         InvoiceItemUpdateRequestDTO request = new InvoiceItemUpdateRequestDTO(3);
         InvoiceItemUpdateResponseDTO response = invoiceService.updateInvoiceItem(invoiceId, itemId, request);
 
@@ -269,7 +273,8 @@ class InvoiceServiceTest {
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.of(voucher));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Update quantity to 1 -> grossTotal 50000 < minInvoiceAmount 100000 -> voucher removed!
+        // Update quantity to 1 -> grossTotal 50000 < minInvoiceAmount 100000 -> voucher
+        // removed!
         InvoiceItemUpdateRequestDTO request = new InvoiceItemUpdateRequestDTO(1);
         InvoiceItemUpdateResponseDTO response = invoiceService.updateInvoiceItem(invoiceId, itemId, request);
 
@@ -441,7 +446,8 @@ class InvoiceServiceTest {
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.of(voucher));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Delete item1 -> grossTotal becomes 60000 < minInvoiceAmount 100000 -> voucher removed!
+        // Delete item1 -> grossTotal becomes 60000 < minInvoiceAmount 100000 -> voucher
+        // removed!
         InvoiceItemUpdateResponseDTO response = invoiceService.deleteInvoiceItem(invoiceId, itemId);
 
         assertThat(response.grossTotal()).isEqualByComparingTo(BigDecimal.valueOf(60000));
@@ -603,7 +609,7 @@ class InvoiceServiceTest {
                 new PointEvaluationResult(50, BigDecimal.ONE)
             );
             when(walletRepository.findByMemberId(memberId)).thenReturn(Optional.of(wallet));
-            when(systemConfigRepository.findByConfigKey("point_expiry_months")).thenReturn(Optional.empty());
+            when(systemConfigRepository.findByConfigKeyIgnoreCase("point_expiry_months")).thenReturn(Optional.empty());
             when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(memberId), any(Instant.class))).thenReturn(
                 BigDecimal.valueOf(500000)
             );
@@ -1141,5 +1147,192 @@ class InvoiceServiceTest {
         when(invoiceRepository.findById(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> invoiceService.getInvoice(999L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // 4.11 cancelInvoice & Scheduled Job Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void cancelInvoice_success_withAppliedVoucher() {
+        Long invoiceId = 100L;
+        Long cashierId = 1L;
+        Long storeId = 10L;
+
+        UserAccount cashier = new UserAccount();
+        cashier.setId(cashierId);
+
+        Store store = new Store();
+        store.setId(storeId);
+
+        Invoice invoice = Invoice.builder().id(invoiceId).status(InvoiceStatus.DRAFT).cashier(cashier).store(store).build();
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(cashierId));
+            security.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+            when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
+
+            InvoiceCancelResponseDTO response = invoiceService.cancelInvoice(invoiceId);
+
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(invoiceId);
+            assertThat(response.status()).isEqualTo(InvoiceStatus.CANCELLED);
+
+            assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.CANCELLED);
+            verify(invoiceRepository).save(invoice);
+            verify(voucherRepository).releaseVouchersByInvoice(invoiceId);
+
+            verifyNoInteractions(ledgerRepository);
+            verifyNoInteractions(walletRepository);
+        }
+    }
+
+    @Test
+    void cancelInvoice_success_withoutVoucher() {
+        Long invoiceId = 100L;
+        Long cashierId = 1L;
+        Long storeId = 10L;
+
+        UserAccount cashier = new UserAccount();
+        cashier.setId(cashierId);
+
+        Store store = new Store();
+        store.setId(storeId);
+
+        Invoice invoice = Invoice.builder().id(invoiceId).status(InvoiceStatus.DRAFT).cashier(cashier).store(store).build();
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(cashierId));
+            security.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+            when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
+
+            InvoiceCancelResponseDTO response = invoiceService.cancelInvoice(invoiceId);
+
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(invoiceId);
+            assertThat(response.status()).isEqualTo(InvoiceStatus.CANCELLED);
+
+            assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.CANCELLED);
+            verify(invoiceRepository).save(invoice);
+            verify(voucherRepository).releaseVouchersByInvoice(invoiceId);
+
+            verifyNoInteractions(ledgerRepository);
+            verifyNoInteractions(walletRepository);
+        }
+    }
+
+    @Test
+    void cancelInvoice_cashierMismatch_throwsAccessDenied() {
+        Long cashierId = 1L;
+        Long otherCashierId = 999L;
+        Long storeId = 10L;
+
+        UserAccount otherCashier = new UserAccount();
+        otherCashier.setId(otherCashierId);
+
+        Store store = new Store();
+        store.setId(storeId);
+
+        Invoice invoice = Invoice.builder().id(100L).status(InvoiceStatus.DRAFT).cashier(otherCashier).store(store).build();
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(cashierId));
+            security.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+            when(invoiceRepository.findForUpdateById(100L)).thenReturn(Optional.of(invoice));
+
+            assertThatThrownBy(() -> invoiceService.cancelInvoice(100L)).isInstanceOf(AccessDeniedException.class);
+        }
+    }
+
+    @Test
+    void cancelInvoice_storeMismatch_throwsAccessDenied() {
+        Long cashierId = 1L;
+        Long storeId = 10L;
+        Long otherStoreId = 999L;
+
+        UserAccount cashier = new UserAccount();
+        cashier.setId(cashierId);
+
+        Store otherStore = new Store();
+        otherStore.setId(otherStoreId);
+
+        Invoice invoice = Invoice.builder().id(100L).status(InvoiceStatus.DRAFT).cashier(cashier).store(otherStore).build();
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(cashierId));
+            security.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+            when(invoiceRepository.findForUpdateById(100L)).thenReturn(Optional.of(invoice));
+
+            assertThatThrownBy(() -> invoiceService.cancelInvoice(100L)).isInstanceOf(AccessDeniedException.class);
+        }
+    }
+
+    @Test
+    void cancelExpiredDraft_success() {
+        Invoice draft = Invoice.builder().id(101L).status(InvoiceStatus.DRAFT).build();
+        when(invoiceRepository.findForUpdateById(101L)).thenReturn(Optional.of(draft));
+
+        boolean result = invoiceService.cancelExpiredDraft(101L);
+
+        assertThat(result).isTrue();
+        assertThat(draft.getStatus()).isEqualTo(InvoiceStatus.CANCELLED);
+        verify(voucherRepository).releaseVouchersByInvoice(101L);
+    }
+
+    @Test
+    void cancelExpiredDraft_notFoundOrNotDraft_returnsFalse() {
+        when(invoiceRepository.findForUpdateById(101L)).thenReturn(Optional.empty());
+        boolean resultNotFound = invoiceService.cancelExpiredDraft(101L);
+        assertThat(resultNotFound).isFalse();
+
+        Invoice paidInvoice = Invoice.builder().id(102L).status(InvoiceStatus.PAID).build();
+        when(invoiceRepository.findForUpdateById(102L)).thenReturn(Optional.of(paidInvoice));
+        boolean resultPaid = invoiceService.cancelExpiredDraft(102L);
+        assertThat(resultPaid).isFalse();
+        verify(voucherRepository, never()).releaseVouchersByInvoice(102L);
+    }
+
+    @Test
+    void getDraftTtlMinutes_success() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("invoice.draftTtlMinutes")).thenReturn(
+            Optional.of(new SystemConfig().configValue("15"))
+        );
+
+        int ttl = invoiceService.getDraftTtlMinutes();
+        assertThat(ttl).isEqualTo(15);
+    }
+
+    @Test
+    void getDraftTtlMinutes_fallbackToUnderscoreKey() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("invoice.draftTtlMinutes")).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("invoice_draft_ttl_minutes")).thenReturn(
+            Optional.of(new SystemConfig().configValue("20"))
+        );
+
+        int ttl = invoiceService.getDraftTtlMinutes();
+        assertThat(ttl).isEqualTo(20);
+    }
+
+    @Test
+    void getDraftTtlMinutes_defaultTtlFallback() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("invoice.draftTtlMinutes")).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("invoice_draft_ttl_minutes")).thenReturn(Optional.empty());
+
+        int ttl = invoiceService.getDraftTtlMinutes();
+        assertThat(ttl).isEqualTo(30);
+    }
+
+    @Test
+    void getDraftTtlMinutes_invalidConfigValue_usesDefault() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("invoice.draftTtlMinutes")).thenReturn(
+            Optional.of(new SystemConfig().configValue("not-a-number"))
+        );
+
+        int ttl = invoiceService.getDraftTtlMinutes();
+        assertThat(ttl).isEqualTo(30);
     }
 }

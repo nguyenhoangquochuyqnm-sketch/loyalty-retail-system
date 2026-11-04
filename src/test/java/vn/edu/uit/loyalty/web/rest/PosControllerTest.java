@@ -45,6 +45,7 @@ import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceCancelResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
@@ -847,5 +848,80 @@ class PosControllerTest {
             .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
 
         verifyNoInteractions(voucherService);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // 4.11 POST /invoices/{id}/cancel Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void cancelInvoice_success_returnsOk() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        InvoiceCancelResponseDTO responseDTO = new InvoiceCancelResponseDTO(invoiceId, InvoiceStatus.CANCELLED);
+        when(invoiceService.cancelInvoice(invoiceId)).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(post("/api/v1/invoices/{id}/cancel", invoiceId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2001))
+            .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        // Also test /api/invoices/{id}/cancel route
+        mockMvc
+            .perform(post("/api/invoices/{id}/cancel", invoiceId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2001))
+            .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void cancelInvoice_invoiceNotDraft_returnsConflict() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.ACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        when(invoiceService.cancelInvoice(invoiceId)).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_NOT_DRAFT)
+        );
+
+        mockMvc
+            .perform(post("/api/v1/invoices/{id}/cancel", invoiceId))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("INVOICE_NOT_DRAFT"));
+    }
+
+    @Test
+    void cancelInvoice_storeInactive_returnsForbidden() throws Exception {
+        Long storeId = 1L;
+        Long invoiceId = 2001L;
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserStoreId).thenReturn(Optional.of(storeId));
+
+        Store store = new Store();
+        store.setId(storeId);
+        store.setStatus(StoreStatus.INACTIVE);
+        when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+
+        mockMvc
+            .perform(post("/api/v1/invoices/{id}/cancel", invoiceId))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("STORE_INACTIVE"));
+
+        verifyNoInteractions(invoiceService);
     }
 }

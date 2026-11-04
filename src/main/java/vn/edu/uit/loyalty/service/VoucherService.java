@@ -218,9 +218,15 @@ public class VoucherService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VOUCHER_NO_LONGER_VALID);
         }
 
+        voucher.setStatus(VoucherStatus.ACTIVE);
+        voucher.setInvoice(null);
+        voucher.setLockedAt(null);
+        voucher.setLockExpiresAt(null);
+
         BigDecimal newTotal = invoice.getGrossTotal() != null ? invoice.getGrossTotal() : BigDecimal.ZERO;
         invoice.setDiscountAmount(BigDecimal.ZERO);
         invoice.setTotal(newTotal);
+        this.invoiceRepository.save(invoice);
 
         return new RemoveVoucherResponseDTO("Voucher released", BigDecimal.ZERO, newTotal);
     }
@@ -252,7 +258,7 @@ public class VoucherService {
 
     private int getVoucherLockTtlMinutes() {
         return this.systemConfigRepository
-            .findByConfigKey("voucher_lock_ttl_minutes")
+            .findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")
             .map(config -> {
                 try {
                     return Integer.parseInt(config.getConfigValue());

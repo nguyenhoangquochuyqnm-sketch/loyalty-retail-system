@@ -62,4 +62,19 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long>, JpaSpec
         nativeQuery = true
     )
     int releaseVoucher(@Param("voucherId") Long voucherId, @Param("invoiceId") Long invoiceId);
+
+    @Modifying(flushAutomatically = true)
+    @Query(
+        value = """
+        UPDATE voucher
+        SET status = 'ACTIVE',
+            invoice_id = NULL,
+            locked_at = NULL,
+            lock_expires_at = NULL
+        WHERE invoice_id = :invoiceId
+          AND status = 'PENDING_USE'
+        """,
+        nativeQuery = true
+    )
+    int releaseVouchersByInvoice(@Param("invoiceId") Long invoiceId);
 }

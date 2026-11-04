@@ -5,10 +5,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.Invoice;
+import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
 
 @Repository
 public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpecificationExecutor<Invoice> {
@@ -24,6 +26,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     long countByInvoiceNoStartingWith(String prefix);
 
+    @Query("select i from Invoice i where i.status = :status and i.createdAt < :cutoff")
+    List<Invoice> findByStatusAndCreatedAtBefore(@Param("status") InvoiceStatus status, @Param("cutoff") Instant cutoff);
+
     @Query(
         """
         select coalesce(sum(i.total), 0)
@@ -34,4 +39,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
         """
     )
     BigDecimal sumTotalByMemberIdAndPaidAtAfter(@Param("memberId") Long memberId, @Param("start") Instant start);
+
+    @Query(
+        """
+        select i.id from Invoice i
+        where i.status = :status and i.createdAt < :cutoff
+        order by i.createdAt
+        """
+    )
+    List<Long> findIdsByStatusAndCreatedAtBefore(@Param("status") InvoiceStatus status, @Param("cutoff") Instant cutoff, Pageable pageable);
 }

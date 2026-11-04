@@ -51,6 +51,7 @@ import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceCancelResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
@@ -106,7 +107,7 @@ public class InvoiceService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final int DEFAULT_POINT_EXPIRY_MONTHS = 12;
-    private static final String POINT_EXPIRY_CONFIG_KEY = "point_expiry_months";
+    private static final int DEFAULT_DRAFT_TTL_MINUTES = 30;
 
     // ──────────────────────────────────────────────────────────────
     // CREATING DRAFT INVOICE
@@ -448,7 +449,35 @@ public class InvoiceService {
     }
 
     // ──────────────────────────────────────────────────────────────
-    // HELPER METHOD
+    // CANCEL DRAFT INVOICE
+    // ──────────────────────────────────────────────────────────────
+    public InvoiceCancelResponseDTO cancelInvoice(Long invoiceId) {
+        Long cashierId = SecurityUtils.getCurrentUserId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+        Long storeId = SecurityUtils.getCurrentUserStoreId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.MISSING_STORE_ID)
+        );
+
+        Invoice invoice = this.invoiceRepository
+            .findForUpdateById(invoiceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice", invoiceId));
+
+        if (!invoice.getCashier().getId().equals(cashierId) || !invoice.getStore().getId().equals(storeId)) {
+            throw new AccessDeniedException("This invoice doesn't belong to current cashier");
+        }
+
+        if (invoice.getStatus() != InvoiceStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INVOICE_NOT_DRAFT);
+        }
+
+        cancelDraftAndReleaseVouchers(invoice);
+
+        return new InvoiceCancelResponseDTO(invoice.getId(), invoice.getStatus());
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // HELPER METHODS
     // ──────────────────────────────────────────────────────────────
 
     private InvoiceItemUpdateResponseDTO InvoiceTotalsUpdateAndResponse(Invoice currentInvoice, List<InvoiceItem> currentItems) {
@@ -500,7 +529,7 @@ public class InvoiceService {
 
     private int getPointExpiryMonths() {
         return this.systemConfigRepository
-            .findByConfigKey(POINT_EXPIRY_CONFIG_KEY)
+            .findByConfigKeyIgnoreCase("point_expiry_months")
             .map(config -> {
                 try {
                     return Integer.parseInt(config.getConfigValue());
@@ -548,5 +577,43 @@ public class InvoiceService {
             return higherTier.getName();
         }
         return null;
+    }
+
+    @Transactional
+    public boolean cancelExpiredDraft(Long invoiceId) {
+        Invoice invoice = this.invoiceRepository.findForUpdateById(invoiceId).orElse(null);
+
+        // ANOTHER FLOW HAS LOCKED THE ROW (PAID/CANCELED)
+        if (invoice == null || invoice.getStatus() != InvoiceStatus.DRAFT) {
+            return false;
+        }
+        cancelDraftAndReleaseVouchers(invoice);
+        return true;
+    }
+
+    private void cancelDraftAndReleaseVouchers(Invoice invoice) {
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        this.invoiceRepository.save(invoice);
+        this.voucherRepository.releaseVouchersByInvoice(invoice.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public int getDraftTtlMinutes() {
+        return this.systemConfigRepository
+            .findByConfigKeyIgnoreCase("invoice.draftTtlMinutes")
+            .or(() -> this.systemConfigRepository.findByConfigKeyIgnoreCase("invoice_draft_ttl_minutes"))
+            .map(config -> {
+                try {
+                    return Integer.parseInt(config.getConfigValue());
+                } catch (NumberFormatException e) {
+                    LOG.warn(
+                        "Invalid invoice.draftTtlMinutes config value: '{}', using default {}",
+                        config.getConfigValue(),
+                        DEFAULT_DRAFT_TTL_MINUTES
+                    );
+                    return DEFAULT_DRAFT_TTL_MINUTES;
+                }
+            })
+            .orElse(DEFAULT_DRAFT_TTL_MINUTES);
     }
 }

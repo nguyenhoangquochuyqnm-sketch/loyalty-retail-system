@@ -123,7 +123,7 @@ class VoucherServiceTest {
         when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
         when(voucherRepository.findByCode(code)).thenReturn(Optional.of(voucher));
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
-        when(systemConfigRepository.findByConfigKey("voucher_lock_ttl_minutes")).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(Optional.empty());
         when(voucherRepository.atomicLockUpdate(eq(10L), eq(invoiceId), eq(memberId), any(Instant.class), any(Instant.class))).thenReturn(
             1
         );
@@ -159,7 +159,7 @@ class VoucherServiceTest {
         when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
         when(voucherRepository.findByCode(code)).thenReturn(Optional.of(voucher));
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
-        when(systemConfigRepository.findByConfigKey("voucher_lock_ttl_minutes")).thenReturn(
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(
             Optional.of(new SystemConfig().configValue("20"))
         );
         when(voucherRepository.atomicLockUpdate(eq(10L), eq(invoiceId), eq(memberId), any(Instant.class), any(Instant.class))).thenReturn(
@@ -503,7 +503,7 @@ class VoucherServiceTest {
         when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
         when(voucherRepository.findByCode(code)).thenReturn(Optional.of(voucher));
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
-        when(systemConfigRepository.findByConfigKey("voucher_lock_ttl_minutes")).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(Optional.empty());
         when(voucherRepository.atomicLockUpdate(eq(10L), eq(invoiceId), eq(memberId), any(Instant.class), any(Instant.class))).thenReturn(
             0
         );
@@ -555,6 +555,7 @@ class VoucherServiceTest {
 
         when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.of(voucher));
+        when(voucherRepository.releaseVoucher(10L, invoiceId)).thenReturn(1);
 
         RemoveVoucherResponseDTO response = voucherService.removeVoucher(invoiceId);
 

@@ -34,6 +34,7 @@ import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.IdentifyMemberResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.InvoiceCancelResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
@@ -151,6 +152,13 @@ public class PosController {
         LOG.debug("REST request to remove Voucher from Invoice : {}", id);
         validateCashierStoreActive();
         return ResponseEntity.ok(voucherService.removeVoucher(id));
+    }
+
+    @PostMapping("/invoices/{id}/cancel")
+    public ResponseEntity<InvoiceCancelResponseDTO> cancelInvoice(@PathVariable Long id) {
+        LOG.debug("REST request to cancel Invoice : {}", id);
+        validateCashierStoreActive();
+        return ResponseEntity.ok(invoiceService.cancelInvoice(id));
     }
 
     // ──────────────────────────────────────────────────────────────

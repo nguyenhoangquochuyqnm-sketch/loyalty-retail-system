@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -113,7 +112,7 @@ class PosControllerTest {
             InvoiceStatus.DRAFT,
             memberId,
             storeId,
-            Collections.emptyList(),
+            List.of(),
             BigDecimal.ZERO,
             BigDecimal.ZERO,
             BigDecimal.ZERO,
@@ -288,7 +287,7 @@ class PosControllerTest {
     void getProducts_asAdmin_skipsStoreCheck() throws Exception {
         mockedSecurityUtils.when(() -> SecurityUtils.hasCurrentUserThisAuthority(AuthoritiesConstants.CASHIER)).thenReturn(false);
 
-        PageResponseDTO<ProductResponseDTO> pageResponse = PageResponseDTO.of(Collections.emptyList(), 1, 20, 0, 0);
+        PageResponseDTO<ProductResponseDTO> pageResponse = PageResponseDTO.of(List.of(), 1, 20, 0, 0);
         when(productService.getProducts(null, null, "INACTIVE", 1, 20)).thenReturn(pageResponse);
 
         mockMvc
@@ -469,7 +468,7 @@ class PosControllerTest {
             null,
             InvoiceStatus.DRAFT,
             1234L,
-            Collections.emptyList(),
+            List.of(),
             BigDecimal.ZERO,
             BigDecimal.ZERO,
             BigDecimal.ZERO,
@@ -658,7 +657,7 @@ class PosControllerTest {
             "INV-20261005-001",
             InvoiceStatus.PAID,
             1234L,
-            Collections.emptyList(),
+            List.of(),
             BigDecimal.valueOf(500000),
             BigDecimal.valueOf(50000),
             BigDecimal.valueOf(450000),

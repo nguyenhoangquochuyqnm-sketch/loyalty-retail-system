@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -162,7 +161,7 @@ public class InvoiceService {
             saved.getStatus(),
             saved.getMember().getId(),
             saved.getStore().getId(),
-            Collections.emptyList(),
+            List.of(),
             saved.getGrossTotal(),
             saved.getDiscountAmount(),
             saved.getTotal(),
@@ -524,7 +523,7 @@ public class InvoiceService {
         String dateStr = paidAt.atZone(BUSINESS_ZONE).format(DATE_FMT);
         String prefix = "INV-" + dateStr + "-";
         long count = invoiceRepository.countByInvoiceNoStartingWith(prefix);
-        return prefix + String.format("%03d", count + 1);
+        return prefix + "%03d".formatted(count + 1);
     }
 
     private int getPointExpiryMonths() {

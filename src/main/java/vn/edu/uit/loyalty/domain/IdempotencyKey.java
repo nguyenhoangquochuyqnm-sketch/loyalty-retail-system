@@ -6,7 +6,10 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
@@ -15,10 +18,16 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
  * A IdempotencyKey.
  */
 @Entity
-@Table(name = "idempotency_key")
+@Table(
+    name = "idempotency_key",
+    uniqueConstraints = { @UniqueConstraint(name = "ux_idempotency_key__id_key_member_id", columnNames = { "id_key", "member_id" }) }
+)
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class IdempotencyKey implements Serializable {
 
@@ -32,7 +41,7 @@ public class IdempotencyKey implements Serializable {
     private Long id;
 
     @NotNull
-    @Column(name = "id_key", nullable = false, unique = true)
+    @Column(name = "id_key", nullable = false)
     private String idKey;
 
     @Lob

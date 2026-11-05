@@ -1,6 +1,6 @@
 # Sequence Diagrams — Retail Loyalty & Reward Points Management System
 
-> **Note:** 19 use cases covering all actors: **Customer**, **Cashier**, **Store Manager**, and **Admin**.
+> **Note:** 20 use cases covering all actors: **Customer**, **Cashier**, **Store Manager**, and **Admin**.
 
 ---
 
@@ -162,7 +162,7 @@ sequenceDiagram
     C->>UI: Navigate to "View History"
     UI->>API: GET /ledger?page=1&size=20 (JWT: member_id)
     API->>DB: SELECT ledger WHERE wallet.member_id = ? ORDER BY created_at DESC
-    DB-->>API: Ledger records (EARN, REDEEM, EXPIRE, ADJUST)
+    DB-->>API: Ledger records (EARN, REDEEM, EXPIRE)
     API-->>UI: 200 {records[], pagination}
     UI-->>C: Display chronological point transactions
     opt Apply filters
@@ -294,7 +294,7 @@ sequenceDiagram
         QR-->>UI: Decoded identifier
     end
 
-    UI->>API: Post /members/identify/{identifier}
+    UI->>API: POST /members/identify {identifier}
     API->>DB: SELECT member WHERE qr_code = ?
     alt Member not found
         DB-->>API: No record
@@ -444,7 +444,7 @@ sequenceDiagram
 
     Note over Ca,UI: Invoke UC 7 - Scan QR Code
     Ca->>UI: Scan or enter customer QR
-    UI->>API: POST /members/identify {qrCode}
+    UI->>API: POST /members/identify {identifier}
     API-->>UI: 200 {memberId, name, tier, availablePoints}
     UI-->>Ca: Display customer info
 

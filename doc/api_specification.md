@@ -657,8 +657,8 @@ A replay with the same `Idempotency-Key` returns the same body with `200 OK`.
 **Business Rules (one DB transaction):**
 
 1. Lock the wallet (`SELECT ... FOR UPDATE`, or version check).
-2. Re-validate balance and stock inside the lock.
-3. Idempotency lookup, inside the lock and before any other check.
+2. Idempotency lookup, inside the lock and before any other check.
+3. Re-validate balance and stock inside the lock.
 4. Deduct points, decrement stock.
 5. Insert the voucher (random unique code, status ACTIVE, expiry = now + `validityDays`, with snapshots of discount type, value and minimum amount and `idempotency_key`).
 6. Insert a `REDEEM` ledger row (negative delta, linked to the voucher).
@@ -676,7 +676,7 @@ All POS endpoints require role `CASHIER`. Every `/invoices/{id}...` endpoint ver
 **Description:** Identifies a member by QR code or manually typed identifier. Read-only preview (no invoice is created).
 **Auth:** `CASHIER`
 
-**Request Body:** `{ "qrCode": "opaque-token-xyz" }`
+**Request Body:** `{ "identifier": "opaque-token-xyz" }`
 
 **Success Response — `200 OK`:**
 

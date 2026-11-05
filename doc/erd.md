@@ -148,7 +148,7 @@ erDiagram
         bigint id PK
         bigint invoice_id FK
         bigint product_id FK
-        bigint category_name "snapshot"
+        varchar category_name "snapshot"
         bigint category_id "snapshot"
         varchar product_name "snapshot"
         decimal unit_price "snapshot"

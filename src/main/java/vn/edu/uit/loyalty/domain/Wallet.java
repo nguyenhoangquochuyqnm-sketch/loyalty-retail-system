@@ -75,4 +75,14 @@ public class Wallet implements Serializable {
             this.updatedAt = Instant.now();
         }
     }
+
+    public void deductPoints(int points) {
+        if (points > 0) {
+            if (this.balanceCache == null || this.balanceCache < points) {
+                throw new RuntimeException("Not enough points");
+            }
+            this.balanceCache = (this.balanceCache == null ? 0 : this.balanceCache) - points;
+            this.updatedAt = Instant.now();
+        }
+    }
 }

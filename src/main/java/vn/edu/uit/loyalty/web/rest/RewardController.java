@@ -3,13 +3,18 @@ package vn.edu.uit.loyalty.web.rest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.RewardService;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
+import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @RestController
 @RequestMapping({ "/api/v1/rewards", "/api/rewards" })
@@ -30,5 +35,21 @@ public class RewardController {
         LOG.debug("REST request to get Rewards - status: {}, page: {}, size: {}", status, page, size);
         PageResponseDTO<RewardResponseDTO> response = rewardService.getRewards(status, page, size);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{id}/redeem")
+    @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.CUSTOMER + "\")")
+    public ResponseEntity<RedeemRewardResponseDTO> redeemReward(
+        @PathVariable("id") Long id,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
+    ) {
+        LOG.debug("REST request to redeem Reward : {}, idempotencyKey: {}", id, idempotencyKey);
+
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.IDEMPOTENCY_KEY_REQUIRED);
+        }
+
+        RedeemResult result = rewardService.redeemReward(id, idempotencyKey);
+        return ResponseEntity.status(result.isReplay() ? HttpStatus.OK : HttpStatus.CREATED).body(result.response());
     }
 }

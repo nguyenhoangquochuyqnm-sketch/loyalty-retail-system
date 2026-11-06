@@ -2,10 +2,12 @@ package vn.edu.uit.loyalty.web.rest;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,8 @@ import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
 import vn.edu.uit.loyalty.service.RewardService;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
+import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 
@@ -162,5 +166,72 @@ class RewardControllerTest {
             .andExpect(jsonPath("$.pagination.size").value(10))
             .andExpect(jsonPath("$.pagination.totalElements").value(15))
             .andExpect(jsonPath("$.pagination.totalPages").value(2));
+    }
+
+    @Test
+    void redeemReward_success_returnsCreated() throws Exception {
+        Long rewardId = 10L;
+        String idempotencyKey = "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b";
+        Instant expiryDate = Instant.parse("2027-01-03T23:59:59Z");
+
+        RedeemRewardResponseDTO responseDTO = new RedeemRewardResponseDTO(55L, "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b", expiryDate, 100);
+
+        when(rewardService.redeemReward(rewardId, idempotencyKey)).thenReturn(new RedeemResult(responseDTO, false));
+
+        // Test /api/v1/rewards/{id}/redeem
+        mockMvc
+            .perform(post("/api/v1/rewards/{id}/redeem", rewardId).header("Idempotency-Key", idempotencyKey))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.voucherId").value(55))
+            .andExpect(jsonPath("$.voucherCode").value("a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b"))
+            .andExpect(jsonPath("$.expiryDate").value("2027-01-03T23:59:59Z"))
+            .andExpect(jsonPath("$.pointsSpent").value(100));
+
+        // Test /api/rewards/{id}/redeem
+        mockMvc
+            .perform(post("/api/rewards/{id}/redeem", rewardId).header("Idempotency-Key", idempotencyKey))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.voucherId").value(55));
+    }
+
+    @Test
+    void redeemReward_replay_returnsOk() throws Exception {
+        Long rewardId = 10L;
+        String idempotencyKey = "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b";
+        Instant expiryDate = Instant.parse("2027-01-03T23:59:59Z");
+
+        RedeemRewardResponseDTO responseDTO = new RedeemRewardResponseDTO(55L, "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b", expiryDate, 100);
+
+        when(rewardService.redeemReward(rewardId, idempotencyKey)).thenReturn(new RedeemResult(responseDTO, true));
+
+        mockMvc
+            .perform(post("/api/v1/rewards/{id}/redeem", rewardId).header("Idempotency-Key", idempotencyKey))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.voucherId").value(55))
+            .andExpect(jsonPath("$.voucherCode").value("a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b"))
+            .andExpect(jsonPath("$.expiryDate").value("2027-01-03T23:59:59Z"))
+            .andExpect(jsonPath("$.pointsSpent").value(100));
+    }
+
+    @Test
+    void redeemReward_missingIdempotencyKey_returnsBadRequest() throws Exception {
+        Long rewardId = 10L;
+
+        mockMvc
+            .perform(post("/api/v1/rewards/{id}/redeem", rewardId))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("IDEMPOTENCY_KEY_REQUIRED"))
+            .andExpect(jsonPath("$.error.message").value("Idempotency-Key header is required"));
+    }
+
+    @Test
+    void redeemReward_blankIdempotencyKey_returnsBadRequest() throws Exception {
+        Long rewardId = 10L;
+
+        mockMvc
+            .perform(post("/api/v1/rewards/{id}/redeem", rewardId).header("Idempotency-Key", "   "))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("IDEMPOTENCY_KEY_REQUIRED"))
+            .andExpect(jsonPath("$.error.message").value("Idempotency-Key header is required"));
     }
 }

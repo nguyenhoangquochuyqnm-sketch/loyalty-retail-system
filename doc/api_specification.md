@@ -660,7 +660,7 @@ A replay with the same `Idempotency-Key` returns the same body with `200 OK`.
 2. Idempotency lookup, inside the lock and before any other check.
 3. Re-validate balance and stock inside the lock.
 4. Deduct points, decrement stock.
-5. Insert the voucher (random unique code, status ACTIVE, expiry = now + `validityDays`, with snapshots of discount type, value and minimum amount and `idempotency_key`).
+5. Insert the voucher (random unique code, status ACTIVE, expiry = now + `validityDays`, with snapshots of discount type, value and minimum amount and) and record the `Idempotency-Key` with the response snapshot.
 6. Insert a `REDEEM` ledger row (negative delta, linked to the voucher).
 7. Insert `ledger_allocation` rows consuming the **earliest-expiring** EARN lots first (BR-01).
 8. Any failure rolls everything back; points are never lost.

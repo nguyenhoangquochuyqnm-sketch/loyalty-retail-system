@@ -2,17 +2,24 @@ package vn.edu.uit.loyalty.service;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.Ledger;
+import vn.edu.uit.loyalty.domain.LedgerAllocation;
+import vn.edu.uit.loyalty.domain.Voucher;
 import vn.edu.uit.loyalty.domain.Wallet;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
+import vn.edu.uit.loyalty.repository.LedgerAllocationRepository;
 import vn.edu.uit.loyalty.repository.LedgerRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @Service
 @Transactional
@@ -25,6 +32,11 @@ public class LedgerService {
 
     @Autowired
     private WalletRepository walletRepository;
+
+    @Autowired
+    private LedgerAllocationRepository ledgerAllocationRepository;
+
+    public record AvailableEarnLotProjection(Long earnLedgerId, Long remainingPoints) {}
 
     @Transactional
     public Ledger createEarnEntry(Wallet wallet, Invoice invoice, int points) {
@@ -57,5 +69,40 @@ public class LedgerService {
         LOG.info("Created ledger EARN entry: {} points for wallet: {} - {}", points, wallet.getId(), now);
 
         return ledgerRepository.save(ledger);
+    }
+
+    public void createRedeemEntryWithFifoAllocation(Wallet wallet, Voucher voucher, Integer pointsRequired, Instant now) {
+        Ledger ledger = ledgerRepository.save(
+            Ledger.builder()
+                .wallet(wallet)
+                .entryType(LedgerEntryType.REDEEM)
+                .pointsDelta(-pointsRequired)
+                .voucher(voucher)
+                .createdAt(now)
+                .build()
+        );
+
+        List<AvailableEarnLotProjection> availableEarnLots = ledgerRepository.findAvailableEarnLots(wallet.getId(), now);
+
+        int need = pointsRequired;
+        for (AvailableEarnLotProjection a : availableEarnLots) {
+            if (need == 0) break;
+            int remain = a.remainingPoints().intValue();
+
+            int take = Math.min(need, remain);
+            this.ledgerAllocationRepository.save(
+                LedgerAllocation.builder()
+                    .spendLedger(ledger)
+                    .earnLedger(ledgerRepository.findById(a.earnLedgerId()).orElseThrow())
+                    .points(take)
+                    .build()
+            );
+
+            need -= take;
+        }
+
+        if (need > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INSUFFICIENT_POINTS);
+        }
     }
 }

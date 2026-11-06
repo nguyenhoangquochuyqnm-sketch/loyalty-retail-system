@@ -5,10 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,20 +27,42 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.IdempotencyKey;
+import vn.edu.uit.loyalty.domain.Member;
 import vn.edu.uit.loyalty.domain.Reward;
+import vn.edu.uit.loyalty.domain.Voucher;
+import vn.edu.uit.loyalty.domain.Wallet;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
+import vn.edu.uit.loyalty.repository.IdempotencyKeyRepository;
 import vn.edu.uit.loyalty.repository.RewardRepository;
+import vn.edu.uit.loyalty.repository.VoucherRepository;
+import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
+import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @ExtendWith(MockitoExtension.class)
 class RewardServiceTest {
 
     @Mock
     private RewardRepository rewardRepository;
+
+    @Mock
+    private WalletRepository walletRepository;
+
+    @Mock
+    private IdempotencyKeyRepository idempotencyKeyRepository;
+
+    @Mock
+    private VoucherRepository voucherRepository;
+
+    @Mock
+    private LedgerService ledgerService;
 
     @InjectMocks
     private RewardService rewardService;
@@ -186,5 +213,189 @@ class RewardServiceTest {
 
         assertThat(response.pagination().page()).isEqualTo(1);
         assertThat(response.pagination().size()).isEqualTo(100);
+    }
+
+    @Test
+    void redeemReward_idempotencyHit_returnsDeserializedSnapshotAndReplayTrue() {
+        Long memberId = 1L;
+        Long rewardId = 10L;
+        String idKey = "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b";
+        String snapshotJson = """
+        {"voucherId":55,"voucherCode":"a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b","expiryDate":"2027-01-03T23:59:59Z","pointsSpent":100}""";
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+        Wallet wallet = Wallet.builder().id(1L).balanceCache(500).build();
+        when(walletRepository.findForUpdateByMemberId(memberId)).thenReturn(Optional.of(wallet));
+
+        IdempotencyKey idempotencyKey = IdempotencyKey.builder().id(1L).idKey(idKey).responseSnapshot(snapshotJson).build();
+
+        when(idempotencyKeyRepository.findByIdKeyAndMemberIdAndExpiresAtAfter(eq(idKey), eq(memberId), any(Instant.class))).thenReturn(
+            Optional.of(idempotencyKey)
+        );
+
+        RedeemResult result = rewardService.redeemReward(rewardId, idKey);
+
+        assertThat(result).isNotNull();
+        assertThat(result.isReplay()).isTrue();
+        RedeemRewardResponseDTO dto = result.response();
+        assertThat(dto.voucherId()).isEqualTo(55L);
+        assertThat(dto.voucherCode()).isEqualTo("a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b");
+        assertThat(dto.expiryDate()).isEqualTo(Instant.parse("2027-01-03T23:59:59Z"));
+        assertThat(dto.pointsSpent()).isEqualTo(100);
+        verifyNoInteractions(rewardRepository);
+    }
+
+    @Test
+    void redeemReward_firstAttempt_success() {
+        Long memberId = 1L;
+        Long rewardId = 10L;
+        String idKey = "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b";
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+        Member member = new Member();
+        member.setId(memberId);
+
+        Wallet wallet = Wallet.builder().id(1L).balanceCache(500).member(member).build();
+        when(walletRepository.findForUpdateByMemberId(memberId)).thenReturn(Optional.of(wallet));
+
+        when(idempotencyKeyRepository.findByIdKeyAndMemberIdAndExpiresAtAfter(eq(idKey), eq(memberId), any(Instant.class))).thenReturn(
+            Optional.empty()
+        );
+
+        Reward reward = Reward.builder()
+            .id(rewardId)
+            .name("50K Discount Voucher")
+            .discountType(DiscountType.FIXED)
+            .discountValue(BigDecimal.valueOf(50000))
+            .minInvoiceAmount(BigDecimal.valueOf(200000))
+            .pointsRequired(100)
+            .stockQuantity(50)
+            .validityDays(90)
+            .status(RewardStatus.ACTIVE)
+            .build();
+        when(rewardRepository.findForUpdateByIdAndStatus(rewardId, RewardStatus.ACTIVE)).thenReturn(Optional.of(reward));
+
+        UUID voucherCode = UUID.fromString("a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b");
+        Instant expiryDate = Instant.now().plusSeconds(90 * 86400);
+        Voucher savedVoucher = Voucher.builder().id(55L).code(voucherCode).expiryDate(expiryDate).build();
+        when(voucherRepository.save(any(Voucher.class))).thenReturn(savedVoucher);
+
+        RedeemResult result = rewardService.redeemReward(rewardId, idKey);
+
+        assertThat(result).isNotNull();
+        assertThat(result.isReplay()).isFalse();
+        RedeemRewardResponseDTO dto = result.response();
+        assertThat(dto.voucherId()).isEqualTo(55L);
+        assertThat(dto.voucherCode()).isEqualTo("a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b");
+        assertThat(dto.expiryDate()).isEqualTo(expiryDate);
+        assertThat(dto.pointsSpent()).isEqualTo(100);
+
+        // Verify balance and stock decremented
+        assertThat(wallet.getBalanceCache()).isEqualTo(400);
+        assertThat(reward.getStockQuantity()).isEqualTo(49);
+
+        verify(walletRepository).save(wallet);
+        verify(rewardRepository).save(reward);
+        verify(voucherRepository).save(any(Voucher.class));
+        verify(ledgerService).createRedeemEntryWithFifoAllocation(eq(wallet), eq(savedVoucher), eq(100), any(Instant.class));
+        verify(idempotencyKeyRepository).save(any(IdempotencyKey.class));
+    }
+
+    @Test
+    void redeemReward_insufficientPoints_throwsConflict() {
+        Long memberId = 1L;
+        Long rewardId = 10L;
+        String idKey = "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b";
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+        Wallet wallet = Wallet.builder().id(1L).balanceCache(50).build();
+        when(walletRepository.findForUpdateByMemberId(memberId)).thenReturn(Optional.of(wallet));
+
+        when(idempotencyKeyRepository.findByIdKeyAndMemberIdAndExpiresAtAfter(eq(idKey), eq(memberId), any(Instant.class))).thenReturn(
+            Optional.empty()
+        );
+
+        Reward reward = Reward.builder().id(rewardId).pointsRequired(100).stockQuantity(50).status(RewardStatus.ACTIVE).build();
+        when(rewardRepository.findForUpdateByIdAndStatus(rewardId, RewardStatus.ACTIVE)).thenReturn(Optional.of(reward));
+
+        assertThatThrownBy(() -> rewardService.redeemReward(rewardId, idKey))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.INSUFFICIENT_POINTS);
+            });
+    }
+
+    @Test
+    void redeemReward_outOfStock_throwsConflict() {
+        Long memberId = 1L;
+        Long rewardId = 10L;
+        String idKey = "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b";
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+        Wallet wallet = Wallet.builder().id(1L).balanceCache(500).build();
+        when(walletRepository.findForUpdateByMemberId(memberId)).thenReturn(Optional.of(wallet));
+
+        when(idempotencyKeyRepository.findByIdKeyAndMemberIdAndExpiresAtAfter(eq(idKey), eq(memberId), any(Instant.class))).thenReturn(
+            Optional.empty()
+        );
+
+        Reward reward = Reward.builder().id(rewardId).pointsRequired(100).stockQuantity(0).status(RewardStatus.ACTIVE).build();
+        when(rewardRepository.findForUpdateByIdAndStatus(rewardId, RewardStatus.ACTIVE)).thenReturn(Optional.of(reward));
+
+        assertThatThrownBy(() -> rewardService.redeemReward(rewardId, idKey))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.OUT_OF_STOCK);
+            });
+    }
+
+    @Test
+    void redeemReward_rewardNotFoundOrInactive_throwsNotFound() {
+        Long memberId = 1L;
+        Long rewardId = 10L;
+        String idKey = "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b";
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+        Wallet wallet = Wallet.builder().id(1L).balanceCache(500).build();
+        when(walletRepository.findForUpdateByMemberId(memberId)).thenReturn(Optional.of(wallet));
+
+        when(idempotencyKeyRepository.findByIdKeyAndMemberIdAndExpiresAtAfter(eq(idKey), eq(memberId), any(Instant.class))).thenReturn(
+            Optional.empty()
+        );
+
+        when(rewardRepository.findForUpdateByIdAndStatus(rewardId, RewardStatus.ACTIVE)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> rewardService.redeemReward(rewardId, idKey))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.REWARD_NOT_FOUND);
+            });
+    }
+
+    @Test
+    void redeemReward_unauthorized_throwsUnauthorized() {
+        Long rewardId = 10L;
+        String idKey = "a3b8f1d2-7e4c-4a91-b6d3-9f1e2c8d5a7b";
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> rewardService.redeemReward(rewardId, idKey))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.UNAUTHORIZED);
+            });
     }
 }

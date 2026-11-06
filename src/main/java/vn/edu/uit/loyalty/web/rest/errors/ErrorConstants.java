@@ -45,5 +45,11 @@ public final class ErrorConstants {
     public static final String VOUCHER_ALREADY_APPLIED = "VOUCHER_ALREADY_APPLIED";
     public static final String NO_VOUCHER_APPLIED = "NO_VOUCHER_APPLIED";
 
+    // ── Reward & Redemption ───────────────────────────────────────
+    public static final String IDEMPOTENCY_KEY_REQUIRED = "IDEMPOTENCY_KEY_REQUIRED";
+    public static final String REWARD_NOT_FOUND = "REWARD_NOT_FOUND";
+    public static final String INSUFFICIENT_POINTS = "INSUFFICIENT_POINTS";
+    public static final String OUT_OF_STOCK = "OUT_OF_STOCK";
+
     private ErrorConstants() {}
 }

@@ -814,9 +814,7 @@ All POS endpoints require role `CASHIER`. Every `/invoices/{id}...` endpoint ver
 {
   "id": 2001,
   "status": "DRAFT",
-  "items": [
-    { "id": 9001, "productId": 101, "quantity": 2, "lineTotal": 100000 }
-  ],
+  "items": [{ "id": 9001, "productId": 101, "quantity": 2, "lineTotal": 100000 }],
   "grossTotal": 100000,
   "discountAmount": 0,
   "total": 100000,
@@ -1424,16 +1422,16 @@ All endpoints require `STORE_MANAGER` with an assigned `storeId`. Every `{id}` i
 
 **Request Body:**
 
-| Field              | Type    | Required | Description                                  |
-| ------------------ | ------- | -------- | -------------------------------------------- |
-| `name`             | string  | Yes      | Unique                                       |
-| `description`      | string  | No       | Marketing / display text                     |
-| `discountType`     | string  | Yes      | `PERCENT` or `FIXED`                         |
-| `discountValue`    | decimal | Yes      | > 0; for PERCENT at most 100                 |
-| `minInvoiceAmount` | decimal | No       | Defaults to 0 (no minimum)                   |
-| `pointsRequired`   | int     | Yes      | Positive                                     |
-| `stockQuantity`    | int     | Yes      | ≥ 0 initial stock                            |
-| `validityDays`     | int     | Yes      | Positive                                     |
+| Field              | Type    | Required | Description                  |
+| ------------------ | ------- | -------- | ---------------------------- |
+| `name`             | string  | Yes      | Unique                       |
+| `description`      | string  | No       | Marketing / display text     |
+| `discountType`     | string  | Yes      | `PERCENT` or `FIXED`         |
+| `discountValue`    | decimal | Yes      | > 0; for PERCENT at most 100 |
+| `minInvoiceAmount` | decimal | No       | Defaults to 0 (no minimum)   |
+| `pointsRequired`   | int     | Yes      | Positive                     |
+| `stockQuantity`    | int     | Yes      | ≥ 0 initial stock            |
+| `validityDays`     | int     | Yes      | Positive                     |
 
 **Success Response — `201 Created`:**
 
@@ -1676,9 +1674,7 @@ All endpoints require `STORE_MANAGER` with an assigned `storeId`. Every `{id}` i
     "totalInvoices": 1500,
     "averageOrderValue": 333333
   },
-  "series": [
-    { "period": "2026-10-01", "revenue": 15000000, "invoiceCount": 45 }
-  ],
+  "series": [{ "period": "2026-10-01", "revenue": 15000000, "invoiceCount": 45 }],
   "byStore": [
     {
       "storeId": 1,

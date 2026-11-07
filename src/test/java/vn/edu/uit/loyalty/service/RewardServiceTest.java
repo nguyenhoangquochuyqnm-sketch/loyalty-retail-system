@@ -49,11 +49,13 @@ import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStockRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RewardStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardStockResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -864,6 +866,80 @@ class RewardServiceTest {
                 assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
                 assertThat(rse.getReason()).isEqualTo(ErrorConstants.NEGATIVE_STOCK);
             });
+
+        verify(rewardRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateRewardStatus_success_deactivatesRewardAndInsertsAuditLog() {
+        Reward reward = Reward.builder().id(10L).name("50K Discount Voucher").status(RewardStatus.ACTIVE).build();
+        UserAccount actor = UserAccount.builder().id(1L).email("admin@loyalty.com").build();
+
+        UpdateRewardStatusRequestDTO request = new UpdateRewardStatusRequestDTO(RewardStatus.INACTIVE);
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userAccountRepository.findById(1L)).thenReturn(Optional.of(actor));
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(1L));
+
+        RewardStatusResponseDTO response = rewardService.updateRewardStatus(10L, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(10L);
+        assertThat(response.status()).isEqualTo(RewardStatus.INACTIVE);
+
+        ArgumentCaptor<Reward> rewardCaptor = ArgumentCaptor.forClass(Reward.class);
+        verify(rewardRepository).saveAndFlush(rewardCaptor.capture());
+        assertThat(rewardCaptor.getValue().getStatus()).isEqualTo(RewardStatus.INACTIVE);
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        AuditLog savedLog = auditCaptor.getValue();
+        assertThat(savedLog.getAction()).isEqualTo("REWARD_STATUS_UPDATED");
+        assertThat(savedLog.getEntityType()).isEqualTo("REWARD");
+        assertThat(savedLog.getEntityId()).isEqualTo(10L);
+        assertThat(savedLog.getOldValue()).isEqualTo("ACTIVE");
+        assertThat(savedLog.getNewValue()).isEqualTo("INACTIVE");
+        assertThat(savedLog.getActor()).isEqualTo(actor);
+        assertThat(savedLog.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void updateRewardStatus_success_activatesRewardAndInsertsAuditLog() {
+        Reward reward = Reward.builder().id(10L).name("50K Discount Voucher").status(RewardStatus.INACTIVE).build();
+
+        UpdateRewardStatusRequestDTO request = new UpdateRewardStatusRequestDTO(RewardStatus.ACTIVE);
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+
+        RewardStatusResponseDTO response = rewardService.updateRewardStatus(10L, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(10L);
+        assertThat(response.status()).isEqualTo(RewardStatus.ACTIVE);
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        AuditLog savedLog = auditCaptor.getValue();
+        assertThat(savedLog.getAction()).isEqualTo("REWARD_STATUS_UPDATED");
+        assertThat(savedLog.getEntityType()).isEqualTo("REWARD");
+        assertThat(savedLog.getEntityId()).isEqualTo(10L);
+        assertThat(savedLog.getOldValue()).isEqualTo("INACTIVE");
+        assertThat(savedLog.getNewValue()).isEqualTo("ACTIVE");
+        assertThat(savedLog.getActor()).isNull();
+    }
+
+    @Test
+    void updateRewardStatus_notFound_throwsException() {
+        UpdateRewardStatusRequestDTO request = new UpdateRewardStatusRequestDTO(RewardStatus.INACTIVE);
+        when(rewardRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> rewardService.updateRewardStatus(999L, request)).isInstanceOf(ResourceNotFoundException.class);
 
         verify(rewardRepository, never()).saveAndFlush(any());
         verifyNoInteractions(auditLogRepository);

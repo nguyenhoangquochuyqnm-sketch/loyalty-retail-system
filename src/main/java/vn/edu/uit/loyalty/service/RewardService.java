@@ -37,11 +37,13 @@ import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStockRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RewardStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardStockResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -291,5 +293,33 @@ public class RewardService {
         this.auditLogRepository.save(auditLog);
 
         return new RewardStockResponseDTO(saved.getId(), saved.getStockQuantity(), previousQuantity, saved.getVersion());
+    }
+
+    @Transactional
+    public RewardStatusResponseDTO updateRewardStatus(Long id, UpdateRewardStatusRequestDTO request) {
+        LOG.debug("Request to update Reward status : {}, {}", id, request);
+
+        Reward reward = this.rewardRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Reward", id));
+
+        RewardStatus previousStatus = reward.getStatus();
+        reward.setStatus(request.status());
+
+        Reward saved = this.rewardRepository.saveAndFlush(reward);
+
+        UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("REWARD_STATUS_UPDATED")
+            .entityType("REWARD")
+            .entityId(reward.getId())
+            .oldValue(previousStatus.name())
+            .newValue(request.status() != null ? request.status().name() : null)
+            .createdAt(Instant.now())
+            .actor(actor)
+            .build();
+
+        this.auditLogRepository.save(auditLog);
+
+        return new RewardStatusResponseDTO(saved.getId(), saved.getStatus());
     }
 }

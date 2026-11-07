@@ -13,11 +13,13 @@ import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.RewardService;
 import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStockRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RewardStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardStockResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
@@ -53,6 +55,16 @@ public class RewardController {
     ) {
         LOG.debug("REST request to update Reward stock : {}, {}", id, request);
         return ResponseEntity.ok(rewardService.updateRewardStock(id, request));
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
+    public ResponseEntity<RewardStatusResponseDTO> updateRewardStatus(
+        @PathVariable("id") Long id,
+        @Valid @RequestBody UpdateRewardStatusRequestDTO request
+    ) {
+        LOG.debug("REST request to update Reward status : {}, {}", id, request);
+        return ResponseEntity.ok(rewardService.updateRewardStatus(id, request));
     }
 
     @GetMapping({ "", "/" })

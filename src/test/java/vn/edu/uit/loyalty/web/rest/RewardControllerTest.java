@@ -29,11 +29,13 @@ import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
 import vn.edu.uit.loyalty.service.RewardService;
 import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStockRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RewardStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardStockResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
@@ -791,6 +793,84 @@ class RewardControllerTest {
 
         mockMvc
             .perform(patch("/api/v1/rewards/10/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateRewardStatus_success_returns200() throws Exception {
+        String json = """
+        {
+          "status": "INACTIVE"
+        }
+        """;
+
+        RewardStatusResponseDTO responseDTO = new RewardStatusResponseDTO(10L, RewardStatus.INACTIVE);
+        when(rewardService.updateRewardStatus(eq(10L), any(UpdateRewardStatusRequestDTO.class))).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/status").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.status").value("INACTIVE"));
+    }
+
+    @Test
+    void updateRewardStatus_apiRewardsPath_returns200() throws Exception {
+        String json = """
+        {
+          "status": "ACTIVE"
+        }
+        """;
+
+        RewardStatusResponseDTO responseDTO = new RewardStatusResponseDTO(10L, RewardStatus.ACTIVE);
+        when(rewardService.updateRewardStatus(eq(10L), any(UpdateRewardStatusRequestDTO.class))).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(patch("/api/rewards/10/status").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void updateRewardStatus_notFound_returns404() throws Exception {
+        String json = """
+        {
+          "status": "INACTIVE"
+        }
+        """;
+
+        when(rewardService.updateRewardStatus(eq(999L), any(UpdateRewardStatusRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("Reward", 999L)
+        );
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/999/status").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateRewardStatus_missingStatus_returnsBadRequest() throws Exception {
+        String json = "{}";
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/status").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateRewardStatus_invalidStatus_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "status": "INVALID_STATUS"
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/status").contentType(MediaType.APPLICATION_JSON).content(json))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }

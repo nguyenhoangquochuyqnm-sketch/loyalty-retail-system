@@ -944,4 +944,59 @@ class RewardServiceTest {
         verify(rewardRepository, never()).saveAndFlush(any());
         verifyNoInteractions(auditLogRepository);
     }
+
+    @Test
+    void deleteReward_success_deletesAndInsertsAuditLog() {
+        Reward reward = Reward.builder().id(10L).name("50K Discount Voucher").status(RewardStatus.ACTIVE).build();
+        UserAccount actor = UserAccount.builder().id(1L).email("admin@loyalty.com").build();
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+        when(voucherRepository.existsByRewardId(10L)).thenReturn(false);
+        when(userAccountRepository.findById(1L)).thenReturn(Optional.of(actor));
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(1L));
+
+        rewardService.deleteReward(10L);
+
+        verify(rewardRepository).delete(reward);
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        AuditLog savedLog = auditCaptor.getValue();
+        assertThat(savedLog.getAction()).isEqualTo("REWARD_DELETED");
+        assertThat(savedLog.getEntityType()).isEqualTo("REWARD");
+        assertThat(savedLog.getEntityId()).isEqualTo(10L);
+        assertThat(savedLog.getOldValue()).isEqualTo("50K Discount Voucher");
+        assertThat(savedLog.getActor()).isEqualTo(actor);
+        assertThat(savedLog.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void deleteReward_hasRedemptionHistory_throwsConflict() {
+        Reward reward = Reward.builder().id(10L).name("50K Discount Voucher").status(RewardStatus.ACTIVE).build();
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+        when(voucherRepository.existsByRewardId(10L)).thenReturn(true);
+
+        assertThatThrownBy(() -> rewardService.deleteReward(10L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.HAS_REDEMPTION_HISTORY);
+            });
+
+        verify(rewardRepository, never()).delete(any(Reward.class));
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void deleteReward_notFound_throwsException() {
+        when(rewardRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> rewardService.deleteReward(999L)).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(voucherRepository, never()).existsByRewardId(any());
+        verify(rewardRepository, never()).delete(any(Reward.class));
+        verifyNoInteractions(auditLogRepository);
+    }
 }

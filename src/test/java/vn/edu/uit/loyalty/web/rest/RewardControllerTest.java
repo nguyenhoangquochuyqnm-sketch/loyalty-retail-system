@@ -1,6 +1,7 @@
 package vn.edu.uit.loyalty.web.rest;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -873,5 +874,38 @@ class RewardControllerTest {
             .perform(patch("/api/v1/rewards/10/status").contentType(MediaType.APPLICATION_JSON).content(json))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void deleteReward_success_returns204() throws Exception {
+        doNothing().when(rewardService).deleteReward(10L);
+
+        mockMvc.perform(delete("/api/v1/rewards/10")).andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/rewards/10")).andExpect(status().isNoContent());
+
+        verify(rewardService, times(2)).deleteReward(10L);
+    }
+
+    @Test
+    void deleteReward_hasRedemptionHistory_returns409() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_REDEMPTION_HISTORY))
+            .when(rewardService)
+            .deleteReward(10L);
+
+        mockMvc
+            .perform(delete("/api/v1/rewards/10"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("HAS_REDEMPTION_HISTORY"));
+    }
+
+    @Test
+    void deleteReward_notFound_returns404() throws Exception {
+        doThrow(new ResourceNotFoundException("Reward", 999L)).when(rewardService).deleteReward(999L);
+
+        mockMvc
+            .perform(delete("/api/v1/rewards/999"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 }

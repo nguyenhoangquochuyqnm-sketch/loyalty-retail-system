@@ -53,6 +53,7 @@ public final class ErrorConstants {
     public static final String DUPLICATE_NAME = "DUPLICATE_NAME";
     public static final String VERSION_CONFLICT = "VERSION_CONFLICT";
     public static final String NEGATIVE_STOCK = "NEGATIVE_STOCK";
+    public static final String HAS_REDEMPTION_HISTORY = "HAS_REDEMPTION_HISTORY";
 
     private ErrorConstants() {}
 }

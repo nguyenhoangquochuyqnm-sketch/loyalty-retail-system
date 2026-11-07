@@ -67,6 +67,14 @@ public class RewardController {
         return ResponseEntity.ok(rewardService.updateRewardStatus(id, request));
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
+    public ResponseEntity<Void> deleteReward(@PathVariable("id") Long id) {
+        LOG.debug("REST request to delete Reward : {}", id);
+        rewardService.deleteReward(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping({ "", "/" })
     @PreAuthorize("hasAnyAuthority(\"" + AuthoritiesConstants.ADMIN + "\", \"" + AuthoritiesConstants.CUSTOMER + "\")")
     public ResponseEntity<PageResponseDTO<RewardResponseDTO>> getAllRewards(

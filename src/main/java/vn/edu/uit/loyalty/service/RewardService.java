@@ -322,4 +322,30 @@ public class RewardService {
 
         return new RewardStatusResponseDTO(saved.getId(), saved.getStatus());
     }
+
+    @Transactional
+    public void deleteReward(Long id) {
+        LOG.debug("Request to delete Reward : {}", id);
+
+        Reward reward = this.rewardRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Reward", id));
+
+        if (this.voucherRepository.existsByRewardId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_REDEMPTION_HISTORY);
+        }
+
+        UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("REWARD_DELETED")
+            .entityType("REWARD")
+            .entityId(reward.getId())
+            .oldValue(reward.getName())
+            .createdAt(Instant.now())
+            .actor(actor)
+            .build();
+
+        this.auditLogRepository.save(auditLog);
+
+        this.rewardRepository.delete(reward);
+    }
 }

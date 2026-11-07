@@ -23,6 +23,8 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long>, JpaSpec
 
     Optional<Voucher> findByCode(UUID code);
 
+    boolean existsByRewardId(Long rewardId);
+
     @Modifying(clearAutomatically = true)
     @Query(
         value = """

@@ -19,34 +19,44 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.IdempotencyKey;
 import vn.edu.uit.loyalty.domain.Member;
 import vn.edu.uit.loyalty.domain.Reward;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.Voucher;
 import vn.edu.uit.loyalty.domain.Wallet;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.IdempotencyKeyRepository;
 import vn.edu.uit.loyalty.repository.RewardRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStockRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RewardStockResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class RewardServiceTest {
@@ -65,6 +75,12 @@ class RewardServiceTest {
 
     @Mock
     private LedgerService ledgerService;
+
+    @Mock
+    private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private AuditLogRepository auditLogRepository;
 
     @InjectMocks
     private RewardService rewardService;
@@ -530,5 +546,326 @@ class RewardServiceTest {
                 assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
                 assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
             });
+    }
+
+    // â”€â”€ Update Reward (10.2 PUT /rewards/{id}) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+    @Test
+    void updateReward_success() {
+        Reward existing = Reward.builder()
+            .id(10L)
+            .name("Old Name")
+            .description("Old Desc")
+            .discountType(DiscountType.FIXED)
+            .discountValue(BigDecimal.valueOf(20000))
+            .minInvoiceAmount(BigDecimal.valueOf(100000))
+            .pointsRequired(50)
+            .stockQuantity(100)
+            .validityDays(30)
+            .status(RewardStatus.ACTIVE)
+            .version(2L)
+            .build();
+
+        UpdateRewardRequestDTO request = new UpdateRewardRequestDTO(
+            "New Name",
+            "New Desc",
+            DiscountType.PERCENT,
+            BigDecimal.valueOf(15),
+            BigDecimal.valueOf(150000),
+            75,
+            60,
+            2L
+        );
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(existing));
+        when(rewardRepository.existsByNameIgnoreCaseAndIdNot("New Name", 10L)).thenReturn(false);
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenAnswer(invocation -> {
+            Reward r = invocation.getArgument(0);
+            r.setVersion(3L);
+            return r;
+        });
+
+        RewardResponseDTO result = rewardService.updateReward(10L, request);
+
+        assertThat(result).isNotNull();
+        assertThat(result.id()).isEqualTo(10L);
+        assertThat(result.name()).isEqualTo("New Name");
+        assertThat(result.description()).isEqualTo("New Desc");
+        assertThat(result.discountType()).isEqualTo(DiscountType.PERCENT);
+        assertThat(result.discountValue()).isEqualByComparingTo(BigDecimal.valueOf(15));
+        assertThat(result.minInvoiceAmount()).isEqualByComparingTo(BigDecimal.valueOf(150000));
+        assertThat(result.pointsRequired()).isEqualTo(75);
+        assertThat(result.stockQuantity()).isEqualTo(100);
+        assertThat(result.validityDays()).isEqualTo(60);
+        assertThat(result.version()).isEqualTo(3L);
+
+        verify(rewardRepository).saveAndFlush(existing);
+    }
+
+    @Test
+    void updateReward_notFound_throwsException() {
+        UpdateRewardRequestDTO request = new UpdateRewardRequestDTO(
+            "New Name",
+            "New Desc",
+            DiscountType.PERCENT,
+            BigDecimal.valueOf(15),
+            BigDecimal.valueOf(150000),
+            75,
+            60,
+            0L
+        );
+
+        when(rewardRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> rewardService.updateReward(999L, request)).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(rewardRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateReward_versionConflict_throwsException() {
+        Reward existing = Reward.builder().id(10L).name("Old Name").version(2L).build();
+
+        UpdateRewardRequestDTO request = new UpdateRewardRequestDTO(
+            "New Name",
+            null,
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.ZERO,
+            100,
+            90,
+            1L
+        );
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> rewardService.updateReward(10L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VERSION_CONFLICT);
+            });
+
+        verify(rewardRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateReward_duplicateName_throwsConflict() {
+        Reward existing = Reward.builder().id(10L).name("Old Name").version(1L).build();
+
+        UpdateRewardRequestDTO request = new UpdateRewardRequestDTO(
+            "Existing Duplicate Name",
+            null,
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.ZERO,
+            100,
+            90,
+            1L
+        );
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(existing));
+        when(rewardRepository.existsByNameIgnoreCaseAndIdNot("Existing Duplicate Name", 10L)).thenReturn(true);
+
+        assertThatThrownBy(() -> rewardService.updateReward(10L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
+            });
+
+        verify(rewardRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateReward_concurrencyFailure_throwsVersionConflict() {
+        Reward existing = Reward.builder().id(10L).name("Old Name").version(1L).build();
+
+        UpdateRewardRequestDTO request = new UpdateRewardRequestDTO(
+            "New Name",
+            null,
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.ZERO,
+            100,
+            90,
+            1L
+        );
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(existing));
+        when(rewardRepository.existsByNameIgnoreCaseAndIdNot("New Name", 10L)).thenReturn(false);
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenThrow(new ConcurrencyFailureException("Optimistic lock failed"));
+
+        assertThatThrownBy(() -> rewardService.updateReward(10L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VERSION_CONFLICT);
+            });
+    }
+
+    @Test
+    void updateReward_dataIntegrityViolation_throwsDuplicateName() {
+        Reward existing = Reward.builder().id(10L).name("Old Name").version(1L).build();
+
+        UpdateRewardRequestDTO request = new UpdateRewardRequestDTO(
+            "New Name",
+            null,
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.ZERO,
+            100,
+            90,
+            1L
+        );
+
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(existing));
+        when(rewardRepository.existsByNameIgnoreCaseAndIdNot("New Name", 10L)).thenReturn(false);
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenThrow(
+            new org.springframework.dao.DataIntegrityViolationException("Unique constraint")
+        );
+
+        assertThatThrownBy(() -> rewardService.updateReward(10L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
+            });
+    }
+
+    // â”€â”€ Update Reward Stock (10.3 PATCH /rewards/{id}/stock) â”€â”€â”€â”€â”€â”€â”€â”€
+
+    @Test
+    void updateRewardStock_positiveDelta_success_insertsAuditLog() {
+        Reward reward = Reward.builder().id(10L).stockQuantity(50).version(7L).build();
+
+        UpdateRewardStockRequestDTO request = new UpdateRewardStockRequestDTO(25, "Restock", 7L);
+
+        UserAccount adminUser = new UserAccount();
+        adminUser.setId(1L);
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(1L));
+        when(userAccountRepository.findById(1L)).thenReturn(Optional.of(adminUser));
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenAnswer(invocation -> {
+            Reward r = invocation.getArgument(0);
+            r.setVersion(8L);
+            return r;
+        });
+
+        RewardStockResponseDTO response = rewardService.updateRewardStock(10L, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(10L);
+        assertThat(response.stockQuantity()).isEqualTo(75);
+        assertThat(response.previousQuantity()).isEqualTo(50);
+        assertThat(response.version()).isEqualTo(8L);
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        AuditLog savedLog = auditCaptor.getValue();
+        assertThat(savedLog.getAction()).isEqualTo("REWARD_STOCK_UPDATED");
+        assertThat(savedLog.getEntityType()).isEqualTo("REWARD");
+        assertThat(savedLog.getEntityId()).isEqualTo(10L);
+        assertThat(savedLog.getOldValue()).isEqualTo("50");
+        assertThat(savedLog.getNewValue()).isEqualTo("75");
+        assertThat(savedLog.getReason()).isEqualTo("Restock");
+        assertThat(savedLog.getActor()).isEqualTo(adminUser);
+        assertThat(savedLog.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void updateRewardStock_negativeDelta_success() {
+        Reward reward = Reward.builder().id(10L).stockQuantity(50).version(3L).build();
+
+        UpdateRewardStockRequestDTO request = new UpdateRewardStockRequestDTO(-20, "Damaged stock", 3L);
+
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenAnswer(invocation -> {
+            Reward r = invocation.getArgument(0);
+            r.setVersion(4L);
+            return r;
+        });
+
+        RewardStockResponseDTO response = rewardService.updateRewardStock(10L, request);
+
+        assertThat(response.stockQuantity()).isEqualTo(30);
+        assertThat(response.previousQuantity()).isEqualTo(50);
+        assertThat(response.version()).isEqualTo(4L);
+
+        verify(auditLogRepository).save(any(AuditLog.class));
+    }
+
+    @Test
+    void updateRewardStock_notFound_throwsException() {
+        UpdateRewardStockRequestDTO request = new UpdateRewardStockRequestDTO(10, "Restock", 1L);
+        when(rewardRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> rewardService.updateRewardStock(999L, request)).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(rewardRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateRewardStock_versionConflict_throwsException() {
+        Reward reward = Reward.builder().id(10L).stockQuantity(50).version(7L).build();
+
+        UpdateRewardStockRequestDTO request = new UpdateRewardStockRequestDTO(10, "Restock", 5L);
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+
+        assertThatThrownBy(() -> rewardService.updateRewardStock(10L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VERSION_CONFLICT);
+            });
+
+        verify(rewardRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateRewardStock_concurrencyFailure_throwsVersionConflict() {
+        Reward reward = Reward.builder().id(10L).stockQuantity(50).version(7L).build();
+
+        UpdateRewardStockRequestDTO request = new UpdateRewardStockRequestDTO(10, "Restock", 7L);
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenThrow(new ConcurrencyFailureException("Concurrent update"));
+
+        assertThatThrownBy(() -> rewardService.updateRewardStock(10L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VERSION_CONFLICT);
+            });
+
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateRewardStock_negativeStock_throwsConflict() {
+        Reward reward = Reward.builder().id(10L).stockQuantity(50).version(7L).build();
+
+        UpdateRewardStockRequestDTO request = new UpdateRewardStockRequestDTO(-60, "Write-off", 7L);
+        when(rewardRepository.findById(10L)).thenReturn(Optional.of(reward));
+
+        assertThatThrownBy(() -> rewardService.updateRewardStock(10L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.NEGATIVE_STOCK);
+            });
+
+        verify(rewardRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
     }
 }

@@ -12,10 +12,13 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.RewardService;
 import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStockRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RewardStockResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @RestController
@@ -33,6 +36,23 @@ public class RewardController {
         LOG.debug("REST request to create Reward : {}", request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(rewardService.createReward(request));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
+    public ResponseEntity<RewardResponseDTO> updateReward(@PathVariable("id") Long id, @Valid @RequestBody UpdateRewardRequestDTO request) {
+        LOG.debug("REST request to update Reward : {}, {}", id, request);
+        return ResponseEntity.ok(rewardService.updateReward(id, request));
+    }
+
+    @PatchMapping("/{id}/stock")
+    @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
+    public ResponseEntity<RewardStockResponseDTO> updateRewardStock(
+        @PathVariable("id") Long id,
+        @Valid @RequestBody UpdateRewardStockRequestDTO request
+    ) {
+        LOG.debug("REST request to update Reward stock : {}, {}", id, request);
+        return ResponseEntity.ok(rewardService.updateRewardStock(id, request));
     }
 
     @GetMapping({ "", "/" })

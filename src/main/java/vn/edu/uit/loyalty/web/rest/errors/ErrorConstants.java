@@ -51,6 +51,8 @@ public final class ErrorConstants {
     public static final String INSUFFICIENT_POINTS = "INSUFFICIENT_POINTS";
     public static final String OUT_OF_STOCK = "OUT_OF_STOCK";
     public static final String DUPLICATE_NAME = "DUPLICATE_NAME";
+    public static final String VERSION_CONFLICT = "VERSION_CONFLICT";
+    public static final String NEGATIVE_STOCK = "NEGATIVE_STOCK";
 
     private ErrorConstants() {}
 }

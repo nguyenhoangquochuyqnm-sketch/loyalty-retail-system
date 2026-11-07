@@ -209,6 +209,8 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.INSUFFICIENT_POINTS -> "Insufficient points balance";
                 case ErrorConstants.OUT_OF_STOCK -> "Reward is out of stock";
                 case ErrorConstants.DUPLICATE_NAME -> "Reward name already exists";
+                case ErrorConstants.VERSION_CONFLICT -> "Record version conflict, please reload";
+                case ErrorConstants.NEGATIVE_STOCK -> "Stock quantity cannot be negative";
                 case ErrorConstants.VALIDATION_ERROR -> "Validation error";
                 default -> rse.getReason();
             };

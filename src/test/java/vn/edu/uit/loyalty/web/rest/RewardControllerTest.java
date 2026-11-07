@@ -2,7 +2,9 @@ package vn.edu.uit.loyalty.web.rest;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -26,12 +28,16 @@ import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
 import vn.edu.uit.loyalty.service.RewardService;
 import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateRewardStockRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.RewardStockResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class RewardControllerTest {
@@ -468,5 +474,324 @@ class RewardControllerTest {
             .andExpect(jsonPath("$.name").value("Default Min Invoice Voucher"))
             .andExpect(jsonPath("$.description").value("50,000 VND off on orders from 200,000 VND"))
             .andExpect(jsonPath("$.minInvoiceAmount").value(0));
+    }
+
+    // ── Update Reward (10.2 PUT /rewards/{id}) ─────────────────────
+
+    @Test
+    void updateReward_success_returns200() throws Exception {
+        String json = """
+        {
+          "name": "Updated Voucher",
+          "description": "Updated Description",
+          "discountType": "FIXED",
+          "discountValue": 60000,
+          "minInvoiceAmount": 250000,
+          "pointsRequired": 120,
+          "validityDays": 60,
+          "version": 1
+        }
+        """;
+
+        RewardResponseDTO responseDTO = new RewardResponseDTO(
+            10L,
+            "Updated Voucher",
+            "Updated Description",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(60000),
+            BigDecimal.valueOf(250000),
+            120,
+            50,
+            60,
+            RewardStatus.ACTIVE,
+            2L
+        );
+
+        when(rewardService.updateReward(eq(10L), any(UpdateRewardRequestDTO.class))).thenReturn(responseDTO);
+
+        // Test /api/v1/rewards/{id}
+        mockMvc
+            .perform(put("/api/v1/rewards/10").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.name").value("Updated Voucher"))
+            .andExpect(jsonPath("$.description").value("Updated Description"))
+            .andExpect(jsonPath("$.discountType").value("FIXED"))
+            .andExpect(jsonPath("$.discountValue").value(60000))
+            .andExpect(jsonPath("$.minInvoiceAmount").value(250000))
+            .andExpect(jsonPath("$.pointsRequired").value(120))
+            .andExpect(jsonPath("$.stockQuantity").value(50))
+            .andExpect(jsonPath("$.validityDays").value(60))
+            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.version").value(2));
+
+        // Test /api/rewards/{id}
+        mockMvc
+            .perform(put("/api/rewards/10").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(10));
+    }
+
+    @Test
+    void updateReward_notFound_returns404() throws Exception {
+        String json = """
+        {
+          "name": "Updated Voucher",
+          "discountType": "FIXED",
+          "discountValue": 60000,
+          "pointsRequired": 120,
+          "validityDays": 60,
+          "version": 1
+        }
+        """;
+
+        when(rewardService.updateReward(eq(999L), any(UpdateRewardRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("Reward", 999L)
+        );
+
+        mockMvc
+            .perform(put("/api/v1/rewards/999").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateReward_duplicateName_returns409() throws Exception {
+        String json = """
+        {
+          "name": "Duplicate Name",
+          "discountType": "FIXED",
+          "discountValue": 60000,
+          "pointsRequired": 120,
+          "validityDays": 60,
+          "version": 1
+        }
+        """;
+
+        when(rewardService.updateReward(eq(10L), any(UpdateRewardRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME)
+        );
+
+        mockMvc
+            .perform(put("/api/v1/rewards/10").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("DUPLICATE_NAME"));
+    }
+
+    @Test
+    void updateReward_versionConflict_returns409() throws Exception {
+        String json = """
+        {
+          "name": "Updated Voucher",
+          "discountType": "FIXED",
+          "discountValue": 60000,
+          "pointsRequired": 120,
+          "validityDays": 60,
+          "version": 1
+        }
+        """;
+
+        when(rewardService.updateReward(eq(10L), any(UpdateRewardRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT)
+        );
+
+        mockMvc
+            .perform(put("/api/v1/rewards/10").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("VERSION_CONFLICT"));
+    }
+
+    @Test
+    void updateReward_missingVersion_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "name": "Updated Voucher",
+          "discountType": "FIXED",
+          "discountValue": 60000,
+          "pointsRequired": 120,
+          "validityDays": 60
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/rewards/10").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateReward_percentDiscountOver100_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "name": "Over 100 Percent Voucher",
+          "discountType": "PERCENT",
+          "discountValue": 105,
+          "pointsRequired": 120,
+          "validityDays": 60,
+          "version": 1
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/rewards/10").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateReward_blankName_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "name": "   ",
+          "discountType": "FIXED",
+          "discountValue": 60000,
+          "pointsRequired": 120,
+          "validityDays": 60,
+          "version": 1
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/rewards/10").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    // ── Update Reward Stock (10.3 PATCH /rewards/{id}/stock) ────────
+
+    @Test
+    void updateRewardStock_success_returns200() throws Exception {
+        String json = """
+        {
+          "delta": 25,
+          "reason": "Restock",
+          "version": 7
+        }
+        """;
+
+        RewardStockResponseDTO responseDTO = new RewardStockResponseDTO(10L, 75, 50, 8L);
+        when(rewardService.updateRewardStock(eq(10L), any(UpdateRewardStockRequestDTO.class))).thenReturn(responseDTO);
+
+        // Test /api/v1/rewards/{id}/stock
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.stockQuantity").value(75))
+            .andExpect(jsonPath("$.previousQuantity").value(50))
+            .andExpect(jsonPath("$.version").value(8));
+
+        // Test /api/rewards/{id}/stock
+        mockMvc
+            .perform(patch("/api/rewards/10/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.stockQuantity").value(75));
+    }
+
+    @Test
+    void updateRewardStock_notFound_returns404() throws Exception {
+        String json = """
+        {
+          "delta": 10,
+          "reason": "Restock",
+          "version": 1
+        }
+        """;
+
+        when(rewardService.updateRewardStock(eq(999L), any(UpdateRewardStockRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("Reward", 999L)
+        );
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/999/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateRewardStock_versionConflict_returns409() throws Exception {
+        String json = """
+        {
+          "delta": 10,
+          "reason": "Restock",
+          "version": 5
+        }
+        """;
+
+        when(rewardService.updateRewardStock(eq(10L), any(UpdateRewardStockRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT)
+        );
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("VERSION_CONFLICT"));
+    }
+
+    @Test
+    void updateRewardStock_negativeStock_returns409() throws Exception {
+        String json = """
+        {
+          "delta": -60,
+          "reason": "Damaged items",
+          "version": 7
+        }
+        """;
+
+        when(rewardService.updateRewardStock(eq(10L), any(UpdateRewardStockRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.NEGATIVE_STOCK)
+        );
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("NEGATIVE_STOCK"));
+    }
+
+    @Test
+    void updateRewardStock_missingDelta_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "reason": "Restock",
+          "version": 7
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateRewardStock_blankReason_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "delta": 10,
+          "reason": "   ",
+          "version": 7
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateRewardStock_missingVersion_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "delta": 10,
+          "reason": "Restock"
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/rewards/10/stock").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 }

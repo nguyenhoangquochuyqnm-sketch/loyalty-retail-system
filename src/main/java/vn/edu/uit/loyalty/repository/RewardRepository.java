@@ -22,4 +22,6 @@ public interface RewardRepository extends JpaRepository<Reward, Long>, JpaSpecif
     Optional<Reward> findForUpdateByIdAndStatus(@Param("id") Long id, @Param("status") RewardStatus status);
 
     boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 }

@@ -134,7 +134,9 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
         // Validation errors
         if (
-            ex instanceof MethodArgumentNotValidException || ex instanceof ConstraintViolationException
+            ex instanceof MethodArgumentNotValidException ||
+            ex instanceof ConstraintViolationException ||
+            ex instanceof HttpMessageConversionException
         ) return ErrorConstants.VALIDATION_ERROR;
         if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ErrorConstants.INVALID_TOKEN;
 
@@ -206,6 +208,8 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.REWARD_NOT_FOUND -> "Reward not found or inactive";
                 case ErrorConstants.INSUFFICIENT_POINTS -> "Insufficient points balance";
                 case ErrorConstants.OUT_OF_STOCK -> "Reward is out of stock";
+                case ErrorConstants.DUPLICATE_NAME -> "Reward name already exists";
+                case ErrorConstants.VALIDATION_ERROR -> "Validation error";
                 default -> rse.getReason();
             };
         }
@@ -282,7 +286,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         if (ex instanceof ConcurrencyFailureException) return HttpStatus.CONFLICT;
         if (ex instanceof BadCredentialsException) return HttpStatus.UNAUTHORIZED;
         if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return HttpStatus.UNAUTHORIZED;
-        if (ex instanceof ConstraintViolationException) return HttpStatus.BAD_REQUEST;
+        if (ex instanceof ConstraintViolationException || ex instanceof HttpMessageConversionException) return HttpStatus.BAD_REQUEST;
         if (ex instanceof ResourceNotFoundException) return HttpStatus.NOT_FOUND;
 
         // Check @ResponseStatus annotation on the exception class

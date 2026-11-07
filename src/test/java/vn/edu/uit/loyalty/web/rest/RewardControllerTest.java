@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -16,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -23,10 +25,12 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
 import vn.edu.uit.loyalty.service.RewardService;
+import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RewardResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,12 +43,14 @@ class RewardControllerTest {
     private RewardController rewardController;
 
     private MockMvc mockMvc;
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(rewardController)
             .setControllerAdvice(new ExceptionTranslator(new MockEnvironment()))
             .build();
+        objectMapper = new ObjectMapper();
     }
 
     @Test
@@ -52,6 +58,7 @@ class RewardControllerTest {
         RewardResponseDTO rewardDTO = new RewardResponseDTO(
             10L,
             "50K Discount Voucher",
+            "50,000 VND off on orders from 200,000 VND",
             DiscountType.FIXED,
             BigDecimal.valueOf(50000),
             BigDecimal.valueOf(200000),
@@ -71,6 +78,7 @@ class RewardControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[0].id").value(10))
             .andExpect(jsonPath("$.data[0].name").value("50K Discount Voucher"))
+            .andExpect(jsonPath("$.data[0].description").value("50,000 VND off on orders from 200,000 VND"))
             .andExpect(jsonPath("$.data[0].discountType").value("FIXED"))
             .andExpect(jsonPath("$.data[0].discountValue").value(50000))
             .andExpect(jsonPath("$.data[0].minInvoiceAmount").value(200000))
@@ -97,6 +105,7 @@ class RewardControllerTest {
         RewardResponseDTO rewardDTO = new RewardResponseDTO(
             10L,
             "50K Discount Voucher",
+            "50,000 VND off on orders from 200,000 VND",
             DiscountType.FIXED,
             BigDecimal.valueOf(50000),
             BigDecimal.valueOf(200000),
@@ -114,6 +123,7 @@ class RewardControllerTest {
             .perform(get("/api/v1/rewards").param("status", "ACTIVE"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[0].id").value(10))
+            .andExpect(jsonPath("$.data[0].description").value("50,000 VND off on orders from 200,000 VND"))
             .andExpect(jsonPath("$.data[0].version").value(7))
             .andExpect(jsonPath("$.pagination.page").value(1));
     }
@@ -145,6 +155,7 @@ class RewardControllerTest {
         RewardResponseDTO rewardDTO = new RewardResponseDTO(
             11L,
             "10% Beverage Discount",
+            null,
             DiscountType.PERCENT,
             BigDecimal.valueOf(10),
             BigDecimal.ZERO,
@@ -233,5 +244,229 @@ class RewardControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("IDEMPOTENCY_KEY_REQUIRED"))
             .andExpect(jsonPath("$.error.message").value("Idempotency-Key header is required"));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // 10.1 POST /rewards Tests
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void createReward_success_returnsCreated() throws Exception {
+        CreateRewardRequestDTO request = new CreateRewardRequestDTO(
+            "50K Discount Voucher",
+            "50,000 VND off on orders from 200,000 VND",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(200000),
+            100,
+            50,
+            90
+        );
+
+        RewardResponseDTO responseDTO = new RewardResponseDTO(
+            11L,
+            "50K Discount Voucher",
+            "50,000 VND off on orders from 200,000 VND",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(200000),
+            100,
+            50,
+            90,
+            RewardStatus.ACTIVE,
+            0L
+        );
+
+        when(rewardService.createReward(any(CreateRewardRequestDTO.class))).thenReturn(responseDTO);
+
+        // Test /api/v1/rewards
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(11))
+            .andExpect(jsonPath("$.name").value("50K Discount Voucher"))
+            .andExpect(jsonPath("$.description").value("50,000 VND off on orders from 200,000 VND"))
+            .andExpect(jsonPath("$.discountType").value("FIXED"))
+            .andExpect(jsonPath("$.discountValue").value(50000))
+            .andExpect(jsonPath("$.minInvoiceAmount").value(200000))
+            .andExpect(jsonPath("$.pointsRequired").value(100))
+            .andExpect(jsonPath("$.stockQuantity").value(50))
+            .andExpect(jsonPath("$.validityDays").value(90))
+            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.version").value(0));
+
+        // Test /api/rewards
+        mockMvc
+            .perform(post("/api/rewards").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(11))
+            .andExpect(jsonPath("$.name").value("50K Discount Voucher"))
+            .andExpect(jsonPath("$.description").value("50,000 VND off on orders from 200,000 VND"));
+    }
+
+    @Test
+    void createReward_duplicateName_returnsConflict() throws Exception {
+        CreateRewardRequestDTO request = new CreateRewardRequestDTO(
+            "50K Discount Voucher",
+            "50,000 VND off on orders from 200,000 VND",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(200000),
+            100,
+            50,
+            90
+        );
+
+        when(rewardService.createReward(any(CreateRewardRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME)
+        );
+
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("DUPLICATE_NAME"))
+            .andExpect(jsonPath("$.error.message").value("Reward name already exists"));
+    }
+
+    @Test
+    void createReward_missingRequiredFields_returnsBadRequest() throws Exception {
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void createReward_percentDiscountExceeds100_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "name": "Invalid Percent Voucher",
+          "discountType": "PERCENT",
+          "discountValue": 101,
+          "pointsRequired": 100,
+          "stockQuantity": 50,
+          "validityDays": 90
+        }
+        """;
+
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void createReward_negativeStock_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "name": "Negative Stock Voucher",
+          "discountType": "FIXED",
+          "discountValue": 50000,
+          "pointsRequired": 100,
+          "stockQuantity": -1,
+          "validityDays": 90
+        }
+        """;
+
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void createReward_zeroPoints_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "name": "Zero Points Voucher",
+          "discountType": "FIXED",
+          "discountValue": 50000,
+          "pointsRequired": 0,
+          "stockQuantity": 10,
+          "validityDays": 90
+        }
+        """;
+
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void createReward_zeroValidityDays_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "name": "Zero Validity Voucher",
+          "discountType": "FIXED",
+          "discountValue": 50000,
+          "pointsRequired": 100,
+          "stockQuantity": 10,
+          "validityDays": 0
+        }
+        """;
+
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void createReward_zeroOrNegativeDiscountValue_returnsBadRequest() throws Exception {
+        String json = """
+        {
+          "name": "Zero Discount Voucher",
+          "discountType": "FIXED",
+          "discountValue": 0,
+          "pointsRequired": 100,
+          "stockQuantity": 10,
+          "validityDays": 30
+        }
+        """;
+
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void createReward_omittedMinInvoiceAmount_defaultsToZero() throws Exception {
+        String json = """
+        {
+          "name": "Default Min Invoice Voucher",
+          "description": "50,000 VND off on orders from 200,000 VND",
+          "discountType": "FIXED",
+          "discountValue": 50000,
+          "pointsRequired": 100,
+          "stockQuantity": 50,
+          "validityDays": 90
+        }
+        """;
+
+        RewardResponseDTO responseDTO = new RewardResponseDTO(
+            15L,
+            "Default Min Invoice Voucher",
+            "50,000 VND off on orders from 200,000 VND",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.ZERO,
+            100,
+            50,
+            90,
+            RewardStatus.ACTIVE,
+            0L
+        );
+
+        when(rewardService.createReward(any(CreateRewardRequestDTO.class))).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(post("/api/v1/rewards").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(15))
+            .andExpect(jsonPath("$.name").value("Default Min Invoice Voucher"))
+            .andExpect(jsonPath("$.description").value("50,000 VND off on orders from 200,000 VND"))
+            .andExpect(jsonPath("$.minInvoiceAmount").value(0));
     }
 }

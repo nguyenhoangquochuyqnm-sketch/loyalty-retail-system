@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +30,7 @@ import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
@@ -172,5 +174,33 @@ public class RewardService {
         this.idempotencyKeyRepository.save(newKey);
 
         return new RedeemResult(response, false);
+    }
+
+    @Transactional
+    public RewardResponseDTO createReward(CreateRewardRequestDTO request) {
+        LOG.debug("Request to create Reward : {}", request);
+
+        if (request.name() != null && rewardRepository.existsByNameIgnoreCase(request.name())) throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            ErrorConstants.DUPLICATE_NAME
+        );
+
+        Reward reward = Reward.builder()
+            .name(request.name())
+            .description(request.description())
+            .discountType(request.discountType())
+            .discountValue(request.discountValue())
+            .minInvoiceAmount(request.minInvoiceAmount())
+            .pointsRequired(request.pointsRequired())
+            .stockQuantity(request.stockQuantity())
+            .validityDays(request.validityDays())
+            .status(RewardStatus.ACTIVE)
+            .build();
+
+        try {
+            return RewardResponseDTO.fromEntity(this.rewardRepository.saveAndFlush(reward), true);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME);
+        }
     }
 }

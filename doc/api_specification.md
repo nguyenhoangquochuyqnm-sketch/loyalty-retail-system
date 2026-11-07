@@ -606,6 +606,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
     {
       "id": 10,
       "name": "50K Discount Voucher",
+      "description": "50,000 VND off on orders from 200,000 VND",
       "discountType": "FIXED",
       "discountValue": 50000,
       "minInvoiceAmount": 200000,
@@ -1423,15 +1424,16 @@ All endpoints require `STORE_MANAGER` with an assigned `storeId`. Every `{id}` i
 
 **Request Body:**
 
-| Field              | Type    | Required | Description                  |
-| ------------------ | ------- | -------- | ---------------------------- |
-| `name`             | string  | Yes      | Unique                       |
-| `discountType`     | string  | Yes      | `PERCENT` or `FIXED`         |
-| `discountValue`    | decimal | Yes      | > 0; for PERCENT at most 100 |
-| `minInvoiceAmount` | decimal | No       | Defaults to 0 (no minimum)   |
-| `pointsRequired`   | int     | Yes      | Positive                     |
-| `stockQuantity`    | int     | Yes      | ≥ 0 initial stock            |
-| `validityDays`     | int     | Yes      | Positive                     |
+| Field              | Type    | Required | Description                                  |
+| ------------------ | ------- | -------- | -------------------------------------------- |
+| `name`             | string  | Yes      | Unique                                       |
+| `description`      | string  | No       | Marketing / display text                     |
+| `discountType`     | string  | Yes      | `PERCENT` or `FIXED`                         |
+| `discountValue`    | decimal | Yes      | > 0; for PERCENT at most 100                 |
+| `minInvoiceAmount` | decimal | No       | Defaults to 0 (no minimum)                   |
+| `pointsRequired`   | int     | Yes      | Positive                                     |
+| `stockQuantity`    | int     | Yes      | ≥ 0 initial stock                            |
+| `validityDays`     | int     | Yes      | Positive                                     |
 
 **Success Response — `201 Created`:**
 
@@ -1439,6 +1441,7 @@ All endpoints require `STORE_MANAGER` with an assigned `storeId`. Every `{id}` i
 {
   "id": 11,
   "name": "50K Discount Voucher",
+  "description": "50,000 VND off on orders from 200,000 VND",
   "discountType": "FIXED",
   "discountValue": 50000,
   "minInvoiceAmount": 200000,

@@ -11,6 +11,7 @@ import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
 public record RewardResponseDTO(
     Long id,
     String name,
+    String description,
     DiscountType discountType,
     BigDecimal discountValue,
     BigDecimal minInvoiceAmount,
@@ -27,6 +28,7 @@ public record RewardResponseDTO(
         return new RewardResponseDTO(
             reward.getId(),
             reward.getName(),
+            reward.getDescription(),
             reward.getDiscountType(),
             reward.getDiscountValue() != null ? reward.getDiscountValue() : BigDecimal.ZERO,
             reward.getMinInvoiceAmount() != null ? reward.getMinInvoiceAmount() : BigDecimal.ZERO,

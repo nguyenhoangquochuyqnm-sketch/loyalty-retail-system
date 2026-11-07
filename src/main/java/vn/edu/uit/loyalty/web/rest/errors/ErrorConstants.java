@@ -50,6 +50,7 @@ public final class ErrorConstants {
     public static final String REWARD_NOT_FOUND = "REWARD_NOT_FOUND";
     public static final String INSUFFICIENT_POINTS = "INSUFFICIENT_POINTS";
     public static final String OUT_OF_STOCK = "OUT_OF_STOCK";
+    public static final String DUPLICATE_NAME = "DUPLICATE_NAME";
 
     private ErrorConstants() {}
 }

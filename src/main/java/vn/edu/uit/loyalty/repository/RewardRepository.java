@@ -20,4 +20,6 @@ public interface RewardRepository extends JpaRepository<Reward, Long>, JpaSpecif
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Reward r WHERE r.id = :id AND r.status = :status")
     Optional<Reward> findForUpdateByIdAndStatus(@Param("id") Long id, @Param("status") RewardStatus status);
+
+    boolean existsByNameIgnoreCase(String name);
 }

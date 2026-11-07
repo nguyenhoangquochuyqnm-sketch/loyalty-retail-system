@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -40,6 +41,7 @@ import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
@@ -86,6 +88,7 @@ class RewardServiceTest {
         Reward reward = Reward.builder()
             .id(10L)
             .name("50K Discount Voucher")
+            .description("50,000 VND off on orders from 200,000 VND")
             .discountType(DiscountType.FIXED)
             .discountValue(new BigDecimal("50000.00"))
             .minInvoiceAmount(new BigDecimal("200000.00"))
@@ -106,6 +109,7 @@ class RewardServiceTest {
         RewardResponseDTO item = response.data().get(0);
         assertThat(item.id()).isEqualTo(10L);
         assertThat(item.name()).isEqualTo("50K Discount Voucher");
+        assertThat(item.description()).isEqualTo("50,000 VND off on orders from 200,000 VND");
         assertThat(item.discountType()).isEqualTo(DiscountType.FIXED);
         assertThat(item.discountValue()).isEqualByComparingTo(BigDecimal.valueOf(50000));
         assertThat(item.minInvoiceAmount()).isEqualByComparingTo(BigDecimal.valueOf(200000));
@@ -396,6 +400,135 @@ class RewardServiceTest {
                 ResponseStatusException rse = (ResponseStatusException) ex;
                 assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
                 assertThat(rse.getReason()).isEqualTo(ErrorConstants.UNAUTHORIZED);
+            });
+    }
+
+    @Test
+    void createReward_success_fixedDiscount() {
+        CreateRewardRequestDTO request = new CreateRewardRequestDTO(
+            "50K Discount Voucher",
+            "50,000 VND off on orders from 200,000 VND",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(200000),
+            100,
+            50,
+            90
+        );
+
+        when(rewardRepository.existsByNameIgnoreCase("50K Discount Voucher")).thenReturn(false);
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenAnswer(invocation -> {
+            Reward reward = invocation.getArgument(0);
+            reward.setId(11L);
+            reward.setVersion(0L);
+            return reward;
+        });
+
+        RewardResponseDTO result = rewardService.createReward(request);
+
+        assertThat(result).isNotNull();
+        assertThat(result.id()).isEqualTo(11L);
+        assertThat(result.name()).isEqualTo("50K Discount Voucher");
+        assertThat(result.description()).isEqualTo("50,000 VND off on orders from 200,000 VND");
+        assertThat(result.discountType()).isEqualTo(DiscountType.FIXED);
+        assertThat(result.discountValue()).isEqualByComparingTo(BigDecimal.valueOf(50000));
+        assertThat(result.minInvoiceAmount()).isEqualByComparingTo(BigDecimal.valueOf(200000));
+        assertThat(result.pointsRequired()).isEqualTo(100);
+        assertThat(result.stockQuantity()).isEqualTo(50);
+        assertThat(result.validityDays()).isEqualTo(90);
+        assertThat(result.status()).isEqualTo(RewardStatus.ACTIVE);
+        assertThat(result.version()).isEqualTo(0L);
+
+        verify(rewardRepository).saveAndFlush(any(Reward.class));
+    }
+
+    @Test
+    void createReward_success_percentDiscount_withDefaultMinInvoiceAmount() {
+        CreateRewardRequestDTO request = new CreateRewardRequestDTO(
+            "10% Discount",
+            "10% off on all beverages",
+            DiscountType.PERCENT,
+            BigDecimal.valueOf(10),
+            null, // Defaults to 0
+            50,
+            100,
+            30
+        );
+
+        when(rewardRepository.existsByNameIgnoreCase("10% Discount")).thenReturn(false);
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenAnswer(invocation -> {
+            Reward reward = invocation.getArgument(0);
+            reward.setId(12L);
+            reward.setVersion(0L);
+            return reward;
+        });
+
+        RewardResponseDTO result = rewardService.createReward(request);
+
+        assertThat(result).isNotNull();
+        assertThat(result.id()).isEqualTo(12L);
+        assertThat(result.name()).isEqualTo("10% Discount");
+        assertThat(result.description()).isEqualTo("10% off on all beverages");
+        assertThat(result.discountType()).isEqualTo(DiscountType.PERCENT);
+        assertThat(result.discountValue()).isEqualByComparingTo(BigDecimal.valueOf(10));
+        assertThat(result.minInvoiceAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(result.pointsRequired()).isEqualTo(50);
+        assertThat(result.stockQuantity()).isEqualTo(100);
+        assertThat(result.validityDays()).isEqualTo(30);
+        assertThat(result.status()).isEqualTo(RewardStatus.ACTIVE);
+        assertThat(result.version()).isEqualTo(0L);
+    }
+
+    @Test
+    void createReward_duplicateName_throwsConflict() {
+        CreateRewardRequestDTO request = new CreateRewardRequestDTO(
+            "50K Discount Voucher",
+            "50,000 VND off on orders from 200,000 VND",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(200000),
+            100,
+            50,
+            90
+        );
+
+        when(rewardRepository.existsByNameIgnoreCase("50K Discount Voucher")).thenReturn(true);
+
+        assertThatThrownBy(() -> rewardService.createReward(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
+            });
+
+        verify(rewardRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createReward_dataIntegrityViolation_throwsConflict() {
+        CreateRewardRequestDTO request = new CreateRewardRequestDTO(
+            "50K Discount Voucher",
+            "50,000 VND off on orders from 200,000 VND",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(200000),
+            100,
+            50,
+            90
+        );
+
+        when(rewardRepository.existsByNameIgnoreCase("50K Discount Voucher")).thenReturn(false);
+        when(rewardRepository.saveAndFlush(any(Reward.class))).thenThrow(
+            new org.springframework.dao.DataIntegrityViolationException("Unique constraint violation")
+        );
+
+        assertThatThrownBy(() -> rewardService.createReward(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
             });
     }
 }

@@ -1,5 +1,6 @@
 package vn.edu.uit.loyalty.web.rest;
 
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.RewardService;
+import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RedeemResult;
 import vn.edu.uit.loyalty.service.dto.response.RedeemRewardResponseDTO;
@@ -24,6 +26,14 @@ public class RewardController {
 
     @Autowired
     private RewardService rewardService;
+
+    @PostMapping
+    @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
+    public ResponseEntity<RewardResponseDTO> createReward(@Valid @RequestBody CreateRewardRequestDTO request) {
+        LOG.debug("REST request to create Reward : {}", request);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(rewardService.createReward(request));
+    }
 
     @GetMapping({ "", "/" })
     @PreAuthorize("hasAnyAuthority(\"" + AuthoritiesConstants.ADMIN + "\", \"" + AuthoritiesConstants.CUSTOMER + "\")")

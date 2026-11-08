@@ -4,11 +4,14 @@ import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Member;
 import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.domain.TierHistory;
@@ -17,6 +20,10 @@ import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.MemberRepository;
 import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.TierHistoryRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -38,9 +45,53 @@ public class MembershipTierService {
     @Autowired
     private TierHistoryRepository tierHistoryRepository;
 
-    public void delete(Long id) {
-        LOG.debug("Request to delete MembershipTier : {}", id);
-        membershipTierRepository.deleteById(id);
+    @Transactional(readOnly = true)
+    public CustomerTierResponseDTO getCustomerTierProgress() {
+        Long memberId = SecurityUtils.getCurrentUserMemberId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        Member member = this.memberRepository
+            .findWithRelationshipsById(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException("Member", memberId));
+
+        MembershipTier currentTier = member.getTier();
+        if (currentTier == null) {
+            throw new ResourceNotFoundException("MembershipTier for member", memberId);
+        }
+
+        Instant now = Instant.now();
+        int evaluationMonths = currentTier.getEvaluationMonths() != null ? currentTier.getEvaluationMonths() : 12;
+        Instant start = now.atZone(BUSINESS_ZONE).minusMonths(evaluationMonths).toInstant();
+
+        BigDecimal currentSpending = this.invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(memberId, start);
+        if (currentSpending == null) {
+            currentSpending = BigDecimal.ZERO;
+        }
+
+        boolean downgradeWarning = currentTier.getThreshold() != null && currentSpending.compareTo(currentTier.getThreshold()) < 0;
+
+        Optional<MembershipTier> nextTierOpt = this.membershipTierRepository.findNextActiveTier(currentTier.getRankOrder());
+
+        String nextTierName = nextTierOpt.map(MembershipTier::getName).orElse(null);
+        BigDecimal nextTierThreshold = nextTierOpt.map(MembershipTier::getThreshold).orElse(null);
+
+        CustomerTierResponseDTO.TierInfo tierInfo = new CustomerTierResponseDTO.TierInfo(
+            currentTier.getId(),
+            currentTier.getName(),
+            currentTier.getRankOrder(),
+            currentTier.getPointMultiplier(),
+            currentTier.getBenefits()
+        );
+
+        CustomerTierResponseDTO.ProgressInfo progressInfo = new CustomerTierResponseDTO.ProgressInfo(
+            currentSpending,
+            nextTierName,
+            nextTierThreshold,
+            evaluationMonths
+        );
+
+        return new CustomerTierResponseDTO(tierInfo, progressInfo, downgradeWarning);
     }
 
     public @Nullable String evaluateTierUpgrade(Member member, MembershipTier currentTier, Instant now) {
@@ -71,6 +122,15 @@ public class MembershipTierService {
                 .fromTier(previousTier)
                 .toTier(higherTier);
             this.tierHistoryRepository.save(history);
+
+            LOG.info(
+                "Tier upgraded: memberId={}, {} -> {}, periodSpending={}, windowMonths={}",
+                member.getId(),
+                previousTier.getName(),
+                higherTier.getName(),
+                totalPeriodMoney,
+                evaluationMonths
+            );
 
             return higherTier.getName();
         }

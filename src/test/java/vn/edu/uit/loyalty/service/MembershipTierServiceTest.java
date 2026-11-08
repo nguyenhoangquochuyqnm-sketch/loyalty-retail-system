@@ -1,7 +1,9 @@
 package vn.edu.uit.loyalty.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
@@ -14,7 +16,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Member;
 import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.domain.TierHistory;
@@ -23,6 +28,10 @@ import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.MemberRepository;
 import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.TierHistoryRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class MembershipTierServiceTest {
@@ -54,6 +63,9 @@ class MembershipTierServiceTest {
         currentTier.setId(1L);
         currentTier.setName("Bronze");
         currentTier.setRankOrder(1);
+        currentTier.setThreshold(BigDecimal.ZERO);
+        currentTier.setPointMultiplier(BigDecimal.valueOf(1.0));
+        currentTier.setBenefits("Bronze benefits");
         currentTier.setEvaluationMonths(12);
 
         member = new Member();
@@ -64,12 +76,150 @@ class MembershipTierServiceTest {
     }
 
     @Test
-    void delete_shouldCallRepositoryDeleteById() {
-        Long tierId = 5L;
+    void getCustomerTierProgress_success_onTrack() {
+        Long memberId = 10L;
 
-        membershipTierService.delete(tierId);
+        MembershipTier goldTier = new MembershipTier();
+        goldTier.setId(2L);
+        goldTier.setName("Gold");
+        goldTier.setRankOrder(2);
+        goldTier.setThreshold(BigDecimal.valueOf(5000000));
+        goldTier.setPointMultiplier(BigDecimal.valueOf(1.5));
+        goldTier.setBenefits("Free shipping, priority support, 1.5x points");
+        goldTier.setEvaluationMonths(12);
 
-        verify(membershipTierRepository).deleteById(tierId);
+        member.setTier(goldTier);
+
+        MembershipTier diamondTier = new MembershipTier();
+        diamondTier.setId(3L);
+        diamondTier.setName("Diamond");
+        diamondTier.setRankOrder(3);
+        diamondTier.setThreshold(BigDecimal.valueOf(15000000));
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+            when(memberRepository.findWithRelationshipsById(memberId)).thenReturn(Optional.of(member));
+            when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(memberId), any(Instant.class))).thenReturn(
+                BigDecimal.valueOf(7500000)
+            );
+            when(membershipTierRepository.findNextActiveTier(2)).thenReturn(Optional.of(diamondTier));
+
+            CustomerTierResponseDTO result = membershipTierService.getCustomerTierProgress();
+
+            assertThat(result).isNotNull();
+            assertThat(result.downgradeWarning()).isFalse();
+
+            assertThat(result.tier().id()).isEqualTo(2L);
+            assertThat(result.tier().name()).isEqualTo("Gold");
+            assertThat(result.tier().rankOrder()).isEqualTo(2);
+            assertThat(result.tier().pointMultiplier()).isEqualByComparingTo(BigDecimal.valueOf(1.5));
+            assertThat(result.tier().benefits()).isEqualTo("Free shipping, priority support, 1.5x points");
+
+            assertThat(result.progress().currentSpending()).isEqualByComparingTo(BigDecimal.valueOf(7500000));
+            assertThat(result.progress().nextTierName()).isEqualTo("Diamond");
+            assertThat(result.progress().nextTierThreshold()).isEqualByComparingTo(BigDecimal.valueOf(15000000));
+            assertThat(result.progress().evaluationPeriodMonths()).isEqualTo(12);
+        }
+    }
+
+    @Test
+    void getCustomerTierProgress_success_downgradeWarning() {
+        Long memberId = 10L;
+
+        MembershipTier goldTier = new MembershipTier();
+        goldTier.setId(2L);
+        goldTier.setName("Gold");
+        goldTier.setRankOrder(2);
+        goldTier.setThreshold(BigDecimal.valueOf(5000000));
+        goldTier.setPointMultiplier(BigDecimal.valueOf(1.5));
+        goldTier.setBenefits("Gold benefits");
+        goldTier.setEvaluationMonths(12);
+
+        member.setTier(goldTier);
+
+        MembershipTier diamondTier = new MembershipTier();
+        diamondTier.setId(3L);
+        diamondTier.setName("Diamond");
+        diamondTier.setRankOrder(3);
+        diamondTier.setThreshold(BigDecimal.valueOf(15000000));
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+            when(memberRepository.findWithRelationshipsById(memberId)).thenReturn(Optional.of(member));
+            when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(memberId), any(Instant.class))).thenReturn(
+                BigDecimal.valueOf(3000000)
+            );
+            when(membershipTierRepository.findNextActiveTier(2)).thenReturn(Optional.of(diamondTier));
+
+            CustomerTierResponseDTO result = membershipTierService.getCustomerTierProgress();
+
+            assertThat(result).isNotNull();
+            assertThat(result.downgradeWarning()).isTrue();
+            assertThat(result.progress().currentSpending()).isEqualByComparingTo(BigDecimal.valueOf(3000000));
+            assertThat(result.progress().nextTierName()).isEqualTo("Diamond");
+        }
+    }
+
+    @Test
+    void getCustomerTierProgress_success_topTier_nullNextTier() {
+        Long memberId = 10L;
+
+        MembershipTier diamondTier = new MembershipTier();
+        diamondTier.setId(3L);
+        diamondTier.setName("Diamond");
+        diamondTier.setRankOrder(3);
+        diamondTier.setThreshold(BigDecimal.valueOf(15000000));
+        diamondTier.setPointMultiplier(BigDecimal.valueOf(2.0));
+        diamondTier.setBenefits("VIP benefits");
+        diamondTier.setEvaluationMonths(12);
+
+        member.setTier(diamondTier);
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+            when(memberRepository.findWithRelationshipsById(memberId)).thenReturn(Optional.of(member));
+            when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(memberId), any(Instant.class))).thenReturn(
+                BigDecimal.valueOf(25000000)
+            );
+            when(membershipTierRepository.findNextActiveTier(3)).thenReturn(Optional.empty());
+
+            CustomerTierResponseDTO result = membershipTierService.getCustomerTierProgress();
+
+            assertThat(result).isNotNull();
+            assertThat(result.downgradeWarning()).isFalse();
+            assertThat(result.progress().nextTierName()).isNull();
+            assertThat(result.progress().nextTierThreshold()).isNull();
+            assertThat(result.progress().currentSpending()).isEqualByComparingTo(BigDecimal.valueOf(25000000));
+        }
+    }
+
+    @Test
+    void getCustomerTierProgress_unauthorized_whenNoMemberClaim() {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> membershipTierService.getCustomerTierProgress())
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                    assertThat(rse.getReason()).isEqualTo(ErrorConstants.UNAUTHORIZED);
+                });
+        }
+    }
+
+    @Test
+    void getCustomerTierProgress_memberNotFound() {
+        Long memberId = 999L;
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+            when(memberRepository.findWithRelationshipsById(memberId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> membershipTierService.getCustomerTierProgress()).isInstanceOf(ResourceNotFoundException.class);
+        }
     }
 
     @Test

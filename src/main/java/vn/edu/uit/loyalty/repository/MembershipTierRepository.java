@@ -23,4 +23,15 @@ public interface MembershipTierRepository extends JpaRepository<MembershipTier, 
         """
     )
     Optional<MembershipTier> findMostQualifiedTier(@Param("spending") BigDecimal spending);
+
+    @Query(
+        """
+        select t from MembershipTier t
+        where t.isActive = true
+          and t.rankOrder > :currentRankOrder
+        order by t.rankOrder asc
+        limit 1
+        """
+    )
+    Optional<MembershipTier> findNextActiveTier(@Param("currentRankOrder") Integer currentRankOrder);
 }

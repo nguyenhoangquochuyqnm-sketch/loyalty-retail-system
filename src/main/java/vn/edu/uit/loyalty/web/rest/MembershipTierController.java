@@ -1,0 +1,31 @@
+package vn.edu.uit.loyalty.web.rest;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import vn.edu.uit.loyalty.security.AuthoritiesConstants;
+import vn.edu.uit.loyalty.service.MembershipTierService;
+import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
+
+@RestController
+@RequestMapping({ "/api/v1/membership-tiers", "/api/membership-tiers" })
+public class MembershipTierController {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MembershipTierController.class);
+
+    @Autowired
+    private MembershipTierService membershipTierService;
+
+    @GetMapping({ "", "/" })
+    @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
+    public ResponseEntity<DataResponseDTO<MembershipTierResponseDTO>> getAllMembershipTiers() {
+        LOG.debug("REST request to get all MembershipTiers for admin");
+        return ResponseEntity.ok(membershipTierService.getAllMembershipTiers());
+    }
+}

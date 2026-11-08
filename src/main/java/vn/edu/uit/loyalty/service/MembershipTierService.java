@@ -4,6 +4,7 @@ import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +23,8 @@ import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -44,6 +47,23 @@ public class MembershipTierService {
 
     @Autowired
     private TierHistoryRepository tierHistoryRepository;
+
+    @Transactional(readOnly = true)
+    public DataResponseDTO<MembershipTierResponseDTO> getAllMembershipTiers() {
+        LOG.debug("Request to get all MembershipTiers for admin");
+
+        List<MembershipTier> tiers = this.membershipTierRepository.findAllByOrderByRankOrderAsc();
+
+        List<MembershipTierResponseDTO> dtoList = tiers
+            .stream()
+            .map(tier -> {
+                long memberCount = this.memberRepository.countByTierId(tier.getId());
+                return MembershipTierResponseDTO.fromEntity(tier, memberCount);
+            })
+            .toList();
+
+        return DataResponseDTO.of(dtoList);
+    }
 
     @Transactional(readOnly = true)
     public CustomerTierResponseDTO getCustomerTierProgress() {

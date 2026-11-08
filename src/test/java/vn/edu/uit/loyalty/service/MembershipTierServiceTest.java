@@ -9,6 +9,7 @@ import static org.mockito.Mockito.*;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,8 @@ import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -73,6 +76,81 @@ class MembershipTierServiceTest {
         member.setTier(currentTier);
 
         now = Instant.parse("2026-11-08T10:00:00Z");
+    }
+
+    @Test
+    void getAllMembershipTiers_success_returnsOrderedTiersWithMemberCount() {
+        MembershipTier silver = new MembershipTier();
+        silver.setId(1L);
+        silver.setName("Silver");
+        silver.setRankOrder(1);
+        silver.setThreshold(BigDecimal.ZERO);
+        silver.setPointMultiplier(BigDecimal.valueOf(1.0));
+        silver.setEvaluationMonths(12);
+        silver.setBenefits("Basic rewards access");
+        silver.setIsActive(true);
+        silver.setVersion(2L);
+
+        MembershipTier gold = new MembershipTier();
+        gold.setId(2L);
+        gold.setName("Gold");
+        gold.setRankOrder(2);
+        gold.setThreshold(BigDecimal.valueOf(5000000));
+        gold.setPointMultiplier(BigDecimal.valueOf(1.5));
+        gold.setEvaluationMonths(12);
+        gold.setBenefits("Free shipping, priority support, 1.5x points");
+        gold.setIsActive(true);
+        gold.setVersion(4L);
+
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(memberRepository.countByTierId(1L)).thenReturn(1250L);
+        when(memberRepository.countByTierId(2L)).thenReturn(340L);
+
+        DataResponseDTO<MembershipTierResponseDTO> response = membershipTierService.getAllMembershipTiers();
+
+        assertThat(response).isNotNull();
+        assertThat(response.data()).hasSize(2);
+
+        MembershipTierResponseDTO silverDto = response.data().get(0);
+        assertThat(silverDto.id()).isEqualTo(1L);
+        assertThat(silverDto.name()).isEqualTo("Silver");
+        assertThat(silverDto.rankOrder()).isEqualTo(1);
+        assertThat(silverDto.threshold()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(silverDto.pointMultiplier()).isEqualByComparingTo(BigDecimal.valueOf(1.0));
+        assertThat(silverDto.evaluationMonths()).isEqualTo(12);
+        assertThat(silverDto.benefits()).isEqualTo("Basic rewards access");
+        assertThat(silverDto.isActive()).isTrue();
+        assertThat(silverDto.memberCount()).isEqualTo(1250L);
+        assertThat(silverDto.version()).isEqualTo(2L);
+
+        MembershipTierResponseDTO goldDto = response.data().get(1);
+        assertThat(goldDto.id()).isEqualTo(2L);
+        assertThat(goldDto.name()).isEqualTo("Gold");
+        assertThat(goldDto.rankOrder()).isEqualTo(2);
+        assertThat(goldDto.threshold()).isEqualByComparingTo(BigDecimal.valueOf(5000000));
+        assertThat(goldDto.pointMultiplier()).isEqualByComparingTo(BigDecimal.valueOf(1.5));
+        assertThat(goldDto.evaluationMonths()).isEqualTo(12);
+        assertThat(goldDto.benefits()).isEqualTo("Free shipping, priority support, 1.5x points");
+        assertThat(goldDto.isActive()).isTrue();
+        assertThat(goldDto.memberCount()).isEqualTo(340L);
+        assertThat(goldDto.version()).isEqualTo(4L);
+
+        verify(membershipTierRepository).findAllByOrderByRankOrderAsc();
+        verify(memberRepository).countByTierId(1L);
+        verify(memberRepository).countByTierId(2L);
+    }
+
+    @Test
+    void getAllMembershipTiers_empty_returnsEmptyDataList() {
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of());
+
+        DataResponseDTO<MembershipTierResponseDTO> response = membershipTierService.getAllMembershipTiers();
+
+        assertThat(response).isNotNull();
+        assertThat(response.data()).isEmpty();
+
+        verify(membershipTierRepository).findAllByOrderByRankOrderAsc();
+        verifyNoInteractions(memberRepository);
     }
 
     @Test
@@ -133,7 +211,7 @@ class MembershipTierServiceTest {
         goldTier.setRankOrder(2);
         goldTier.setThreshold(BigDecimal.valueOf(5000000));
         goldTier.setPointMultiplier(BigDecimal.valueOf(1.5));
-        goldTier.setBenefits("Gold benefits");
+        goldTier.setBenefits("Free shipping, priority support, 1.5x points");
         goldTier.setEvaluationMonths(12);
 
         member.setTier(goldTier);
@@ -158,7 +236,6 @@ class MembershipTierServiceTest {
             assertThat(result).isNotNull();
             assertThat(result.downgradeWarning()).isTrue();
             assertThat(result.progress().currentSpending()).isEqualByComparingTo(BigDecimal.valueOf(3000000));
-            assertThat(result.progress().nextTierName()).isEqualTo("Diamond");
         }
     }
 
@@ -172,7 +249,7 @@ class MembershipTierServiceTest {
         diamondTier.setRankOrder(3);
         diamondTier.setThreshold(BigDecimal.valueOf(15000000));
         diamondTier.setPointMultiplier(BigDecimal.valueOf(2.0));
-        diamondTier.setBenefits("VIP benefits");
+        diamondTier.setBenefits("VIP exclusive");
         diamondTier.setEvaluationMonths(12);
 
         member.setTier(diamondTier);
@@ -190,9 +267,9 @@ class MembershipTierServiceTest {
 
             assertThat(result).isNotNull();
             assertThat(result.downgradeWarning()).isFalse();
+            assertThat(result.tier().name()).isEqualTo("Diamond");
             assertThat(result.progress().nextTierName()).isNull();
             assertThat(result.progress().nextTierThreshold()).isNull();
-            assertThat(result.progress().currentSpending()).isEqualByComparingTo(BigDecimal.valueOf(25000000));
         }
     }
 

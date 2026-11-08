@@ -29,4 +29,6 @@ public interface MemberRepository extends JpaRepository<Member, Long>, JpaSpecif
     @Override
     @EntityGraph(attributePaths = { "user", "tier" })
     Page<Member> findAll(Specification<Member> spec, Pageable pageable);
+
+    long countByTierId(Long tierId);
 }

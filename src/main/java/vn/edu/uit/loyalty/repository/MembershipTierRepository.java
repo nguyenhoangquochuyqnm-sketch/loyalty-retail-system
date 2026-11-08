@@ -1,6 +1,7 @@
 package vn.edu.uit.loyalty.repository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +13,8 @@ public interface MembershipTierRepository extends JpaRepository<MembershipTier, 
     Optional<MembershipTier> findByNameIgnoreCase(String name);
 
     Optional<MembershipTier> findFirstByOrderByRankOrderAsc();
+
+    List<MembershipTier> findAllByOrderByRankOrderAsc();
 
     @Query(
         """

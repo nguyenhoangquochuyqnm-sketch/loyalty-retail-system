@@ -132,7 +132,7 @@ public class RewardService {
         );
         if (existingKey.isPresent()) {
             RedeemRewardResponseDTO snapshot = objectMapper.readValue(
-                existingKey.get().getResponseSnapshot(),
+                existingKey.orElseThrow().getResponseSnapshot(),
                 RedeemRewardResponseDTO.class
             );
             return new RedeemResult(snapshot, true);

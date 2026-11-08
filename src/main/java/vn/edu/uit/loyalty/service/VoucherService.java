@@ -1,13 +1,22 @@
 package vn.edu.uit.loyalty.service;
 
+import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -25,7 +34,9 @@ import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.VoucherResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -272,5 +283,67 @@ public class VoucherService {
                 }
             })
             .orElse(DEFAULT_VOUCHER_LOCK_TTL_MINUTES);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponseDTO<VoucherResponseDTO> getVouchers(Long rewardId, Long memberId, String code, String status, int page, int size) {
+        LOG.debug(
+            "Request to get vouchers - rewardId: {}, memberId: {}, code: {}, status: {}, page: {}, size: {}",
+            rewardId,
+            memberId,
+            code,
+            status,
+            page,
+            size
+        );
+
+        int pageNumber = Math.max(1, page);
+        int pageSize = Math.min(Math.max(1, size), 100);
+
+        final VoucherStatus targetStatus;
+        if (status != null && !status.isBlank()) {
+            try {
+                targetStatus = VoucherStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+            }
+        } else {
+            targetStatus = null;
+        }
+
+        Specification<Voucher> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (rewardId != null) {
+                predicates.add(cb.equal(root.get("reward").get("id"), rewardId));
+            }
+
+            if (memberId != null) {
+                predicates.add(cb.equal(root.get("member").get("id"), memberId));
+            }
+
+            if (code != null && !code.isBlank()) {
+                String trimmedCode = code.trim();
+                try {
+                    UUID uuid = UUID.fromString(trimmedCode);
+                    predicates.add(cb.equal(root.get("code"), uuid));
+                } catch (IllegalArgumentException e) {
+                    predicates.add(cb.like(cb.lower(root.get("code").as(String.class)), "%" + trimmedCode.toLowerCase() + "%"));
+                }
+            }
+
+            if (targetStatus != null) {
+                predicates.add(cb.equal(root.get("status"), targetStatus));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Voucher> voucherPage = this.voucherRepository.findAll(spec, pageable);
+
+        List<VoucherResponseDTO> dtoList = voucherPage.getContent().stream().map(VoucherResponseDTO::fromEntity).toList();
+
+        return PageResponseDTO.of(dtoList, pageNumber, pageSize, voucherPage.getTotalElements(), voucherPage.getTotalPages());
     }
 }

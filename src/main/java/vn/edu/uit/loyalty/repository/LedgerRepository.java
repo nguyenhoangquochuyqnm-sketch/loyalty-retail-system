@@ -23,10 +23,10 @@ public interface LedgerRepository extends JpaRepository<Ledger, Long>, JpaSpecif
     @EntityGraph(attributePaths = { "invoice", "voucher" })
     List<Ledger> findAllWithEagerRelationshipsBy();
 
-    // FIFO RULE
     @EntityGraph(attributePaths = { "invoice", "voucher" })
     Page<Ledger> findAllWithEagerRelationshipsBy(Pageable pageable);
 
+    // FIFO RULE
     @Query(
         """
         SELECT l.id as earnLedgerId, (l.pointsDelta - COALESCE(SUM(la.points), 0L)) as remainingPoints
@@ -41,4 +41,32 @@ public interface LedgerRepository extends JpaRepository<Ledger, Long>, JpaSpecif
         """
     )
     List<AvailableEarnLotProjection> findAvailableEarnLots(@Param("walletId") Long walletId, @Param("now") Instant now);
+
+    // EXPIRY JOB: EARN LOTS PAST expiresAt THAT STILL HAVE UNSPENT POINTS AND HAVE
+    // NOT BEEN EXPIRED YET
+    // KEYSET PAGINATION (id > :afterId) SO FAILED LOTS DON'T BLOCK NEXT BATCH
+    @Query(
+        """
+        SELECT l.id
+        FROM Ledger l
+        LEFT JOIN LedgerAllocation la ON la.earnLedger.id = l.id
+        WHERE l.entryType = vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType.EARN
+        AND l.expiresAt <= :now
+        AND l.id > :afterId
+        AND NOT EXISTS (
+            SELECT 1 FROM Ledger e
+            WHERE e.referenceLedger.id = l.id
+            AND e.entryType = vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType.EXPIRE
+        )
+        GROUP BY l.id, l.pointsDelta
+        HAVING (l.pointsDelta - COALESCE(SUM(la.points), 0L)) > 0
+        ORDER BY l.id ASC
+        """
+    )
+    List<Long> findExpiredEarnLotIds(@Param("now") Instant now, @Param("afterId") Long afterId, Pageable pageable);
+
+    @Query("SELECT l.wallet.id FROM Ledger l WHERE l.id = :id")
+    Optional<Long> findWalletIdById(@Param("id") Long id);
+
+    boolean existsByReferenceLedgerIdAndEntryType(Long referenceLedgerId, vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType entryType);
 }

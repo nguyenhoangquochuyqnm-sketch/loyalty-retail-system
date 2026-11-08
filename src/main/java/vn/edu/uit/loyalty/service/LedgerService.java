@@ -105,4 +105,61 @@ public class LedgerService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.INSUFFICIENT_POINTS);
         }
     }
+
+    // return the expired points
+    @Transactional
+    public int expireEarnLot(Long earnLedgerId, Instant now) {
+        Long walletId = ledgerRepository.findWalletIdById(earnLedgerId).orElse(null);
+        if (walletId == null) {
+            return 0;
+        }
+
+        // LOCK WALLET
+        Wallet wallet = walletRepository.findForUpdateById(walletId).orElseThrow();
+
+        Ledger earn = ledgerRepository.findById(earnLedgerId).orElse(null);
+        if (
+            earn == null || earn.getEntryType() != LedgerEntryType.EARN || earn.getExpiresAt() == null || earn.getExpiresAt().isAfter(now)
+        ) {
+            return 0;
+        }
+
+        // IDEMPOTENCY
+        if (ledgerRepository.existsByReferenceLedgerIdAndEntryType(earnLedgerId, LedgerEntryType.EXPIRE)) {
+            return 0;
+        }
+
+        long spent = ledgerAllocationRepository.sumAllocatedPointsByEarnLedgerId(earnLedgerId);
+        int remain = (int) (earn.getPointsDelta() - spent);
+        if (remain <= 0) {
+            return 0;
+        }
+
+        this.ledgerRepository.save(
+            Ledger.builder()
+                .wallet(wallet)
+                .entryType(LedgerEntryType.EXPIRE)
+                .pointsDelta(-remain)
+                .referenceLedger(earn)
+                .createdAt(now)
+                .build()
+        );
+
+        int balance = wallet.getBalanceCache() != null ? wallet.getBalanceCache() : 0;
+        int toDeduct = Math.min(remain, balance);
+        if (toDeduct < remain) {
+            LOG.warn(
+                "Wallet {} balance cache ({}) is lower than expiring points ({}) for earn ledger {}; clamping to 0",
+                wallet.getId(),
+                balance,
+                remain,
+                earnLedgerId
+            );
+        }
+        wallet.deductPoints(toDeduct);
+        walletRepository.save(wallet);
+
+        LOG.info("Created ledger EXPIRE entry: {} points for wallet: {} (earn ledger {})", remain, wallet.getId(), earnLedgerId);
+        return remain;
+    }
 }

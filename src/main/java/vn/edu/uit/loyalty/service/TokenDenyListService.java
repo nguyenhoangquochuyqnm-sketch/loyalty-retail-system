@@ -30,7 +30,7 @@ public class TokenDenyListService {
         return tokenDenyListRepository.existsByJti(jti);
     }
 
-    @Scheduled(cron = "0 0 3 * * ?")
+    @Scheduled(cron = "0 0 3 * * ?") // EVERY DAY AT 3 AM
     public void cleanupExpiredTokens() {
         tokenDenyListRepository.deleteExpiredTokens(Instant.now());
     }

@@ -26,4 +26,8 @@ public interface WalletRepository extends JpaRepository<Wallet, Long>, JpaSpecif
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT w FROM Wallet w WHERE w.member.id = :memberId")
     Optional<Wallet> findForUpdateByMemberId(@Param("memberId") Long memberId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT w FROM Wallet w WHERE w.id = :id")
+    Optional<Wallet> findForUpdateById(@Param("id") Long id);
 }

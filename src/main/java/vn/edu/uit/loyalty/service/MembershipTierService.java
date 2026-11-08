@@ -1,48 +1,79 @@
 package vn.edu.uit.loyalty.service;
 
-import java.util.Optional;
-import vn.edu.uit.loyalty.service.dto.MembershipTierDTO;
+import jakarta.annotation.Nullable;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZoneId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.edu.uit.loyalty.domain.Member;
+import vn.edu.uit.loyalty.domain.MembershipTier;
+import vn.edu.uit.loyalty.domain.TierHistory;
+import vn.edu.uit.loyalty.domain.enumeration.TierChangeReason;
+import vn.edu.uit.loyalty.repository.InvoiceRepository;
+import vn.edu.uit.loyalty.repository.MemberRepository;
+import vn.edu.uit.loyalty.repository.MembershipTierRepository;
+import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 
-/**
- * Service Interface for managing {@link vn.edu.uit.loyalty.domain.MembershipTier}.
- */
-public interface MembershipTierService {
-    /**
-     * Save a membershipTier.
-     *
-     * @param membershipTierDTO the entity to save.
-     * @return the persisted entity.
-     */
-    MembershipTierDTO save(MembershipTierDTO membershipTierDTO);
+@Service
+@Transactional
+public class MembershipTierService {
 
-    /**
-     * Updates a membershipTier.
-     *
-     * @param membershipTierDTO the entity to update.
-     * @return the persisted entity.
-     */
-    MembershipTierDTO update(MembershipTierDTO membershipTierDTO);
+    private static final Logger LOG = LoggerFactory.getLogger(MembershipTierService.class);
 
-    /**
-     * Partially updates a membershipTier.
-     *
-     * @param membershipTierDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<MembershipTierDTO> partialUpdate(MembershipTierDTO membershipTierDTO);
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    /**
-     * Get the "id" membershipTier.
-     *
-     * @param id the id of the entity.
-     * @return the entity.
-     */
-    Optional<MembershipTierDTO> findOne(Long id);
+    @Autowired
+    private MembershipTierRepository membershipTierRepository;
 
-    /**
-     * Delete the "id" membershipTier.
-     *
-     * @param id the id of the entity.
-     */
-    void delete(Long id);
+    @Autowired
+    private InvoiceRepository invoiceRepository;
+
+    @Autowired
+    private MemberRepository memberRepository;
+
+    @Autowired
+    private TierHistoryRepository tierHistoryRepository;
+
+    public void delete(Long id) {
+        LOG.debug("Request to delete MembershipTier : {}", id);
+        membershipTierRepository.deleteById(id);
+    }
+
+    public @Nullable String evaluateTierUpgrade(Member member, MembershipTier currentTier, Instant now) {
+        int evaluationMonths = currentTier.getEvaluationMonths();
+
+        Instant start = now.atZone(BUSINESS_ZONE).minusMonths(evaluationMonths).toInstant();
+
+        BigDecimal totalPeriodMoney = this.invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(member.getId(), start);
+        if (totalPeriodMoney == null) {
+            totalPeriodMoney = BigDecimal.ZERO;
+        }
+
+        MembershipTier higherTier = this.membershipTierRepository.findMostQualifiedTier(totalPeriodMoney).orElse(null);
+
+        if (higherTier != null && higherTier.getRankOrder() > currentTier.getRankOrder()) {
+            // UPGRADE TIER
+            MembershipTier previousTier = currentTier;
+            member.setTier(higherTier);
+            member.setTierChangedAt(now);
+            this.memberRepository.save(member);
+
+            // RECORD
+            TierHistory history = new TierHistory()
+                .reason(TierChangeReason.UPGRADE)
+                .periodSpending(totalPeriodMoney)
+                .changedAt(now)
+                .member(member)
+                .fromTier(previousTier)
+                .toTier(higherTier);
+            this.tierHistoryRepository.save(history);
+
+            return higherTier.getName();
+        }
+        return null;
+    }
 }

@@ -43,11 +43,9 @@ import vn.edu.uit.loyalty.repository.InvoiceItemRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.LedgerRepository;
 import vn.edu.uit.loyalty.repository.MemberRepository;
-import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.ProductRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.SystemConfigRepository;
-import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
@@ -99,10 +97,7 @@ class InvoiceServiceTest {
     private SystemConfigRepository systemConfigRepository;
 
     @Mock
-    private MembershipTierRepository membershipTierRepository;
-
-    @Mock
-    private TierHistoryRepository tierHistoryRepository;
+    private MembershipTierService membershipTierService;
 
     @InjectMocks
     private InvoiceService invoiceService;
@@ -610,10 +605,7 @@ class InvoiceServiceTest {
             );
             when(walletRepository.findByMemberId(memberId)).thenReturn(Optional.of(wallet));
             when(systemConfigRepository.findByConfigKeyIgnoreCase("point_expiry_months")).thenReturn(Optional.empty());
-            when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(memberId), any(Instant.class))).thenReturn(
-                BigDecimal.valueOf(500000)
-            );
-            when(membershipTierRepository.findMostQualifiedTier(BigDecimal.valueOf(500000))).thenReturn(Optional.of(silverTier));
+            when(membershipTierService.evaluateTierUpgrade(eq(member), eq(bronzeTier), any(Instant.class))).thenReturn("Silver");
 
             InvoiceConfirmResponseDTO response = invoiceService.confirmInvoice(invoiceId);
 
@@ -631,9 +623,7 @@ class InvoiceServiceTest {
 
             verify(walletRepository).save(wallet);
             verify(ledgerRepository).save(any(Ledger.class));
-            verify(tierHistoryRepository).save(any(TierHistory.class));
-            verify(memberRepository).save(member);
-            assertThat(member.getTier()).isEqualTo(silverTier);
+            verify(membershipTierService).evaluateTierUpgrade(eq(member), eq(bronzeTier), any(Instant.class));
         }
     }
 
@@ -701,10 +691,7 @@ class InvoiceServiceTest {
             when(earningRuleService.calculatePoints(eq(invoice), eq(List.of(item)), eq(tier), any(Instant.class))).thenReturn(
                 new PointEvaluationResult(0, BigDecimal.ONE)
             );
-            when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(memberId), any(Instant.class))).thenReturn(
-                BigDecimal.valueOf(150000)
-            );
-            when(membershipTierRepository.findMostQualifiedTier(BigDecimal.valueOf(150000))).thenReturn(Optional.of(tier));
+            when(membershipTierService.evaluateTierUpgrade(eq(member), eq(tier), any(Instant.class))).thenReturn(null);
 
             InvoiceConfirmResponseDTO response = invoiceService.confirmInvoice(invoiceId);
 

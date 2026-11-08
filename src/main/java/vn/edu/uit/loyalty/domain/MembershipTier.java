@@ -5,20 +5,22 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-/**
- * A MembershipTier.
- */
 @Entity
 @Table(name = "membership_tier")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class MembershipTier implements Serializable {
 
     @Serial
@@ -57,6 +59,7 @@ public class MembershipTier implements Serializable {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 
+    @Version
     @Column(name = "version")
     private Long version;
 

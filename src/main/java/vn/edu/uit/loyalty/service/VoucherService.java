@@ -1,13 +1,22 @@
 package vn.edu.uit.loyalty.service;
 
+import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -15,17 +24,23 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Invoice;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.Voucher;
 import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.SystemConfigRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.CancelVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CancelVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.VoucherResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -49,6 +64,9 @@ public class VoucherService {
 
     @Autowired
     private AuditLogRepository auditLogRepository;
+
+    @Autowired
+    private UserAccountRepository userAccountRepository;
 
     // ──────────────────────────────────────────────────────────────
     // APPLYING / REPLACING VOUCHER ON DRAFT INVOICE (UC8)
@@ -272,5 +290,102 @@ public class VoucherService {
                 }
             })
             .orElse(DEFAULT_VOUCHER_LOCK_TTL_MINUTES);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponseDTO<VoucherResponseDTO> getVouchers(Long rewardId, Long memberId, String code, String status, int page, int size) {
+        LOG.debug(
+            "Request to get vouchers - rewardId: {}, memberId: {}, code: {}, status: {}, page: {}, size: {}",
+            rewardId,
+            memberId,
+            code,
+            status,
+            page,
+            size
+        );
+
+        int pageNumber = Math.max(1, page);
+        int pageSize = Math.min(Math.max(1, size), 100);
+
+        final VoucherStatus targetStatus;
+        if (status != null && !status.isBlank()) {
+            try {
+                targetStatus = VoucherStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+            }
+        } else {
+            targetStatus = null;
+        }
+
+        Specification<Voucher> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (rewardId != null) {
+                predicates.add(cb.equal(root.get("reward").get("id"), rewardId));
+            }
+
+            if (memberId != null) {
+                predicates.add(cb.equal(root.get("member").get("id"), memberId));
+            }
+
+            if (code != null && !code.isBlank()) {
+                String trimmedCode = code.trim();
+                try {
+                    UUID uuid = UUID.fromString(trimmedCode);
+                    predicates.add(cb.equal(root.get("code"), uuid));
+                } catch (IllegalArgumentException e) {
+                    predicates.add(cb.like(cb.lower(root.get("code").as(String.class)), "%" + trimmedCode.toLowerCase() + "%"));
+                }
+            }
+
+            if (targetStatus != null) {
+                predicates.add(cb.equal(root.get("status"), targetStatus));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Voucher> voucherPage = this.voucherRepository.findAll(spec, pageable);
+
+        List<VoucherResponseDTO> dtoList = voucherPage.getContent().stream().map(VoucherResponseDTO::fromEntity).toList();
+
+        return PageResponseDTO.of(dtoList, pageNumber, pageSize, voucherPage.getTotalElements(), voucherPage.getTotalPages());
+    }
+
+    @Transactional
+    public CancelVoucherResponseDTO cancelVoucher(Long id, CancelVoucherRequestDTO request) {
+        LOG.debug("Request to cancel voucher : {}, {}", id, request);
+
+        Voucher voucher = this.voucherRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Voucher", id));
+
+        Instant now = Instant.now();
+        boolean isExpired = voucher.isExpired(now);
+        if (voucher.getStatus() != VoucherStatus.ACTIVE || isExpired) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VOUCHER_NOT_CANCELLABLE);
+        }
+
+        VoucherStatus previousStatus = voucher.getStatus();
+        voucher.setStatus(VoucherStatus.CANCELLED);
+
+        UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+        voucher.setCancelledBy(actor);
+
+        Voucher saved = this.voucherRepository.saveAndFlush(voucher);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("VOUCHER_CANCELLED")
+            .entityType("VOUCHER")
+            .entityId(saved.getId())
+            .oldValue(previousStatus != null ? previousStatus.name() : null)
+            .newValue(VoucherStatus.CANCELLED.name())
+            .reason(request.reason())
+            .createdAt(now)
+            .actor(actor)
+            .build();
+        this.auditLogRepository.save(auditLog);
+
+        return new CancelVoucherResponseDTO(saved.getId(), saved.getStatus());
     }
 }

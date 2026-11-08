@@ -44,6 +44,17 @@ public final class ErrorConstants {
     public static final String BELOW_MIN_AMOUNT = "BELOW_MIN_AMOUNT";
     public static final String VOUCHER_ALREADY_APPLIED = "VOUCHER_ALREADY_APPLIED";
     public static final String NO_VOUCHER_APPLIED = "NO_VOUCHER_APPLIED";
+    public static final String VOUCHER_NOT_CANCELLABLE = "VOUCHER_NOT_CANCELLABLE";
+
+    // ── Reward & Redemption ───────────────────────────────────────
+    public static final String IDEMPOTENCY_KEY_REQUIRED = "IDEMPOTENCY_KEY_REQUIRED";
+    public static final String REWARD_NOT_FOUND = "REWARD_NOT_FOUND";
+    public static final String INSUFFICIENT_POINTS = "INSUFFICIENT_POINTS";
+    public static final String OUT_OF_STOCK = "OUT_OF_STOCK";
+    public static final String DUPLICATE_NAME = "DUPLICATE_NAME";
+    public static final String VERSION_CONFLICT = "VERSION_CONFLICT";
+    public static final String NEGATIVE_STOCK = "NEGATIVE_STOCK";
+    public static final String HAS_REDEMPTION_HISTORY = "HAS_REDEMPTION_HISTORY";
 
     private ErrorConstants() {}
 }

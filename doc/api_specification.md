@@ -606,6 +606,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
     {
       "id": 10,
       "name": "50K Discount Voucher",
+      "description": "50,000 VND off on orders from 200,000 VND",
       "discountType": "FIXED",
       "discountValue": 50000,
       "minInvoiceAmount": 200000,
@@ -660,7 +661,7 @@ A replay with the same `Idempotency-Key` returns the same body with `200 OK`.
 2. Idempotency lookup, inside the lock and before any other check.
 3. Re-validate balance and stock inside the lock.
 4. Deduct points, decrement stock.
-5. Insert the voucher (random unique code, status ACTIVE, expiry = now + `validityDays`, with snapshots of discount type, value and minimum amount and `idempotency_key`).
+5. Insert the voucher (random unique code, status ACTIVE, expiry = now + `validityDays`, with snapshots of discount type, value and minimum amount and) and record the `Idempotency-Key` with the response snapshot.
 6. Insert a `REDEEM` ledger row (negative delta, linked to the voucher).
 7. Insert `ledger_allocation` rows consuming the **earliest-expiring** EARN lots first (BR-01).
 8. Any failure rolls everything back; points are never lost.
@@ -813,9 +814,7 @@ All POS endpoints require role `CASHIER`. Every `/invoices/{id}...` endpoint ver
 {
   "id": 2001,
   "status": "DRAFT",
-  "items": [
-    { "id": 9001, "productId": 101, "quantity": 2, "lineTotal": 100000 }
-  ],
+  "items": [{ "id": 9001, "productId": 101, "quantity": 2, "lineTotal": 100000 }],
   "grossTotal": 100000,
   "discountAmount": 0,
   "total": 100000,
@@ -1426,6 +1425,7 @@ All endpoints require `STORE_MANAGER` with an assigned `storeId`. Every `{id}` i
 | Field              | Type    | Required | Description                  |
 | ------------------ | ------- | -------- | ---------------------------- |
 | `name`             | string  | Yes      | Unique                       |
+| `description`      | string  | No       | Marketing / display text     |
 | `discountType`     | string  | Yes      | `PERCENT` or `FIXED`         |
 | `discountValue`    | decimal | Yes      | > 0; for PERCENT at most 100 |
 | `minInvoiceAmount` | decimal | No       | Defaults to 0 (no minimum)   |
@@ -1439,6 +1439,7 @@ All endpoints require `STORE_MANAGER` with an assigned `storeId`. Every `{id}` i
 {
   "id": 11,
   "name": "50K Discount Voucher",
+  "description": "50,000 VND off on orders from 200,000 VND",
   "discountType": "FIXED",
   "discountValue": 50000,
   "minInvoiceAmount": 200000,
@@ -1673,9 +1674,7 @@ All endpoints require `STORE_MANAGER` with an assigned `storeId`. Every `{id}` i
     "totalInvoices": 1500,
     "averageOrderValue": 333333
   },
-  "series": [
-    { "period": "2026-10-01", "revenue": 15000000, "invoiceCount": 45 }
-  ],
+  "series": [{ "period": "2026-10-01", "revenue": 15000000, "invoiceCount": 45 }],
   "byStore": [
     {
       "storeId": 1,

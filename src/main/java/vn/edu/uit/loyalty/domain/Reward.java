@@ -5,22 +5,24 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.RewardStatus;
 
-/**
- * A Reward.
- */
 @Entity
 @Table(name = "reward")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Reward implements Serializable {
 
     @Serial
@@ -69,66 +71,8 @@ public class Reward implements Serializable {
     private RewardStatus status;
 
     @Column(name = "version")
+    @Version
     private Long version;
-
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public Reward id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public Reward name(String name) {
-        this.setName(name);
-        return this;
-    }
-
-    public Reward description(String description) {
-        this.setDescription(description);
-        return this;
-    }
-
-    public Reward discountType(DiscountType discountType) {
-        this.setDiscountType(discountType);
-        return this;
-    }
-
-    public Reward discountValue(BigDecimal discountValue) {
-        this.setDiscountValue(discountValue);
-        return this;
-    }
-
-    public Reward minInvoiceAmount(BigDecimal minInvoiceAmount) {
-        this.setMinInvoiceAmount(minInvoiceAmount);
-        return this;
-    }
-
-    public Reward pointsRequired(Integer pointsRequired) {
-        this.setPointsRequired(pointsRequired);
-        return this;
-    }
-
-    public Reward stockQuantity(Integer stockQuantity) {
-        this.setStockQuantity(stockQuantity);
-        return this;
-    }
-
-    public Reward validityDays(Integer validityDays) {
-        this.setValidityDays(validityDays);
-        return this;
-    }
-
-    public Reward status(RewardStatus status) {
-        this.setStatus(status);
-        return this;
-    }
-
-    public Reward version(Long version) {
-        this.setVersion(version);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
 
     @Override
     public boolean equals(Object o) {
@@ -143,7 +87,6 @@ public class Reward implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
     }
 
@@ -151,17 +94,17 @@ public class Reward implements Serializable {
     @Override
     public String toString() {
         return "Reward{" +
-            "id=" + getId() +
-            ", name='" + getName() + "'" +
-            ", description='" + getDescription() + "'" +
-            ", discountType='" + getDiscountType() + "'" +
-            ", discountValue=" + getDiscountValue() +
-            ", minInvoiceAmount=" + getMinInvoiceAmount() +
-            ", pointsRequired=" + getPointsRequired() +
-            ", stockQuantity=" + getStockQuantity() +
-            ", validityDays=" + getValidityDays() +
-            ", status='" + getStatus() + "'" +
-            ", version=" + getVersion() +
-            "}";
+                "id=" + getId() +
+                ", name='" + getName() + "'" +
+                ", description='" + getDescription() + "'" +
+                ", discountType='" + getDiscountType() + "'" +
+                ", discountValue=" + getDiscountValue() +
+                ", minInvoiceAmount=" + getMinInvoiceAmount() +
+                ", pointsRequired=" + getPointsRequired() +
+                ", stockQuantity=" + getStockQuantity() +
+                ", validityDays=" + getValidityDays() +
+                ", status='" + getStatus() + "'" +
+                ", version=" + getVersion() +
+                "}";
     }
 }

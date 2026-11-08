@@ -134,7 +134,9 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
         // Validation errors
         if (
-            ex instanceof MethodArgumentNotValidException || ex instanceof ConstraintViolationException
+            ex instanceof MethodArgumentNotValidException ||
+            ex instanceof ConstraintViolationException ||
+            ex instanceof HttpMessageConversionException
         ) return ErrorConstants.VALIDATION_ERROR;
         if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ErrorConstants.INVALID_TOKEN;
 
@@ -202,6 +204,16 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.BELOW_MIN_AMOUNT -> "Invoice total is below minimum amount required";
                 case ErrorConstants.VOUCHER_ALREADY_APPLIED -> "Invoice already has a voucher. Remove it first";
                 case ErrorConstants.NO_VOUCHER_APPLIED -> "No voucher applied to this invoice";
+                case ErrorConstants.VOUCHER_NOT_CANCELLABLE -> "Voucher cannot be cancelled. Only active and non-expired vouchers can be cancelled";
+                case ErrorConstants.IDEMPOTENCY_KEY_REQUIRED -> "Idempotency-Key header is required";
+                case ErrorConstants.REWARD_NOT_FOUND -> "Reward not found or inactive";
+                case ErrorConstants.INSUFFICIENT_POINTS -> "Insufficient points balance";
+                case ErrorConstants.OUT_OF_STOCK -> "Reward is out of stock";
+                case ErrorConstants.DUPLICATE_NAME -> "Reward name already exists";
+                case ErrorConstants.VERSION_CONFLICT -> "Record version conflict, please reload";
+                case ErrorConstants.NEGATIVE_STOCK -> "Stock quantity cannot be negative";
+                case ErrorConstants.HAS_REDEMPTION_HISTORY -> "Reward has redemption history and cannot be deleted. Deactivate instead";
+                case ErrorConstants.VALIDATION_ERROR -> "Validation error";
                 default -> rse.getReason();
             };
         }
@@ -278,7 +290,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         if (ex instanceof ConcurrencyFailureException) return HttpStatus.CONFLICT;
         if (ex instanceof BadCredentialsException) return HttpStatus.UNAUTHORIZED;
         if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return HttpStatus.UNAUTHORIZED;
-        if (ex instanceof ConstraintViolationException) return HttpStatus.BAD_REQUEST;
+        if (ex instanceof ConstraintViolationException || ex instanceof HttpMessageConversionException) return HttpStatus.BAD_REQUEST;
         if (ex instanceof ResourceNotFoundException) return HttpStatus.NOT_FOUND;
 
         // Check @ResponseStatus annotation on the exception class

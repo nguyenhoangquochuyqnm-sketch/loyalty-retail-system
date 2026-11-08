@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,16 +18,20 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 import vn.edu.uit.loyalty.service.VoucherService;
+import vn.edu.uit.loyalty.service.dto.request.CancelVoucherRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.CancelVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.VoucherResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class VoucherControllerTest {
@@ -124,6 +129,102 @@ class VoucherControllerTest {
 
         mockMvc
             .perform(get("/api/v1/vouchers").param("status", "INVALID"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void cancelVoucher_success_returns200() throws Exception {
+        String json = """
+        {
+          "reason": "Issued by mistake"
+        }
+        """;
+
+        CancelVoucherResponseDTO responseDTO = new CancelVoucherResponseDTO(55L, VoucherStatus.CANCELLED);
+        when(voucherService.cancelVoucher(eq(55L), any(CancelVoucherRequestDTO.class))).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(patch("/api/v1/vouchers/55/cancel").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(55))
+            .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void cancelVoucher_apiVouchersPath_returns200() throws Exception {
+        String json = """
+        {
+          "reason": "Issued by mistake"
+        }
+        """;
+
+        CancelVoucherResponseDTO responseDTO = new CancelVoucherResponseDTO(55L, VoucherStatus.CANCELLED);
+        when(voucherService.cancelVoucher(eq(55L), any(CancelVoucherRequestDTO.class))).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(patch("/api/vouchers/55/cancel").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(55))
+            .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void cancelVoucher_notFound_returns404() throws Exception {
+        String json = """
+        {
+          "reason": "Issued by mistake"
+        }
+        """;
+
+        when(voucherService.cancelVoucher(eq(999L), any(CancelVoucherRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("Voucher", 999L)
+        );
+
+        mockMvc
+            .perform(patch("/api/v1/vouchers/999/cancel").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void cancelVoucher_notCancellable_returns409() throws Exception {
+        String json = """
+        {
+          "reason": "Issued by mistake"
+        }
+        """;
+
+        when(voucherService.cancelVoucher(eq(55L), any(CancelVoucherRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VOUCHER_NOT_CANCELLABLE)
+        );
+
+        mockMvc
+            .perform(patch("/api/v1/vouchers/55/cancel").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("VOUCHER_NOT_CANCELLABLE"));
+    }
+
+    @Test
+    void cancelVoucher_missingReason_returns400() throws Exception {
+        String json = "{}";
+
+        mockMvc
+            .perform(patch("/api/v1/vouchers/55/cancel").contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void cancelVoucher_blankReason_returns400() throws Exception {
+        String json = """
+        {
+          "reason": "   "
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/vouchers/55/cancel").contentType(MediaType.APPLICATION_JSON).content(json))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }

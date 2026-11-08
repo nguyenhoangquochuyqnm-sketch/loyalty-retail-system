@@ -24,16 +24,20 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Invoice;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.Voucher;
 import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.SystemConfigRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.CancelVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CancelVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.VoucherResponseDTO;
@@ -60,6 +64,9 @@ public class VoucherService {
 
     @Autowired
     private AuditLogRepository auditLogRepository;
+
+    @Autowired
+    private UserAccountRepository userAccountRepository;
 
     // ──────────────────────────────────────────────────────────────
     // APPLYING / REPLACING VOUCHER ON DRAFT INVOICE (UC8)
@@ -345,5 +352,40 @@ public class VoucherService {
         List<VoucherResponseDTO> dtoList = voucherPage.getContent().stream().map(VoucherResponseDTO::fromEntity).toList();
 
         return PageResponseDTO.of(dtoList, pageNumber, pageSize, voucherPage.getTotalElements(), voucherPage.getTotalPages());
+    }
+
+    @Transactional
+    public CancelVoucherResponseDTO cancelVoucher(Long id, CancelVoucherRequestDTO request) {
+        LOG.debug("Request to cancel voucher : {}, {}", id, request);
+
+        Voucher voucher = this.voucherRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Voucher", id));
+
+        Instant now = Instant.now();
+        boolean isExpired = voucher.isExpired(now);
+        if (voucher.getStatus() != VoucherStatus.ACTIVE || isExpired) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VOUCHER_NOT_CANCELLABLE);
+        }
+
+        VoucherStatus previousStatus = voucher.getStatus();
+        voucher.setStatus(VoucherStatus.CANCELLED);
+
+        UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+        voucher.setCancelledBy(actor);
+
+        Voucher saved = this.voucherRepository.saveAndFlush(voucher);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("VOUCHER_CANCELLED")
+            .entityType("VOUCHER")
+            .entityId(saved.getId())
+            .oldValue(previousStatus != null ? previousStatus.name() : null)
+            .newValue(VoucherStatus.CANCELLED.name())
+            .reason(request.reason())
+            .createdAt(now)
+            .actor(actor)
+            .build();
+        this.auditLogRepository.save(auditLog);
+
+        return new CancelVoucherResponseDTO(saved.getId(), saved.getStatus());
     }
 }

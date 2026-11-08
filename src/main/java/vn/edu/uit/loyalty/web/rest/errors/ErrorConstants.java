@@ -44,6 +44,7 @@ public final class ErrorConstants {
     public static final String BELOW_MIN_AMOUNT = "BELOW_MIN_AMOUNT";
     public static final String VOUCHER_ALREADY_APPLIED = "VOUCHER_ALREADY_APPLIED";
     public static final String NO_VOUCHER_APPLIED = "NO_VOUCHER_APPLIED";
+    public static final String VOUCHER_NOT_CANCELLABLE = "VOUCHER_NOT_CANCELLABLE";
 
     // ── Reward & Redemption ───────────────────────────────────────
     public static final String IDEMPOTENCY_KEY_REQUIRED = "IDEMPOTENCY_KEY_REQUIRED";

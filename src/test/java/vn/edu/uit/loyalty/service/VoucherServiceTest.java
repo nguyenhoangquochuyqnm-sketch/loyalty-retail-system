@@ -43,10 +43,13 @@ import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.SystemConfigRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.CancelVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CancelVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.VoucherResponseDTO;
@@ -67,6 +70,9 @@ class VoucherServiceTest {
 
     @Mock
     private AuditLogRepository auditLogRepository;
+
+    @Mock
+    private UserAccountRepository userAccountRepository;
 
     @InjectMocks
     private VoucherService voucherService;
@@ -744,5 +750,154 @@ class VoucherServiceTest {
         Pageable captured = pageableCaptor.getValue();
         assertThat(captured.getPageNumber()).isEqualTo(0);
         assertThat(captured.getPageSize()).isEqualTo(100);
+    }
+
+    @Test
+    void cancelVoucher_success_cancelsAndInsertsAuditLog() {
+        Instant expiryDate = Instant.now().plus(30, ChronoUnit.DAYS);
+        Voucher voucher = Voucher.builder().id(55L).status(VoucherStatus.ACTIVE).expiryDate(expiryDate).build();
+
+        when(voucherRepository.findById(55L)).thenReturn(Optional.of(voucher));
+        when(userAccountRepository.findById(cashierId)).thenReturn(Optional.of(cashier));
+        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CancelVoucherResponseDTO response = voucherService.cancelVoucher(55L, new CancelVoucherRequestDTO("Issued by mistake"));
+
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(55L);
+        assertThat(response.status()).isEqualTo(VoucherStatus.CANCELLED);
+
+        assertThat(voucher.getStatus()).isEqualTo(VoucherStatus.CANCELLED);
+        assertThat(voucher.getCancelledBy()).isEqualTo(cashier);
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        AuditLog savedLog = auditCaptor.getValue();
+        assertThat(savedLog.getAction()).isEqualTo("VOUCHER_CANCELLED");
+        assertThat(savedLog.getEntityType()).isEqualTo("VOUCHER");
+        assertThat(savedLog.getEntityId()).isEqualTo(55L);
+        assertThat(savedLog.getOldValue()).isEqualTo("ACTIVE");
+        assertThat(savedLog.getNewValue()).isEqualTo("CANCELLED");
+        assertThat(savedLog.getReason()).isEqualTo("Issued by mistake");
+        assertThat(savedLog.getActor()).isEqualTo(cashier);
+        assertThat(savedLog.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void cancelVoucher_notFound_throwsResourceNotFoundException() {
+        when(voucherRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> voucherService.cancelVoucher(999L, new CancelVoucherRequestDTO("Mistake"))).isInstanceOf(
+            ResourceNotFoundException.class
+        );
+
+        verify(voucherRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void cancelVoucher_statusUsed_throwsConflict() {
+        Voucher voucher = Voucher.builder().id(55L).status(VoucherStatus.USED).expiryDate(Instant.now().plus(30, ChronoUnit.DAYS)).build();
+
+        when(voucherRepository.findById(55L)).thenReturn(Optional.of(voucher));
+
+        assertThatThrownBy(() -> voucherService.cancelVoucher(55L, new CancelVoucherRequestDTO("Mistake")))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VOUCHER_NOT_CANCELLABLE);
+            });
+
+        verify(voucherRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void cancelVoucher_statusPendingUse_throwsConflict() {
+        Voucher voucher = Voucher.builder()
+            .id(55L)
+            .status(VoucherStatus.PENDING_USE)
+            .expiryDate(Instant.now().plus(30, ChronoUnit.DAYS))
+            .build();
+
+        when(voucherRepository.findById(55L)).thenReturn(Optional.of(voucher));
+
+        assertThatThrownBy(() -> voucherService.cancelVoucher(55L, new CancelVoucherRequestDTO("Mistake")))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VOUCHER_NOT_CANCELLABLE);
+            });
+
+        verify(voucherRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void cancelVoucher_statusExpired_throwsConflict() {
+        Voucher voucher = Voucher.builder()
+            .id(55L)
+            .status(VoucherStatus.EXPIRED)
+            .expiryDate(Instant.now().minus(5, ChronoUnit.DAYS))
+            .build();
+
+        when(voucherRepository.findById(55L)).thenReturn(Optional.of(voucher));
+
+        assertThatThrownBy(() -> voucherService.cancelVoucher(55L, new CancelVoucherRequestDTO("Mistake")))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VOUCHER_NOT_CANCELLABLE);
+            });
+
+        verify(voucherRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void cancelVoucher_statusCancelled_throwsConflict() {
+        Voucher voucher = Voucher.builder()
+            .id(55L)
+            .status(VoucherStatus.CANCELLED)
+            .expiryDate(Instant.now().plus(30, ChronoUnit.DAYS))
+            .build();
+
+        when(voucherRepository.findById(55L)).thenReturn(Optional.of(voucher));
+
+        assertThatThrownBy(() -> voucherService.cancelVoucher(55L, new CancelVoucherRequestDTO("Mistake")))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VOUCHER_NOT_CANCELLABLE);
+            });
+
+        verify(voucherRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void cancelVoucher_statusActiveButExpiredByDate_throwsConflict() {
+        Voucher voucher = Voucher.builder()
+            .id(55L)
+            .status(VoucherStatus.ACTIVE)
+            .expiryDate(Instant.now().minus(1, ChronoUnit.DAYS))
+            .build();
+
+        when(voucherRepository.findById(55L)).thenReturn(Optional.of(voucher));
+
+        assertThatThrownBy(() -> voucherService.cancelVoucher(55L, new CancelVoucherRequestDTO("Mistake")))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VOUCHER_NOT_CANCELLABLE);
+            });
+
+        verify(voucherRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
     }
 }

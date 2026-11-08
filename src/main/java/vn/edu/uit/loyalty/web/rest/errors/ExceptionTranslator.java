@@ -204,6 +204,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.BELOW_MIN_AMOUNT -> "Invoice total is below minimum amount required";
                 case ErrorConstants.VOUCHER_ALREADY_APPLIED -> "Invoice already has a voucher. Remove it first";
                 case ErrorConstants.NO_VOUCHER_APPLIED -> "No voucher applied to this invoice";
+                case ErrorConstants.VOUCHER_NOT_CANCELLABLE -> "Voucher cannot be cancelled. Only active and non-expired vouchers can be cancelled";
                 case ErrorConstants.IDEMPOTENCY_KEY_REQUIRED -> "Idempotency-Key header is required";
                 case ErrorConstants.REWARD_NOT_FOUND -> "Reward not found or inactive";
                 case ErrorConstants.INSUFFICIENT_POINTS -> "Insufficient points balance";

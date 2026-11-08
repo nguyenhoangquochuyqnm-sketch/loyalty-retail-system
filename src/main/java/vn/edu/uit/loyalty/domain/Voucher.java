@@ -91,6 +91,10 @@ public class Voucher implements Serializable {
     @ManyToOne(fetch = FetchType.LAZY)
     private UserAccount cancelledBy;
 
+    public boolean isExpired(Instant now) {
+        return expiryDate != null && !expiryDate.isAfter(now);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {

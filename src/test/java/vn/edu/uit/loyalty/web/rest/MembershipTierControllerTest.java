@@ -1,11 +1,14 @@
 package vn.edu.uit.loyalty.web.rest;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,13 +17,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.service.MembershipTierService;
+import vn.edu.uit.loyalty.service.dto.request.CreateMembershipTierRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,12 +40,14 @@ class MembershipTierControllerTest {
     private MembershipTierController membershipTierController;
 
     private MockMvc mockMvc;
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(membershipTierController)
             .setControllerAdvice(new ExceptionTranslator(new MockEnvironment()))
             .build();
+        objectMapper = new ObjectMapper();
     }
 
     @Test
@@ -110,5 +119,137 @@ class MembershipTierControllerTest {
             .andExpect(jsonPath("$.data").isEmpty());
 
         verify(membershipTierService).getAllMembershipTiers();
+    }
+
+    @Test
+    void createMembershipTier_v1_success_returns201Created() throws Exception {
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Platinum",
+            BigDecimal.valueOf(25000000),
+            BigDecimal.valueOf(1.8),
+            12,
+            "Platinum benefits",
+            null
+        );
+
+        MembershipTierResponseDTO response = new MembershipTierResponseDTO(
+            10L,
+            "Platinum",
+            3,
+            BigDecimal.valueOf(25000000),
+            BigDecimal.valueOf(1.8),
+            12,
+            "Platinum benefits",
+            true,
+            0L,
+            0L
+        );
+
+        when(membershipTierService.createMembershipTier(any(CreateMembershipTierRequestDTO.class))).thenReturn(response);
+
+        mockMvc
+            .perform(
+                post("/api/v1/membership-tiers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(10))
+            .andExpect(jsonPath("$.name").value("Platinum"))
+            .andExpect(jsonPath("$.rankOrder").value(3))
+            .andExpect(jsonPath("$.threshold").value(25000000))
+            .andExpect(jsonPath("$.pointMultiplier").value(1.8))
+            .andExpect(jsonPath("$.evaluationMonths").value(12))
+            .andExpect(jsonPath("$.benefits").value("Platinum benefits"))
+            .andExpect(jsonPath("$.isActive").value(true))
+            .andExpect(jsonPath("$.memberCount").value(0))
+            .andExpect(jsonPath("$.version").value(0));
+
+        verify(membershipTierService).createMembershipTier(any(CreateMembershipTierRequestDTO.class));
+    }
+
+    @Test
+    void createMembershipTier_legacyPath_success_returns201Created() throws Exception {
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "VIP",
+            BigDecimal.valueOf(100000000),
+            BigDecimal.valueOf(2.5),
+            12,
+            "VIP benefits",
+            4
+        );
+
+        MembershipTierResponseDTO response = new MembershipTierResponseDTO(
+            11L,
+            "VIP",
+            4,
+            BigDecimal.valueOf(100000000),
+            BigDecimal.valueOf(2.5),
+            12,
+            "VIP benefits",
+            true,
+            0L,
+            0L
+        );
+
+        when(membershipTierService.createMembershipTier(any(CreateMembershipTierRequestDTO.class))).thenReturn(response);
+
+        mockMvc
+            .perform(
+                post("/api/membership-tiers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(11))
+            .andExpect(jsonPath("$.name").value("VIP"))
+            .andExpect(jsonPath("$.rankOrder").value(4));
+
+        verify(membershipTierService).createMembershipTier(any(CreateMembershipTierRequestDTO.class));
+    }
+
+    @Test
+    void createMembershipTier_duplicateName_returns409Conflict() throws Exception {
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Gold",
+            BigDecimal.valueOf(15000000),
+            BigDecimal.valueOf(1.6),
+            12,
+            "Gold benefits",
+            null
+        );
+
+        when(membershipTierService.createMembershipTier(any(CreateMembershipTierRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME)
+        );
+
+        mockMvc
+            .perform(
+                post("/api/v1/membership-tiers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("DUPLICATE_NAME"));
+    }
+
+    @Test
+    void createMembershipTier_missingRequiredFields_returns400BadRequest() throws Exception {
+        mockMvc
+            .perform(post("/api/v1/membership-tiers").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void createMembershipTier_invalidFields_returns400BadRequest() throws Exception {
+        String invalidJson = """
+        {
+          "name": "Invalid",
+          "threshold": -100,
+          "pointMultiplier": 0,
+          "evaluationMonths": -5,
+          "benefits": ""
+        }
+        """;
+
+        mockMvc
+            .perform(post("/api/v1/membership-tiers").contentType(MediaType.APPLICATION_JSON).content(invalidJson))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }
 }

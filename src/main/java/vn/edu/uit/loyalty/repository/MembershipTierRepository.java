@@ -1,5 +1,6 @@
 package vn.edu.uit.loyalty.repository;
 
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -12,8 +13,11 @@ import vn.edu.uit.loyalty.domain.MembershipTier;
 public interface MembershipTierRepository extends JpaRepository<MembershipTier, Long>, JpaSpecificationExecutor<MembershipTier> {
     Optional<MembershipTier> findByNameIgnoreCase(String name);
 
+    boolean existsByNameIgnoreCase(String name);
+
     Optional<MembershipTier> findFirstByOrderByRankOrderAsc();
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<MembershipTier> findAllByOrderByRankOrderAsc();
 
     @Query(

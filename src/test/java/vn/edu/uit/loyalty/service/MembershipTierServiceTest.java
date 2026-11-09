@@ -15,21 +15,27 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Member;
 import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.domain.TierHistory;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.TierChangeReason;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.MemberRepository;
 import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.TierHistoryRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.request.CreateMembershipTierRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
@@ -52,6 +58,12 @@ class MembershipTierServiceTest {
 
     @Mock
     private TierHistoryRepository tierHistoryRepository;
+
+    @Mock
+    private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private AuditLogRepository auditLogRepository;
 
     @InjectMocks
     private MembershipTierService membershipTierService;
@@ -151,6 +163,463 @@ class MembershipTierServiceTest {
 
         verify(membershipTierRepository).findAllByOrderByRankOrderAsc();
         verifyNoInteractions(memberRepository);
+    }
+
+    @Test
+    void createMembershipTier_withOmittedRankOrder_derivesRankOrderAndInsertsTier() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver benefits")
+            .isActive(true)
+            .build();
+
+        MembershipTier gold = MembershipTier.builder()
+            .id(2L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(10000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold benefits")
+            .isActive(true)
+            .build();
+
+        MembershipTier diamond = MembershipTier.builder()
+            .id(3L)
+            .name("Diamond")
+            .rankOrder(3)
+            .threshold(BigDecimal.valueOf(50000000))
+            .pointMultiplier(BigDecimal.valueOf(2.0))
+            .evaluationMonths(12)
+            .benefits("Diamond benefits")
+            .isActive(true)
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Platinum")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold, diamond));
+
+        when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(invocation -> {
+            MembershipTier tier = invocation.getArgument(0);
+            if (tier.getId() == null) {
+                tier.setId(4L);
+                tier.setVersion(0L);
+            }
+            return tier;
+        });
+
+        UserAccount adminAccount = new UserAccount();
+        adminAccount.setId(99L);
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(adminAccount));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
+
+            CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+                "Platinum",
+                BigDecimal.valueOf(25000000),
+                BigDecimal.valueOf(1.8),
+                12,
+                "Platinum exclusive access",
+                null
+            );
+
+            MembershipTierResponseDTO result = membershipTierService.createMembershipTier(request);
+
+            assertThat(result).isNotNull();
+            assertThat(result.id()).isEqualTo(4L);
+            assertThat(result.name()).isEqualTo("Platinum");
+            assertThat(result.rankOrder()).isEqualTo(3);
+            assertThat(result.threshold()).isEqualByComparingTo(BigDecimal.valueOf(25000000));
+            assertThat(result.pointMultiplier()).isEqualByComparingTo(BigDecimal.valueOf(1.8));
+            assertThat(result.memberCount()).isEqualTo(0L);
+            assertThat(result.isActive()).isTrue();
+
+            assertThat(diamond.getRankOrder()).isEqualTo(4);
+            verify(membershipTierRepository).saveAndFlush(diamond);
+
+            ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(auditCaptor.capture());
+            AuditLog auditLog = auditCaptor.getValue();
+            assertThat(auditLog.getAction()).isEqualTo("TIER_CREATED");
+            assertThat(auditLog.getEntityType()).isEqualTo("MEMBERSHIP_TIER");
+            assertThat(auditLog.getEntityId()).isEqualTo(4L);
+            assertThat(auditLog.getNewValue()).isEqualTo("Platinum");
+            assertThat(auditLog.getActor()).isEqualTo(adminAccount);
+        }
+    }
+
+    @Test
+    void createMembershipTier_withHighestThreshold_appendsToEnd() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver benefits")
+            .isActive(true)
+            .build();
+
+        MembershipTier gold = MembershipTier.builder()
+            .id(2L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(10000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold benefits")
+            .isActive(true)
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Diamond")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+
+        when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(invocation -> {
+            MembershipTier tier = invocation.getArgument(0);
+            if (tier.getId() == null) {
+                tier.setId(5L);
+            }
+            return tier;
+        });
+
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Diamond",
+            BigDecimal.valueOf(50000000),
+            BigDecimal.valueOf(2.0),
+            12,
+            "Diamond perks",
+            null
+        );
+
+        MembershipTierResponseDTO result = membershipTierService.createMembershipTier(request);
+
+        assertThat(result.rankOrder()).isEqualTo(3);
+        assertThat(result.name()).isEqualTo("Diamond");
+        verify(membershipTierRepository, times(1)).saveAndFlush(any(MembershipTier.class));
+    }
+
+    @Test
+    void createMembershipTier_withExplicitRankOrder_shiftsDescending() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver benefits")
+            .isActive(true)
+            .build();
+
+        MembershipTier gold = MembershipTier.builder()
+            .id(2L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(10000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold benefits")
+            .isActive(true)
+            .build();
+
+        MembershipTier diamond = MembershipTier.builder()
+            .id(3L)
+            .name("Diamond")
+            .rankOrder(3)
+            .threshold(BigDecimal.valueOf(50000000))
+            .pointMultiplier(BigDecimal.valueOf(2.0))
+            .evaluationMonths(12)
+            .benefits("Diamond benefits")
+            .isActive(true)
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Bronze Plus")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold, diamond));
+
+        when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(invocation -> {
+            MembershipTier tier = invocation.getArgument(0);
+            if (tier.getId() == null) {
+                tier.setId(6L);
+            }
+            return tier;
+        });
+
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Bronze Plus",
+            BigDecimal.valueOf(5000000),
+            BigDecimal.valueOf(1.2),
+            12,
+            "Bronze Plus benefits",
+            2
+        );
+
+        MembershipTierResponseDTO result = membershipTierService.createMembershipTier(request);
+
+        assertThat(result.rankOrder()).isEqualTo(2);
+
+        InOrder inOrder = inOrder(membershipTierRepository);
+        inOrder.verify(membershipTierRepository).saveAndFlush(diamond);
+        inOrder.verify(membershipTierRepository).saveAndFlush(gold);
+        inOrder.verify(membershipTierRepository).saveAndFlush(argThat(t -> t.getName().equals("Bronze Plus")));
+
+        assertThat(diamond.getRankOrder()).isEqualTo(4);
+        assertThat(gold.getRankOrder()).isEqualTo(3);
+    }
+
+    @Test
+    void createMembershipTier_duplicateName_throwsConflict() {
+        when(membershipTierRepository.existsByNameIgnoreCase("Gold")).thenReturn(true);
+
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Gold",
+            BigDecimal.valueOf(15000000),
+            BigDecimal.valueOf(1.6),
+            12,
+            "Perks",
+            null
+        );
+
+        assertThatThrownBy(() -> membershipTierService.createMembershipTier(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
+            });
+    }
+
+    @Test
+    void createMembershipTier_thresholdZero_throwsBadRequest() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver")
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Free")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver));
+
+        CreateMembershipTierRequestDTO zeroThreshold = new CreateMembershipTierRequestDTO(
+            "Free",
+            BigDecimal.ZERO,
+            BigDecimal.valueOf(1.0),
+            12,
+            "Perks",
+            null
+        );
+
+        assertThatThrownBy(() -> membershipTierService.createMembershipTier(zeroThreshold))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
+    }
+
+    @Test
+    void createMembershipTier_duplicateThreshold_throwsBadRequest() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver")
+            .build();
+
+        MembershipTier gold = MembershipTier.builder()
+            .id(2L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(10000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold")
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Special")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Special",
+            BigDecimal.valueOf(10000000),
+            BigDecimal.valueOf(1.6),
+            12,
+            "Perks",
+            null
+        );
+
+        assertThatThrownBy(() -> membershipTierService.createMembershipTier(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
+    }
+
+    @Test
+    void createMembershipTier_thresholdNotStrictlyIncreasing_throwsBadRequest() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver")
+            .build();
+
+        MembershipTier gold = MembershipTier.builder()
+            .id(2L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(10000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold")
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Invalid Order")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Invalid Order",
+            BigDecimal.valueOf(15000000),
+            BigDecimal.valueOf(1.2),
+            12,
+            "Perks",
+            2
+        );
+
+        assertThatThrownBy(() -> membershipTierService.createMembershipTier(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
+    }
+
+    @Test
+    void createMembershipTier_multiplierDecreasing_throwsBadRequest() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver")
+            .build();
+
+        MembershipTier gold = MembershipTier.builder()
+            .id(2L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(10000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold")
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Invalid Multiplier")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Invalid Multiplier",
+            BigDecimal.valueOf(20000000),
+            BigDecimal.valueOf(1.2),
+            12,
+            "Perks",
+            null
+        );
+
+        assertThatThrownBy(() -> membershipTierService.createMembershipTier(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
+    }
+
+    @Test
+    void createMembershipTier_rankOrderOne_throwsBadRequest() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver")
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Displace Silver")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver));
+
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Displace Silver",
+            BigDecimal.valueOf(5000000),
+            BigDecimal.valueOf(1.2),
+            12,
+            "Perks",
+            1
+        );
+
+        assertThatThrownBy(() -> membershipTierService.createMembershipTier(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
+    }
+
+    @Test
+    void createMembershipTier_rankOrderTooLarge_throwsBadRequest() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver")
+            .build();
+
+        when(membershipTierRepository.existsByNameIgnoreCase("Too Far")).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver));
+
+        CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
+            "Too Far",
+            BigDecimal.valueOf(5000000),
+            BigDecimal.valueOf(1.2),
+            12,
+            "Perks",
+            5
+        );
+
+        assertThatThrownBy(() -> membershipTierService.createMembershipTier(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
     }
 
     @Test

@@ -1,10 +1,12 @@
 package vn.edu.uit.loyalty.web.rest;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,10 +27,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.service.MembershipTierService;
 import vn.edu.uit.loyalty.service.dto.request.CreateMembershipTierRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class MembershipTierControllerTest {
@@ -249,6 +253,128 @@ class MembershipTierControllerTest {
 
         mockMvc
             .perform(post("/api/v1/membership-tiers").contentType(MediaType.APPLICATION_JSON).content(invalidJson))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateMembershipTier_v1_success_returns200Ok() throws Exception {
+        UpdateMembershipTierRequestDTO request = new UpdateMembershipTierRequestDTO(
+            BigDecimal.valueOf(15000000),
+            BigDecimal.valueOf(1.6),
+            "Updated Gold benefits",
+            3L,
+            true
+        );
+
+        MembershipTierResponseDTO response = new MembershipTierResponseDTO(
+            2L,
+            "Gold",
+            2,
+            BigDecimal.valueOf(15000000),
+            BigDecimal.valueOf(1.6),
+            12,
+            "Updated Gold benefits",
+            true,
+            340L,
+            4L
+        );
+
+        when(membershipTierService.updateMembershipTier(eq(2L), any(UpdateMembershipTierRequestDTO.class))).thenReturn(response);
+
+        mockMvc
+            .perform(
+                put("/api/v1/membership-tiers/2").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2))
+            .andExpect(jsonPath("$.name").value("Gold"))
+            .andExpect(jsonPath("$.rankOrder").value(2))
+            .andExpect(jsonPath("$.threshold").value(15000000))
+            .andExpect(jsonPath("$.pointMultiplier").value(1.6))
+            .andExpect(jsonPath("$.evaluationMonths").value(12))
+            .andExpect(jsonPath("$.benefits").value("Updated Gold benefits"))
+            .andExpect(jsonPath("$.isActive").value(true))
+            .andExpect(jsonPath("$.memberCount").value(340))
+            .andExpect(jsonPath("$.version").value(4));
+
+        verify(membershipTierService).updateMembershipTier(eq(2L), any(UpdateMembershipTierRequestDTO.class));
+    }
+
+    @Test
+    void updateMembershipTier_confirmationRequired_returns409WithAffectedCount() throws Exception {
+        UpdateMembershipTierRequestDTO request = new UpdateMembershipTierRequestDTO(
+            BigDecimal.valueOf(15000000),
+            BigDecimal.valueOf(1.6),
+            "Updated Gold benefits",
+            3L,
+            false
+        );
+
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.CONFIRMATION_REQUIRED);
+        ex.getBody().setProperty("affectedCount", 12L);
+
+        when(membershipTierService.updateMembershipTier(eq(2L), any(UpdateMembershipTierRequestDTO.class))).thenThrow(ex);
+
+        mockMvc
+            .perform(
+                put("/api/v1/membership-tiers/2").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("CONFIRMATION_REQUIRED"))
+            .andExpect(jsonPath("$.error.details[0].affectedCount").value(12));
+    }
+
+    @Test
+    void updateMembershipTier_versionConflict_returns409() throws Exception {
+        UpdateMembershipTierRequestDTO request = new UpdateMembershipTierRequestDTO(
+            BigDecimal.valueOf(15000000),
+            BigDecimal.valueOf(1.6),
+            "Updated Gold benefits",
+            2L,
+            true
+        );
+
+        when(membershipTierService.updateMembershipTier(eq(2L), any(UpdateMembershipTierRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT)
+        );
+
+        mockMvc
+            .perform(
+                put("/api/v1/membership-tiers/2").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("VERSION_CONFLICT"));
+    }
+
+    @Test
+    void updateMembershipTier_notFound_returns404() throws Exception {
+        UpdateMembershipTierRequestDTO request = new UpdateMembershipTierRequestDTO(
+            BigDecimal.valueOf(15000000),
+            BigDecimal.valueOf(1.6),
+            "Updated Gold benefits",
+            2L,
+            true
+        );
+
+        when(membershipTierService.updateMembershipTier(eq(999L), any(UpdateMembershipTierRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("MembershipTier", 999L)
+        );
+
+        mockMvc
+            .perform(
+                put("/api/v1/membership-tiers/999")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateMembershipTier_validationError_returns400() throws Exception {
+        mockMvc
+            .perform(put("/api/v1/membership-tiers/2").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
     }

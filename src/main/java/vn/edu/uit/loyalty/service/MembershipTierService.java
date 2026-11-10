@@ -5,11 +5,14 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +31,7 @@ import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateMembershipTierRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
@@ -60,6 +64,9 @@ public class MembershipTierService {
     @Autowired
     private AuditLogRepository auditLogRepository;
 
+    // ──────────────────────────────────────────────────────────────
+    // GET ALL MEMBERSHIP TIERS
+    // ──────────────────────────────────────────────────────────────
     @Transactional(readOnly = true)
     public DataResponseDTO<MembershipTierResponseDTO> getAllMembershipTiers() {
         LOG.debug("Request to get all MembershipTiers for admin");
@@ -77,6 +84,9 @@ public class MembershipTierService {
         return DataResponseDTO.of(dtoList);
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // CREATE MEMBERSHIP TIER
+    // ──────────────────────────────────────────────────────────────
     @Transactional
     public MembershipTierResponseDTO createMembershipTier(CreateMembershipTierRequestDTO request) {
         LOG.debug("Request to create MembershipTier : {}", request);
@@ -124,25 +134,7 @@ public class MembershipTierService {
         List<MembershipTier> simulatedTiers = new ArrayList<>(existingTiers);
         simulatedTiers.add(targetRankOrder - 1, candidateTier);
 
-        if (simulatedTiers.get(0).getThreshold().compareTo(BigDecimal.ZERO) != 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
-        }
-
-        for (int i = 0; i < simulatedTiers.size(); i++) {
-            MembershipTier current = simulatedTiers.get(i);
-            if (current.getPointMultiplier().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
-            }
-            if (i > 0) {
-                MembershipTier prev = simulatedTiers.get(i - 1);
-                if (current.getThreshold().compareTo(prev.getThreshold()) <= 0) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
-                }
-                if (current.getPointMultiplier().compareTo(prev.getPointMultiplier()) < 0) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
-                }
-            }
-        }
+        validateTierInvariants(simulatedTiers);
 
         List<MembershipTier> toShift = existingTiers
             .reversed()
@@ -176,6 +168,96 @@ public class MembershipTierService {
         return MembershipTierResponseDTO.fromEntity(savedTier, 0L);
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // UPDATE MEMBERSHIP TIER
+    // ──────────────────────────────────────────────────────────────
+    @Transactional
+    public MembershipTierResponseDTO updateMembershipTier(Long id, UpdateMembershipTierRequestDTO request) {
+        LOG.debug("Request to update MembershipTier : {}, {}", id, request);
+
+        MembershipTier targetTier = this.membershipTierRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("MembershipTier", id));
+
+        long currentVersion = targetTier.getVersion() != null ? targetTier.getVersion() : 0L;
+        if (currentVersion != request.version()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT);
+        }
+
+        List<MembershipTier> allTiers = this.membershipTierRepository.findAllByOrderByRankOrderAsc();
+
+        List<MembershipTier> simulatedTiers = new ArrayList<>();
+        for (MembershipTier tier : allTiers) {
+            if (tier.getId().equals(id)) {
+                simulatedTiers.add(
+                    MembershipTier.builder()
+                        .id(tier.getId())
+                        .name(tier.getName())
+                        .rankOrder(tier.getRankOrder())
+                        .threshold(request.threshold())
+                        .pointMultiplier(request.pointMultiplier())
+                        .evaluationMonths(tier.getEvaluationMonths())
+                        .benefits(request.benefits())
+                        .isActive(tier.getIsActive())
+                        .version(tier.getVersion())
+                        .build()
+                );
+            } else {
+                simulatedTiers.add(tier);
+            }
+        }
+
+        validateTierInvariants(simulatedTiers);
+
+        boolean confirmed = Boolean.TRUE.equals(request.confirm());
+        boolean thresholdChanged = targetTier.getThreshold().compareTo(request.threshold()) != 0;
+
+        if (thresholdChanged) {
+            long affectedCount = calculateAffectedMemberCount(simulatedTiers);
+            if (affectedCount > 0 && !confirmed) {
+                ResponseStatusException ex = new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.CONFIRMATION_REQUIRED);
+                ex.getBody().setProperty("affectedCount", affectedCount);
+                throw ex;
+            }
+        }
+
+        String oldSnapshot = captureTierSnapshot(targetTier);
+
+        targetTier.setThreshold(request.threshold());
+        targetTier.setPointMultiplier(request.pointMultiplier());
+        targetTier.setBenefits(request.benefits());
+
+        MembershipTier savedTier;
+        try {
+            savedTier = this.membershipTierRepository.saveAndFlush(targetTier);
+        } catch (ConcurrencyFailureException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT);
+        }
+
+        UserAccount actor = SecurityUtils.getCurrentUserId()
+            .flatMap(this.userAccountRepository::findById)
+            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
+            .orElse(null);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("TIER_UPDATED")
+            .entityType("MEMBERSHIP_TIER")
+            .entityId(savedTier.getId())
+            .oldValue(oldSnapshot)
+            .newValue(captureTierSnapshot(savedTier))
+            .createdAt(Instant.now())
+            .actor(actor)
+            .build();
+
+        this.auditLogRepository.save(auditLog);
+
+        long memberCount = this.memberRepository.countByTierId(savedTier.getId());
+        return MembershipTierResponseDTO.fromEntity(savedTier, memberCount);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // GET CUSTOMER TIER PROGRESS
+    // ──────────────────────────────────────────────────────────────
     @Transactional(readOnly = true)
     public CustomerTierResponseDTO getCustomerTierProgress() {
         Long memberId = SecurityUtils.getCurrentUserMemberId().orElseThrow(() ->
@@ -223,6 +305,94 @@ public class MembershipTierService {
         );
 
         return new CustomerTierResponseDTO(tierInfo, progressInfo, downgradeWarning);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────────
+    // HELPER METHODS
+    // ─────────────────────────────────────────────────────────────────────────────────
+
+    private void validateTierInvariants(List<MembershipTier> tiers) {
+        if (tiers.isEmpty()) {
+            return;
+        }
+
+        MembershipTier baseTier = tiers.get(0);
+        if ((baseTier.getRankOrder() != null && baseTier.getRankOrder() == 1) || "Silver".equalsIgnoreCase(baseTier.getName())) {
+            if (baseTier.getThreshold() == null || baseTier.getThreshold().compareTo(BigDecimal.ZERO) != 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+            }
+        }
+
+        for (int i = 0; i < tiers.size(); i++) {
+            MembershipTier current = tiers.get(i);
+            if (current.getThreshold() == null || current.getThreshold().compareTo(BigDecimal.ZERO) < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+            }
+            if (current.getPointMultiplier() == null || current.getPointMultiplier().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+            }
+            if (i > 0) {
+                MembershipTier prev = tiers.get(i - 1);
+                if (current.getThreshold().compareTo(prev.getThreshold()) <= 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+                }
+                if (current.getPointMultiplier().compareTo(prev.getPointMultiplier()) < 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+                }
+            }
+        }
+    }
+
+    private long calculateAffectedMemberCount(List<MembershipTier> simulatedTiers) {
+        List<MembershipTier> activeSimulatedDesc = simulatedTiers
+            .stream()
+            .filter(t -> Boolean.TRUE.equals(t.getIsActive()))
+            .sorted(Comparator.comparing(MembershipTier::getRankOrder).reversed())
+            .toList();
+
+        if (activeSimulatedDesc.isEmpty()) {
+            return 0L;
+        }
+
+        Instant now = Instant.now();
+        List<Member> members = this.memberRepository.findAllWithRelationshipsBy();
+        long affectedCount = 0L;
+
+        for (Member member : members) {
+            MembershipTier currentMemberTier = member.getTier();
+            if (currentMemberTier == null) {
+                continue;
+            }
+
+            int evaluationMonths = currentMemberTier.getEvaluationMonths();
+            Instant start = now.atZone(BUSINESS_ZONE).minusMonths(evaluationMonths).toInstant();
+            BigDecimal spending = this.invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(member.getId(), start);
+            if (spending == null) {
+                spending = BigDecimal.ZERO;
+            }
+
+            final BigDecimal memberSpending = spending;
+            Optional<MembershipTier> qualifiedTierOpt = activeSimulatedDesc
+                .stream()
+                .filter(t -> t.getThreshold().compareTo(memberSpending) <= 0)
+                .findFirst();
+
+            if (qualifiedTierOpt.isPresent()) {
+                MembershipTier qualifiedTier = qualifiedTierOpt.orElseThrow();
+                if (!Objects.equals(qualifiedTier.getId(), currentMemberTier.getId())) {
+                    affectedCount++;
+                }
+            }
+        }
+        return affectedCount;
+    }
+
+    private String captureTierSnapshot(MembershipTier tier) {
+        return "threshold=%s, pointMultiplier=%s, benefits=%s".formatted(
+            tier.getThreshold(),
+            tier.getPointMultiplier(),
+            tier.getBenefits()
+        );
     }
 
     public @Nullable String evaluateTierUpgrade(Member member, MembershipTier currentTier, Instant now) {

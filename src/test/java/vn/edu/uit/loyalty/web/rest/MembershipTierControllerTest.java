@@ -2,9 +2,12 @@ package vn.edu.uit.loyalty.web.rest;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,8 +31,10 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.service.MembershipTierService;
 import vn.edu.uit.loyalty.service.dto.request.CreateMembershipTierRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.MembershipTierStatusResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -377,5 +382,150 @@ class MembershipTierControllerTest {
             .perform(put("/api/v1/membership-tiers/2").contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // PATCH /membership-tiers/{id}/status TESTS
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void updateMembershipTierStatus_v1_success_returns200() throws Exception {
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(false);
+        MembershipTierStatusResponseDTO response = new MembershipTierStatusResponseDTO(3L, false);
+
+        when(membershipTierService.updateMembershipTierStatus(eq(3L), any(UpdateMembershipTierStatusRequestDTO.class))).thenReturn(
+            response
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/membership-tiers/3/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(3))
+            .andExpect(jsonPath("$.isActive").value(false));
+
+        verify(membershipTierService).updateMembershipTierStatus(eq(3L), any(UpdateMembershipTierStatusRequestDTO.class));
+    }
+
+    @Test
+    void updateMembershipTierStatus_unversioned_success_returns200() throws Exception {
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(true);
+        MembershipTierStatusResponseDTO response = new MembershipTierStatusResponseDTO(3L, true);
+
+        when(membershipTierService.updateMembershipTierStatus(eq(3L), any(UpdateMembershipTierStatusRequestDTO.class))).thenReturn(
+            response
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/membership-tiers/3/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(3))
+            .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    void updateMembershipTierStatus_baseTierDeactivation_returns409() throws Exception {
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(false);
+
+        when(membershipTierService.updateMembershipTierStatus(eq(1L), any(UpdateMembershipTierStatusRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.IS_BASE_TIER)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/membership-tiers/1/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("IS_BASE_TIER"))
+            .andExpect(jsonPath("$.error.message").value("Base tier cannot be deactivated or deleted"));
+    }
+
+    @Test
+    void updateMembershipTierStatus_notFound_returns404() throws Exception {
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(false);
+
+        when(membershipTierService.updateMembershipTierStatus(eq(999L), any(UpdateMembershipTierStatusRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("MembershipTier", 999L)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/membership-tiers/999/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateMembershipTierStatus_validationError_returns400() throws Exception {
+        mockMvc
+            .perform(patch("/api/v1/membership-tiers/3/status").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // DELETE /membership-tiers/{id} TESTS
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void deleteMembershipTier_v1_success_returns204() throws Exception {
+        mockMvc.perform(delete("/api/v1/membership-tiers/3")).andExpect(status().isNoContent());
+
+        verify(membershipTierService).deleteMembershipTier(3L);
+    }
+
+    @Test
+    void deleteMembershipTier_unversioned_success_returns204() throws Exception {
+        mockMvc.perform(delete("/api/membership-tiers/3")).andExpect(status().isNoContent());
+
+        verify(membershipTierService).deleteMembershipTier(3L);
+    }
+
+    @Test
+    void deleteMembershipTier_baseTier_returns409() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.IS_BASE_TIER))
+            .when(membershipTierService)
+            .deleteMembershipTier(1L);
+
+        mockMvc
+            .perform(delete("/api/v1/membership-tiers/1"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("IS_BASE_TIER"))
+            .andExpect(jsonPath("$.error.message").value("Base tier cannot be deactivated or deleted"));
+    }
+
+    @Test
+    void deleteMembershipTier_hasMembers_returns409() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_MEMBERS))
+            .when(membershipTierService)
+            .deleteMembershipTier(2L);
+
+        mockMvc
+            .perform(delete("/api/v1/membership-tiers/2"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("HAS_MEMBERS"))
+            .andExpect(jsonPath("$.error.message").value("Tier has assigned members or history and cannot be deleted"));
+    }
+
+    @Test
+    void deleteMembershipTier_notFound_returns404() throws Exception {
+        doThrow(new ResourceNotFoundException("MembershipTier", 999L)).when(membershipTierService).deleteMembershipTier(999L);
+
+        mockMvc
+            .perform(delete("/api/v1/membership-tiers/999"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 }

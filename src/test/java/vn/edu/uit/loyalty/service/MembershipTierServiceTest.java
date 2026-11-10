@@ -37,9 +37,11 @@ import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateMembershipTierRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.MembershipTierStatusResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -1200,5 +1202,297 @@ class MembershipTierServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.threshold()).isEqualByComparingTo(BigDecimal.valueOf(12000000));
         verify(auditLogRepository).save(any(AuditLog.class));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // UPDATE MEMBERSHIP TIER STATUS TESTS
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void updateMembershipTierStatus_success_deactivateTier() {
+        MembershipTier gold = MembershipTier.builder()
+            .id(3L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(5000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold benefits")
+            .isActive(true)
+            .version(1L)
+            .build();
+
+        when(membershipTierRepository.findById(3L)).thenReturn(Optional.of(gold));
+        when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(false);
+        MembershipTierStatusResponseDTO response = membershipTierService.updateMembershipTierStatus(3L, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(3L);
+        assertThat(response.isActive()).isFalse();
+
+        ArgumentCaptor<MembershipTier> tierCaptor = ArgumentCaptor.forClass(MembershipTier.class);
+        verify(membershipTierRepository).saveAndFlush(tierCaptor.capture());
+        assertThat(tierCaptor.getValue().getIsActive()).isFalse();
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        AuditLog audit = auditCaptor.getValue();
+        assertThat(audit.getAction()).isEqualTo("TIER_STATUS_UPDATED");
+        assertThat(audit.getEntityType()).isEqualTo("MEMBERSHIP_TIER");
+        assertThat(audit.getEntityId()).isEqualTo(3L);
+        assertThat(audit.getOldValue()).isEqualTo("true");
+        assertThat(audit.getNewValue()).isEqualTo("false");
+    }
+
+    @Test
+    void updateMembershipTierStatus_success_activateTier() {
+        MembershipTier gold = MembershipTier.builder()
+            .id(3L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(5000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold benefits")
+            .isActive(false)
+            .version(1L)
+            .build();
+
+        when(membershipTierRepository.findById(3L)).thenReturn(Optional.of(gold));
+        when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(true);
+        MembershipTierStatusResponseDTO response = membershipTierService.updateMembershipTierStatus(3L, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(3L);
+        assertThat(response.isActive()).isTrue();
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        AuditLog audit = auditCaptor.getValue();
+        assertThat(audit.getAction()).isEqualTo("TIER_STATUS_UPDATED");
+        assertThat(audit.getOldValue()).isEqualTo("false");
+        assertThat(audit.getNewValue()).isEqualTo("true");
+    }
+
+    @Test
+    void updateMembershipTierStatus_baseTierDeactivation_throwsConflict() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver benefits")
+            .isActive(true)
+            .version(1L)
+            .build();
+
+        when(membershipTierRepository.findById(1L)).thenReturn(Optional.of(silver));
+
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(false);
+
+        assertThatThrownBy(() -> membershipTierService.updateMembershipTierStatus(1L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.IS_BASE_TIER);
+            });
+
+        verify(membershipTierRepository, never()).saveAndFlush(any());
+        verify(auditLogRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMembershipTierStatus_baseTierActivation_success() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver benefits")
+            .isActive(true)
+            .version(1L)
+            .build();
+
+        when(membershipTierRepository.findById(1L)).thenReturn(Optional.of(silver));
+        when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(true);
+        MembershipTierStatusResponseDTO response = membershipTierService.updateMembershipTierStatus(1L, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(1L);
+        assertThat(response.isActive()).isTrue();
+        verify(auditLogRepository).save(any(AuditLog.class));
+    }
+
+    @Test
+    void updateMembershipTierStatus_notFound_throwsException() {
+        when(membershipTierRepository.findById(999L)).thenReturn(Optional.empty());
+
+        UpdateMembershipTierStatusRequestDTO request = new UpdateMembershipTierStatusRequestDTO(false);
+
+        assertThatThrownBy(() -> membershipTierService.updateMembershipTierStatus(999L, request)).isInstanceOf(
+            ResourceNotFoundException.class
+        );
+
+        verify(membershipTierRepository, never()).saveAndFlush(any());
+        verify(auditLogRepository, never()).save(any());
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // DELETE MEMBERSHIP TIER TESTS
+    // ──────────────────────────────────────────────────────────────
+
+    @Test
+    void deleteMembershipTier_success_withSubsequentTiersRenumbered() {
+        MembershipTier platinum = MembershipTier.builder()
+            .id(3L)
+            .name("Platinum")
+            .rankOrder(3)
+            .threshold(BigDecimal.valueOf(15000000))
+            .pointMultiplier(BigDecimal.valueOf(2.0))
+            .evaluationMonths(12)
+            .benefits("Platinum benefits")
+            .isActive(true)
+            .version(1L)
+            .build();
+
+        MembershipTier diamond = MembershipTier.builder()
+            .id(4L)
+            .name("Diamond")
+            .rankOrder(4)
+            .threshold(BigDecimal.valueOf(30000000))
+            .pointMultiplier(BigDecimal.valueOf(2.5))
+            .evaluationMonths(12)
+            .benefits("Diamond benefits")
+            .isActive(true)
+            .version(1L)
+            .build();
+
+        when(membershipTierRepository.findById(3L)).thenReturn(Optional.of(platinum));
+        when(memberRepository.existsByTierId(3L)).thenReturn(false);
+        when(tierHistoryRepository.existsByFromTierIdOrToTierId(3L, 3L)).thenReturn(false);
+        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(diamond));
+
+        membershipTierService.deleteMembershipTier(3L);
+
+        verify(membershipTierRepository).delete(platinum);
+        verify(membershipTierRepository).flush();
+        verify(membershipTierRepository).saveAndFlush(diamond);
+        assertThat(diamond.getRankOrder()).isEqualTo(3);
+
+        ArgumentCaptor<AuditLog> auditCaptor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(auditCaptor.capture());
+        AuditLog audit = auditCaptor.getValue();
+        assertThat(audit.getAction()).isEqualTo("TIER_DELETED");
+        assertThat(audit.getEntityType()).isEqualTo("MEMBERSHIP_TIER");
+        assertThat(audit.getEntityId()).isEqualTo(3L);
+        assertThat(audit.getOldValue()).isEqualTo("Platinum");
+    }
+
+    @Test
+    void deleteMembershipTier_baseTier_throwsConflict() {
+        MembershipTier silver = MembershipTier.builder()
+            .id(1L)
+            .name("Silver")
+            .rankOrder(1)
+            .threshold(BigDecimal.ZERO)
+            .pointMultiplier(BigDecimal.valueOf(1.0))
+            .evaluationMonths(12)
+            .benefits("Silver benefits")
+            .isActive(true)
+            .version(1L)
+            .build();
+
+        when(membershipTierRepository.findById(1L)).thenReturn(Optional.of(silver));
+
+        assertThatThrownBy(() -> membershipTierService.deleteMembershipTier(1L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.IS_BASE_TIER);
+            });
+
+        verify(membershipTierRepository, never()).delete(any(MembershipTier.class));
+        verify(auditLogRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteMembershipTier_hasAssignedMembers_throwsConflict() {
+        MembershipTier gold = MembershipTier.builder()
+            .id(2L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(5000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold benefits")
+            .isActive(true)
+            .version(1L)
+            .build();
+
+        when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(gold));
+        when(memberRepository.existsByTierId(2L)).thenReturn(true);
+
+        assertThatThrownBy(() -> membershipTierService.deleteMembershipTier(2L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.HAS_MEMBERS);
+            });
+
+        verify(membershipTierRepository, never()).delete(any(MembershipTier.class));
+        verify(auditLogRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteMembershipTier_hasTierHistory_throwsConflict() {
+        MembershipTier gold = MembershipTier.builder()
+            .id(2L)
+            .name("Gold")
+            .rankOrder(2)
+            .threshold(BigDecimal.valueOf(5000000))
+            .pointMultiplier(BigDecimal.valueOf(1.5))
+            .evaluationMonths(12)
+            .benefits("Gold benefits")
+            .isActive(true)
+            .version(1L)
+            .build();
+
+        when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(gold));
+        when(memberRepository.existsByTierId(2L)).thenReturn(false);
+        when(tierHistoryRepository.existsByFromTierIdOrToTierId(2L, 2L)).thenReturn(true);
+
+        assertThatThrownBy(() -> membershipTierService.deleteMembershipTier(2L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.HAS_MEMBERS);
+            });
+
+        verify(membershipTierRepository, never()).delete(any(MembershipTier.class));
+        verify(auditLogRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteMembershipTier_notFound_throwsException() {
+        when(membershipTierRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> membershipTierService.deleteMembershipTier(999L)).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(membershipTierRepository, never()).delete(any(MembershipTier.class));
+        verify(auditLogRepository, never()).save(any());
     }
 }

@@ -32,9 +32,11 @@ import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateMembershipTierRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.MembershipTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.MembershipTierStatusResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -256,6 +258,97 @@ public class MembershipTierService {
     }
 
     // ──────────────────────────────────────────────────────────────
+    // UPDATE MEMBERSHIP TIER STATUS
+    // ──────────────────────────────────────────────────────────────
+    @Transactional
+    public MembershipTierStatusResponseDTO updateMembershipTierStatus(Long id, UpdateMembershipTierStatusRequestDTO request) {
+        LOG.debug("Request to update MembershipTier status : {}, {}", id, request);
+
+        MembershipTier targetTier = this.membershipTierRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("MembershipTier", id));
+
+        if (!Boolean.TRUE.equals(request.isActive()) && isBaseTier(targetTier)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.IS_BASE_TIER);
+        }
+
+        Boolean previousActive = targetTier.getIsActive();
+        targetTier.setIsActive(request.isActive());
+
+        MembershipTier savedTier = this.membershipTierRepository.saveAndFlush(targetTier);
+
+        UserAccount actor = SecurityUtils.getCurrentUserId()
+            .flatMap(this.userAccountRepository::findById)
+            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
+            .orElse(null);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("TIER_STATUS_UPDATED")
+            .entityType("MEMBERSHIP_TIER")
+            .entityId(savedTier.getId())
+            .oldValue(String.valueOf(previousActive))
+            .newValue(String.valueOf(savedTier.getIsActive()))
+            .createdAt(Instant.now())
+            .actor(actor)
+            .build();
+
+        this.auditLogRepository.save(auditLog);
+
+        return new MembershipTierStatusResponseDTO(savedTier.getId(), savedTier.getIsActive());
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // DELETE MEMBERSHIP TIER
+    // ──────────────────────────────────────────────────────────────
+    @Transactional
+    public void deleteMembershipTier(Long id) {
+        LOG.debug("Request to delete MembershipTier : {}", id);
+
+        MembershipTier targetTier = this.membershipTierRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("MembershipTier", id));
+
+        if (isBaseTier(targetTier)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.IS_BASE_TIER);
+        }
+
+        if (this.memberRepository.existsByTierId(id) || this.tierHistoryRepository.existsByFromTierIdOrToTierId(id, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_MEMBERS);
+        }
+
+        UserAccount actor = SecurityUtils.getCurrentUserId()
+            .flatMap(this.userAccountRepository::findById)
+            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
+            .orElse(null);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("TIER_DELETED")
+            .entityType("MEMBERSHIP_TIER")
+            .entityId(targetTier.getId())
+            .oldValue(targetTier.getName())
+            .createdAt(Instant.now())
+            .actor(actor)
+            .build();
+
+        this.auditLogRepository.save(auditLog);
+
+        int deletedRankOrder = targetTier.getRankOrder();
+        this.membershipTierRepository.delete(targetTier);
+        this.membershipTierRepository.flush();
+
+        List<MembershipTier> tiersToShift = this.membershipTierRepository
+            .findAllByOrderByRankOrderAsc()
+            .stream()
+            .filter(t -> t.getRankOrder() > deletedRankOrder)
+            .toList();
+
+        for (MembershipTier tierToShift : tiersToShift) {
+            tierToShift.setRankOrder(tierToShift.getRankOrder() - 1);
+            this.membershipTierRepository.saveAndFlush(tierToShift);
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
     // GET CUSTOMER TIER PROGRESS
     // ──────────────────────────────────────────────────────────────
     @Transactional(readOnly = true)
@@ -274,7 +367,7 @@ public class MembershipTierService {
         }
 
         Instant now = Instant.now();
-        int evaluationMonths = currentTier.getEvaluationMonths() != null ? currentTier.getEvaluationMonths() : 12;
+        int evaluationMonths = currentTier.getEvaluationMonths();
         Instant start = now.atZone(BUSINESS_ZONE).minusMonths(evaluationMonths).toInstant();
 
         BigDecimal currentSpending = this.invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(memberId, start);
@@ -282,7 +375,7 @@ public class MembershipTierService {
             currentSpending = BigDecimal.ZERO;
         }
 
-        boolean downgradeWarning = currentTier.getThreshold() != null && currentSpending.compareTo(currentTier.getThreshold()) < 0;
+        boolean downgradeWarning = currentSpending.compareTo(currentTier.getThreshold()) < 0;
 
         Optional<MembershipTier> nextTierOpt = this.membershipTierRepository.findNextActiveTier(currentTier.getRankOrder());
 
@@ -310,6 +403,13 @@ public class MembershipTierService {
     // ─────────────────────────────────────────────────────────────────────────────────
     // HELPER METHODS
     // ─────────────────────────────────────────────────────────────────────────────────
+
+    private boolean isBaseTier(MembershipTier tier) {
+        if (tier == null) {
+            return false;
+        }
+        return tier.getRankOrder() == 1 || "Silver".equalsIgnoreCase(tier.getName()) || BigDecimal.ZERO.compareTo(tier.getThreshold()) == 0;
+    }
 
     private void validateTierInvariants(List<MembershipTier> tiers) {
         if (tiers.isEmpty()) {

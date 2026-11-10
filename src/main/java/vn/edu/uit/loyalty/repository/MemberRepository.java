@@ -31,4 +31,6 @@ public interface MemberRepository extends JpaRepository<Member, Long>, JpaSpecif
     Page<Member> findAll(Specification<Member> spec, Pageable pageable);
 
     long countByTierId(Long tierId);
+
+    boolean existsByTierId(Long tierId);
 }

@@ -56,5 +56,10 @@ public final class ErrorConstants {
     public static final String NEGATIVE_STOCK = "NEGATIVE_STOCK";
     public static final String HAS_REDEMPTION_HISTORY = "HAS_REDEMPTION_HISTORY";
 
+    // ── Membership Tier ───────────────────────────────────────────
+    public static final String CONFIRMATION_REQUIRED = "CONFIRMATION_REQUIRED";
+    public static final String IS_BASE_TIER = "IS_BASE_TIER";
+    public static final String HAS_MEMBERS = "HAS_MEMBERS";
+
     private ErrorConstants() {}
 }

@@ -1,5 +1,6 @@
 package vn.edu.uit.loyalty.repository;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -29,4 +30,17 @@ public interface MemberRepository extends JpaRepository<Member, Long>, JpaSpecif
     @Override
     @EntityGraph(attributePaths = { "user", "tier" })
     Page<Member> findAll(Specification<Member> spec, Pageable pageable);
+
+    long countByTierId(Long tierId);
+
+    boolean existsByTierId(Long tierId);
+
+    // TIER EVALUATION JOB: LOCK MEMBER ROW SO A CONCURRENT INVOICE UPGRADE CANNOT INTERLEAVE
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Member m where m.id = :id")
+    Optional<Member> findForUpdateById(@Param("id") Long id);
+
+    // TIER EVALUATION JOB: KEYSET PAGINATION (id > :afterId) SO FAILED MEMBERS DON'T BLOCK NEXT BATCH
+    @Query("select m.id from Member m where m.id > :afterId order by m.id asc")
+    List<Long> findIdsAfterId(@Param("afterId") Long afterId, Pageable pageable);
 }

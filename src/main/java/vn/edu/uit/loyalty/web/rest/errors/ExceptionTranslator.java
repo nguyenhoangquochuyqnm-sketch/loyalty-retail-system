@@ -213,6 +213,9 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.VERSION_CONFLICT -> "Record version conflict, please reload";
                 case ErrorConstants.NEGATIVE_STOCK -> "Stock quantity cannot be negative";
                 case ErrorConstants.HAS_REDEMPTION_HISTORY -> "Reward has redemption history and cannot be deleted. Deactivate instead";
+                case ErrorConstants.CONFIRMATION_REQUIRED -> "Members would be affected and confirmation is required";
+                case ErrorConstants.IS_BASE_TIER -> "Base tier cannot be deactivated or deleted";
+                case ErrorConstants.HAS_MEMBERS -> "Tier has assigned members or history and cannot be deleted";
                 case ErrorConstants.VALIDATION_ERROR -> "Validation error";
                 default -> rse.getReason();
             };

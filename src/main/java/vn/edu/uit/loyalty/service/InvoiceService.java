@@ -1,6 +1,5 @@
 package vn.edu.uit.loyalty.service;
 
-import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -23,24 +22,20 @@ import vn.edu.uit.loyalty.domain.Member;
 import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.domain.Product;
 import vn.edu.uit.loyalty.domain.Store;
-import vn.edu.uit.loyalty.domain.TierHistory;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.Voucher;
 import vn.edu.uit.loyalty.domain.Wallet;
 import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
-import vn.edu.uit.loyalty.domain.enumeration.TierChangeReason;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 import vn.edu.uit.loyalty.repository.InvoiceItemRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.LedgerRepository;
 import vn.edu.uit.loyalty.repository.MemberRepository;
-import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.ProductRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.SystemConfigRepository;
-import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
@@ -98,10 +93,7 @@ public class InvoiceService {
     private SystemConfigRepository systemConfigRepository;
 
     @Autowired
-    private MembershipTierRepository membershipTierRepository;
-
-    @Autowired
-    private TierHistoryRepository tierHistoryRepository;
+    private MembershipTierService membershipTierService;
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -414,7 +406,7 @@ public class InvoiceService {
             this.ledgerRepository.save(earnEntry);
         }
 
-        String newTier = evaluateTierUpgrade(member, currentTier, now);
+        String newTier = this.membershipTierService.evaluateTierUpgrade(member, currentTier, now);
 
         return new InvoiceConfirmResponseDTO(invoice.getInvoiceNo(), grossTotal, discountAmount, totalPaid, pointsEarned, newTier);
     }
@@ -542,40 +534,6 @@ public class InvoiceService {
                 }
             })
             .orElse(DEFAULT_POINT_EXPIRY_MONTHS);
-    }
-
-    private @Nullable String evaluateTierUpgrade(Member member, MembershipTier currentTier, Instant now) {
-        int evaluationMonths = currentTier.getEvaluationMonths();
-
-        Instant start = now.atZone(BUSINESS_ZONE).minusMonths(evaluationMonths).toInstant();
-
-        BigDecimal totalPeriodMoney = this.invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(member.getId(), start);
-        if (totalPeriodMoney == null) {
-            totalPeriodMoney = BigDecimal.ZERO;
-        }
-
-        MembershipTier higherTier = this.membershipTierRepository.findMostQualifiedTier(totalPeriodMoney).orElse(null);
-
-        if (higherTier != null && higherTier.getRankOrder() > currentTier.getRankOrder()) {
-            // UPGRADE TIER
-            MembershipTier previousTier = currentTier;
-            member.setTier(higherTier);
-            member.setTierChangedAt(now);
-            this.memberRepository.save(member);
-
-            // RECORD
-            TierHistory history = new TierHistory()
-                .reason(TierChangeReason.UPGRADE)
-                .periodSpending(totalPeriodMoney)
-                .changedAt(now)
-                .member(member)
-                .fromTier(previousTier)
-                .toTier(higherTier);
-            this.tierHistoryRepository.save(history);
-
-            return higherTier.getName();
-        }
-        return null;
     }
 
     @Transactional

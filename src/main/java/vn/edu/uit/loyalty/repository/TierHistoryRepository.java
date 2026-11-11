@@ -41,4 +41,6 @@ public interface TierHistoryRepository extends JpaRepository<TierHistory, Long>,
         "select tierHistory from TierHistory tierHistory left join fetch tierHistory.member left join fetch tierHistory.fromTier left join fetch tierHistory.toTier where tierHistory.id =:id"
     )
     Optional<TierHistory> findOneWithToOneRelationships(@Param("id") Long id);
+
+    boolean existsByFromTierIdOrToTierId(Long fromTierId, Long toTierId);
 }

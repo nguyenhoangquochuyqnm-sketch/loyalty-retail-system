@@ -26,6 +26,27 @@ public interface LedgerRepository extends JpaRepository<Ledger, Long>, JpaSpecif
     @EntityGraph(attributePaths = { "invoice", "voucher" })
     Page<Ledger> findAllWithEagerRelationshipsBy(Pageable pageable);
 
+    // Spring Data interface-based projection
+    public interface WalletBalanceTotalsProjection {
+        Long getTotalEarned();
+
+        Long getTotalRedeemed();
+
+        Long getTotalExpired();
+    }
+
+    @Query(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN l.entryType = vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType.EARN THEN l.pointsDelta ELSE 0 END), 0L) AS totalEarned,
+            COALESCE(SUM(CASE WHEN l.entryType = vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType.REDEEM THEN ABS(l.pointsDelta) ELSE 0 END), 0L) AS totalRedeemed,
+            COALESCE(SUM(CASE WHEN l.entryType = vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType.EXPIRE THEN ABS(l.pointsDelta) ELSE 0 END), 0L) AS totalExpired
+        FROM Ledger l
+        WHERE l.wallet.id = :walletId
+        """
+    )
+    WalletBalanceTotalsProjection sumPointsBreakdownByWalletId(@Param("walletId") Long walletId);
+
     // FIFO RULE
     @Query(
         """

@@ -23,8 +23,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
+import vn.edu.uit.loyalty.service.WalletService;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.WalletBalanceResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -37,6 +39,9 @@ class CustomerDashBoardControllerTest {
 
     @Mock
     private MembershipTierService membershipTierService;
+
+    @Mock
+    private WalletService walletService;
 
     @InjectMocks
     private CustomerDashBoardController customerDashBoardController;
@@ -119,6 +124,60 @@ class CustomerDashBoardControllerTest {
 
         mockMvc
             .perform(get("/api/v1/me").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void getWalletBalance_success_returns200() throws Exception {
+        WalletBalanceResponseDTO responseDTO = new WalletBalanceResponseDTO(5200L, 12000L, 6000L, 800L);
+
+        when(walletService.getCustomerWalletBalance()).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(get("/api/v1/wallet/balance").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.availableBalance").value(5200))
+            .andExpect(jsonPath("$.totalEarned").value(12000))
+            .andExpect(jsonPath("$.totalRedeemed").value(6000))
+            .andExpect(jsonPath("$.totalExpired").value(800));
+
+        verify(walletService).getCustomerWalletBalance();
+    }
+
+    @Test
+    void getWalletBalance_viaApiPrefix_success_returns200() throws Exception {
+        WalletBalanceResponseDTO responseDTO = new WalletBalanceResponseDTO(100L, 200L, 100L, 0L);
+
+        when(walletService.getCustomerWalletBalance()).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(get("/api/wallet/balance").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.availableBalance").value(100))
+            .andExpect(jsonPath("$.totalEarned").value(200));
+
+        verify(walletService).getCustomerWalletBalance();
+    }
+
+    @Test
+    void getWalletBalance_unauthorized_returns401() throws Exception {
+        when(walletService.getCustomerWalletBalance()).thenThrow(
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/wallet/balance").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
+    }
+
+    @Test
+    void getWalletBalance_walletNotFound_returns404() throws Exception {
+        when(walletService.getCustomerWalletBalance()).thenThrow(new ResourceNotFoundException("Wallet", 999L));
+
+        mockMvc
+            .perform(get("/api/v1/wallet/balance").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
     }

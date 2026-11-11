@@ -11,8 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
+import vn.edu.uit.loyalty.service.WalletService;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.WalletBalanceResponseDTO;
 
 @RestController
 @RequestMapping({ "/api/v1", "/api" })
@@ -27,10 +29,19 @@ public class CustomerDashBoardController {
     @Autowired
     private MembershipTierService membershipTierService;
 
+    @Autowired
+    private WalletService walletService;
+
     @GetMapping("/me")
     public ResponseEntity<CustomerProfileResponseDTO> getCustomerProfile() {
         LOG.debug("REST request to get Customer profile");
         return ResponseEntity.ok(memberService.getCustomerProfile());
+    }
+
+    @GetMapping("/wallet/balance")
+    public ResponseEntity<WalletBalanceResponseDTO> getWalletBalance() {
+        LOG.debug("REST request to get Customer wallet balance");
+        return ResponseEntity.ok(walletService.getCustomerWalletBalance());
     }
 
     @GetMapping("/membership/tier")

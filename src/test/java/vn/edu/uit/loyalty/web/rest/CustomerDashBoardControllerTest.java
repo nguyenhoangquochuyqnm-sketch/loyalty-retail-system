@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,11 +23,15 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
+import vn.edu.uit.loyalty.service.LedgerService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
 import vn.edu.uit.loyalty.service.WalletService;
+import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.WalletBalanceResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
@@ -42,6 +48,9 @@ class CustomerDashBoardControllerTest {
 
     @Mock
     private WalletService walletService;
+
+    @Mock
+    private LedgerService ledgerService;
 
     @InjectMocks
     private CustomerDashBoardController customerDashBoardController;
@@ -315,6 +324,124 @@ class CustomerDashBoardControllerTest {
 
         mockMvc
             .perform(get("/api/v1/membership/tier").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void getLedger_success_returns200() throws Exception {
+        CustomerLedgerEntryResponseDTO earn = new CustomerLedgerEntryResponseDTO(
+            501L,
+            LedgerEntryType.EARN,
+            50,
+            Instant.parse("2027-10-05T08:30:00Z"),
+            "INV-20261005-001",
+            null,
+            Instant.parse("2026-10-05T08:30:00Z")
+        );
+
+        CustomerLedgerEntryResponseDTO redeem = new CustomerLedgerEntryResponseDTO(
+            498L,
+            LedgerEntryType.REDEEM,
+            -100,
+            null,
+            null,
+            "a3b8f1d2-0000-0000-0000-000000000000",
+            Instant.parse("2026-10-04T14:20:00Z")
+        );
+
+        PageResponseDTO<CustomerLedgerEntryResponseDTO> pageResponse = PageResponseDTO.of(List.of(earn, redeem), 1, 20, 87, 5);
+
+        when(ledgerService.getCustomerLedger("EARN", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 5), 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(
+                get("/api/v1/ledger")
+                    .param("type", "EARN")
+                    .param("from", "2026-10-01")
+                    .param("to", "2026-10-05")
+                    .param("page", "1")
+                    .param("size", "20")
+                    .accept(MediaType.APPLICATION_JSON)
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].id").value(501))
+            .andExpect(jsonPath("$.data[0].entryType").value("EARN"))
+            .andExpect(jsonPath("$.data[0].pointsDelta").value(50))
+            .andExpect(jsonPath("$.data[0].expiresAt").value("2027-10-05T08:30:00Z"))
+            .andExpect(jsonPath("$.data[0].invoiceNo").value("INV-20261005-001"))
+            .andExpect(jsonPath("$.data[0].voucherCode").doesNotExist())
+            .andExpect(jsonPath("$.data[1].id").value(498))
+            .andExpect(jsonPath("$.data[1].entryType").value("REDEEM"))
+            .andExpect(jsonPath("$.data[1].pointsDelta").value(-100))
+            .andExpect(jsonPath("$.data[1].voucherCode").value("a3b8f1d2-0000-0000-0000-000000000000"))
+            .andExpect(jsonPath("$.data[1].invoiceNo").doesNotExist())
+            .andExpect(jsonPath("$.data[1].expiresAt").doesNotExist())
+            .andExpect(jsonPath("$.pagination.page").value(1))
+            .andExpect(jsonPath("$.pagination.size").value(20))
+            .andExpect(jsonPath("$.pagination.totalElements").value(87))
+            .andExpect(jsonPath("$.pagination.totalPages").value(5));
+
+        verify(ledgerService).getCustomerLedger("EARN", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 5), 1, 20);
+    }
+
+    @Test
+    void getLedger_viaApiPrefix_success_returns200() throws Exception {
+        PageResponseDTO<CustomerLedgerEntryResponseDTO> pageResponse = PageResponseDTO.of(List.of(), 1, 20, 0, 0);
+
+        when(ledgerService.getCustomerLedger(null, null, null, 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(get("/api/ledger").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isArray())
+            .andExpect(jsonPath("$.pagination.totalElements").value(0));
+
+        verify(ledgerService).getCustomerLedger(null, null, null, 1, 20);
+    }
+
+    @Test
+    void getLedger_invalidDateRange_returns400() throws Exception {
+        when(ledgerService.getCustomerLedger(null, LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 5), 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_DATE_RANGE)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/ledger").param("from", "2026-10-10").param("to", "2026-10-05").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.INVALID_DATE_RANGE));
+    }
+
+    @Test
+    void getLedger_invalidType_returns400() throws Exception {
+        when(ledgerService.getCustomerLedger("UNKNOWN", null, null, 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/ledger").param("type", "UNKNOWN").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+    }
+
+    @Test
+    void getLedger_unauthorized_returns401() throws Exception {
+        when(ledgerService.getCustomerLedger(null, null, null, 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/ledger").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
+    }
+
+    @Test
+    void getLedger_walletNotFound_returns404() throws Exception {
+        when(ledgerService.getCustomerLedger(null, null, null, 1, 20)).thenThrow(new ResourceNotFoundException("Wallet", 999L));
+
+        mockMvc
+            .perform(get("/api/v1/ledger").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
     }

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -18,13 +19,7 @@ public interface LedgerRepository extends JpaRepository<Ledger, Long>, JpaSpecif
     Optional<Ledger> findByInvoiceId(Long invoiceId);
 
     @EntityGraph(attributePaths = { "invoice", "voucher" })
-    Optional<Ledger> findOneWithEagerRelationshipsById(Long id);
-
-    @EntityGraph(attributePaths = { "invoice", "voucher" })
-    List<Ledger> findAllWithEagerRelationshipsBy();
-
-    @EntityGraph(attributePaths = { "invoice", "voucher" })
-    Page<Ledger> findAllWithEagerRelationshipsBy(Pageable pageable);
+    Page<Ledger> findAll(Specification<Ledger> spec, Pageable pageable);
 
     // Spring Data interface-based projection
     public interface WalletBalanceTotalsProjection {

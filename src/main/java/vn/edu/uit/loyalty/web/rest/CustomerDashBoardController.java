@@ -1,19 +1,25 @@
 package vn.edu.uit.loyalty.web.rest;
 
+import java.time.LocalDate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
+import vn.edu.uit.loyalty.service.LedgerService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
 import vn.edu.uit.loyalty.service.WalletService;
+import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.WalletBalanceResponseDTO;
 
 @RestController
@@ -32,6 +38,9 @@ public class CustomerDashBoardController {
     @Autowired
     private WalletService walletService;
 
+    @Autowired
+    private LedgerService ledgerService;
+
     @GetMapping("/me")
     public ResponseEntity<CustomerProfileResponseDTO> getCustomerProfile() {
         LOG.debug("REST request to get Customer profile");
@@ -42,6 +51,18 @@ public class CustomerDashBoardController {
     public ResponseEntity<WalletBalanceResponseDTO> getWalletBalance() {
         LOG.debug("REST request to get Customer wallet balance");
         return ResponseEntity.ok(walletService.getCustomerWalletBalance());
+    }
+
+    @GetMapping("/ledger")
+    public ResponseEntity<PageResponseDTO<CustomerLedgerEntryResponseDTO>> getLedger(
+        @RequestParam(required = false) String type,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "20") int size
+    ) {
+        LOG.debug("REST request to get Customer point ledger - type: {}, from: {}, to: {}, page: {}, size: {}", type, from, to, page, size);
+        return ResponseEntity.ok(ledgerService.getCustomerLedger(type, from, to, page, size));
     }
 
     @GetMapping("/membership/tier")

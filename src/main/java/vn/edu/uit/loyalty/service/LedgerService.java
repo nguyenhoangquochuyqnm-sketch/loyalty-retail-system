@@ -1,11 +1,19 @@
 package vn.edu.uit.loyalty.service;
 
+import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,13 +27,19 @@ import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 import vn.edu.uit.loyalty.repository.LedgerAllocationRepository;
 import vn.edu.uit.loyalty.repository.LedgerRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @Service
 @Transactional
 public class LedgerService {
 
     private static final Logger LOG = LoggerFactory.getLogger(LedgerService.class);
+
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @Autowired
     private LedgerRepository ledgerRepository;
@@ -38,6 +52,9 @@ public class LedgerService {
 
     public record AvailableEarnLotProjection(Long earnLedgerId, Long remainingPoints) {}
 
+    // ──────────────────────────────────────────────────────────────
+    // RECORD AN EARNING LEDGER AND RETURN EARNING LEDGER
+    // ──────────────────────────────────────────────────────────────
     @Transactional
     public Ledger createEarnEntry(Wallet wallet, Invoice invoice, int points) {
         if (points <= 0) {
@@ -106,7 +123,9 @@ public class LedgerService {
         }
     }
 
-    // return the expired points
+    // ──────────────────────────────────────────────────────────────
+    // RECORD AN EXPIRIED LEDGER AND RETURN EXPIERED POINTS
+    // ──────────────────────────────────────────────────────────────
     @Transactional
     public int expireEarnLot(Long earnLedgerId, Instant now) {
         Long walletId = ledgerRepository.findWalletIdById(earnLedgerId).orElse(null);
@@ -161,5 +180,77 @@ public class LedgerService {
 
         LOG.info("Created ledger EXPIRE entry: {} points for wallet: {} (earn ledger {})", remain, wallet.getId(), earnLedgerId);
         return remain;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // GETTING CUSTOMER LEDGER
+    // ──────────────────────────────────────────────────────────────
+    @Transactional(readOnly = true)
+    public PageResponseDTO<CustomerLedgerEntryResponseDTO> getCustomerLedger(
+        String type,
+        LocalDate from,
+        LocalDate to,
+        int page,
+        int size
+    ) {
+        LOG.debug("Request to get logged-in Customer ledger: type={}, from={}, to={}, page={}, size={}", type, from, to, page, size);
+
+        Long memberId = SecurityUtils.getCurrentUserMemberId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_DATE_RANGE);
+        }
+
+        final LedgerEntryType entryType;
+        if (type != null && !type.isBlank()) {
+            try {
+                entryType = LedgerEntryType.valueOf(type.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+            }
+        } else {
+            entryType = null;
+        }
+
+        Wallet wallet = walletRepository
+            .findByMemberId(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException("Wallet for member", memberId));
+
+        int pageNumber = Math.max(1, page);
+        int pageSize = Math.min(Math.max(1, size), 100);
+
+        Specification<Ledger> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("wallet").get("id"), wallet.getId()));
+
+            if (entryType != null) {
+                predicates.add(cb.equal(root.get("entryType"), entryType));
+            }
+
+            if (from != null) {
+                Instant start = from.atStartOfDay(BUSINESS_ZONE).toInstant();
+                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), start));
+            }
+
+            if (to != null) {
+                Instant end = to.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+                predicates.add(cb.lessThan(root.get("createdAt"), end));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        Page<Ledger> ledgerPage = ledgerRepository.findAll(spec, pageable);
+
+        List<CustomerLedgerEntryResponseDTO> dtoList = ledgerPage
+            .getContent()
+            .stream()
+            .map(CustomerLedgerEntryResponseDTO::fromEntity)
+            .toList();
+
+        return PageResponseDTO.of(dtoList, pageNumber, pageSize, ledgerPage.getTotalElements(), ledgerPage.getTotalPages());
     }
 }

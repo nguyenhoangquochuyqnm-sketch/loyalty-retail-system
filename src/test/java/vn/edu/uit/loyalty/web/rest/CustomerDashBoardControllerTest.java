@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,7 +21,9 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
+import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
@@ -28,6 +31,9 @@ import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerDashBoardControllerTest {
+
+    @Mock
+    private MemberService memberService;
 
     @Mock
     private MembershipTierService membershipTierService;
@@ -42,6 +48,79 @@ class CustomerDashBoardControllerTest {
         mockMvc = MockMvcBuilders.standaloneSetup(customerDashBoardController)
             .setControllerAdvice(new ExceptionTranslator(new MockEnvironment()))
             .build();
+    }
+
+    @Test
+    void getCustomerProfile_success_returns200() throws Exception {
+        CustomerProfileResponseDTO responseDTO = new CustomerProfileResponseDTO(
+            42L,
+            1234L,
+            "Nguyen Van A",
+            "a@example.com",
+            "opaque-token-xyz",
+            "Gold",
+            Instant.parse("2026-01-15T08:00:00Z")
+        );
+
+        when(memberService.getCustomerProfile()).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(get("/api/v1/me").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(42))
+            .andExpect(jsonPath("$.memberId").value(1234))
+            .andExpect(jsonPath("$.name").value("Nguyen Van A"))
+            .andExpect(jsonPath("$.email").value("a@example.com"))
+            .andExpect(jsonPath("$.qrCode").value("opaque-token-xyz"))
+            .andExpect(jsonPath("$.tier").value("Gold"))
+            .andExpect(jsonPath("$.memberSince").value("2026-01-15T08:00:00Z"));
+
+        verify(memberService).getCustomerProfile();
+    }
+
+    @Test
+    void getCustomerProfile_viaApiPrefix_success_returns200() throws Exception {
+        CustomerProfileResponseDTO responseDTO = new CustomerProfileResponseDTO(
+            42L,
+            1234L,
+            "Nguyen Van A",
+            "a@example.com",
+            "opaque-token-xyz",
+            "Silver",
+            Instant.parse("2026-01-15T08:00:00Z")
+        );
+
+        when(memberService.getCustomerProfile()).thenReturn(responseDTO);
+
+        mockMvc
+            .perform(get("/api/me").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.memberId").value(1234))
+            .andExpect(jsonPath("$.tier").value("Silver"));
+
+        verify(memberService).getCustomerProfile();
+    }
+
+    @Test
+    void getCustomerProfile_unauthorized_returns401() throws Exception {
+        when(memberService.getCustomerProfile()).thenThrow(
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/me").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
+    }
+
+    @Test
+    void getCustomerProfile_memberNotFound_returns404() throws Exception {
+        when(memberService.getCustomerProfile()).thenThrow(new ResourceNotFoundException("Member", 999L));
+
+        mockMvc
+            .perform(get("/api/v1/me").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
     }
 
     @Test

@@ -111,16 +111,12 @@ public class MembershipTierService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
             }
         } else {
-            Optional<MembershipTier> higherTierOpt = existingTiers
+            targetRankOrder = existingTiers
                 .stream()
                 .filter(t -> t.getThreshold().compareTo(request.threshold()) > 0)
-                .findFirst();
-
-            if (higherTierOpt.isPresent()) {
-                targetRankOrder = higherTierOpt.get().getRankOrder();
-            } else {
-                targetRankOrder = existingTiers.size() + 1;
-            }
+                .findFirst()
+                .map(MembershipTier::getRankOrder)
+                .orElse(existingTiers.size() + 1);
         }
 
         MembershipTier candidateTier = MembershipTier.builder()

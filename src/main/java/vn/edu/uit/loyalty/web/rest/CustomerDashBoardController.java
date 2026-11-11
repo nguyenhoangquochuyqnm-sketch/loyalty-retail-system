@@ -15,10 +15,12 @@ import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.LedgerService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
+import vn.edu.uit.loyalty.service.VoucherService;
 import vn.edu.uit.loyalty.service.WalletService;
 import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CustomerVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.WalletBalanceResponseDTO;
 
@@ -40,6 +42,9 @@ public class CustomerDashBoardController {
 
     @Autowired
     private LedgerService ledgerService;
+
+    @Autowired
+    private VoucherService voucherService;
 
     @GetMapping("/me")
     public ResponseEntity<CustomerProfileResponseDTO> getCustomerProfile() {
@@ -69,5 +74,15 @@ public class CustomerDashBoardController {
     public ResponseEntity<CustomerTierResponseDTO> getMembershipTier() {
         LOG.debug("REST request to get Customer Membership Tier progress");
         return ResponseEntity.ok(membershipTierService.getCustomerTierProgress());
+    }
+
+    @GetMapping("/my/vouchers")
+    public ResponseEntity<PageResponseDTO<CustomerVoucherResponseDTO>> getMyVouchers(
+        @RequestParam(required = false) String status,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "20") int size
+    ) {
+        LOG.debug("REST request to get Customer vouchers - status: {}, page: {}, size: {}", status, page, size);
+        return ResponseEntity.ok(voucherService.getCustomerVouchers(status, page, size));
     }
 }

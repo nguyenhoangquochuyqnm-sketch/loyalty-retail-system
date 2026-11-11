@@ -50,6 +50,7 @@ import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.CancelVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CancelVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CustomerVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.VoucherResponseDTO;
@@ -899,5 +900,208 @@ class VoucherServiceTest {
 
         verify(voucherRepository, never()).saveAndFlush(any());
         verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void getCustomerVouchers_success_resolvesEffectiveStatuses() {
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+        Instant now = Instant.now();
+        Reward reward = Reward.builder().id(10L).name("50K Off Next Purchase").build();
+        Invoice usedInvoice = Invoice.builder().id(200L).invoiceNo("INV-20260925-042").build();
+
+        Voucher vActive = Voucher.builder()
+            .id(1L)
+            .code(UUID.randomUUID())
+            .reward(reward)
+            .member(member)
+            .discountType(DiscountType.FIXED)
+            .discountValue(BigDecimal.valueOf(50000))
+            .minInvoiceAmount(BigDecimal.valueOf(200000))
+            .status(VoucherStatus.ACTIVE)
+            .issuedAt(now.minus(5, ChronoUnit.DAYS))
+            .expiryDate(now.plus(30, ChronoUnit.DAYS))
+            .build();
+
+        Voucher vExpiredByDate = Voucher.builder()
+            .id(2L)
+            .code(UUID.randomUUID())
+            .reward(reward)
+            .member(member)
+            .discountType(DiscountType.FIXED)
+            .discountValue(BigDecimal.valueOf(50000))
+            .minInvoiceAmount(BigDecimal.valueOf(200000))
+            .status(VoucherStatus.ACTIVE)
+            .issuedAt(now.minus(60, ChronoUnit.DAYS))
+            .expiryDate(now.minus(1, ChronoUnit.DAYS))
+            .build();
+
+        Voucher vPendingLockExpired = Voucher.builder()
+            .id(3L)
+            .code(UUID.randomUUID())
+            .reward(reward)
+            .member(member)
+            .discountType(DiscountType.PERCENT)
+            .discountValue(BigDecimal.valueOf(10))
+            .minInvoiceAmount(BigDecimal.valueOf(300000))
+            .status(VoucherStatus.PENDING_USE)
+            .issuedAt(now.minus(10, ChronoUnit.DAYS))
+            .expiryDate(now.plus(20, ChronoUnit.DAYS))
+            .lockedAt(now.minus(30, ChronoUnit.MINUTES))
+            .lockExpiresAt(now.minus(15, ChronoUnit.MINUTES))
+            .build();
+
+        Voucher vPendingLockActive = Voucher.builder()
+            .id(4L)
+            .code(UUID.randomUUID())
+            .reward(reward)
+            .member(member)
+            .discountType(DiscountType.PERCENT)
+            .discountValue(BigDecimal.valueOf(10))
+            .minInvoiceAmount(BigDecimal.valueOf(300000))
+            .status(VoucherStatus.PENDING_USE)
+            .issuedAt(now.minus(10, ChronoUnit.DAYS))
+            .expiryDate(now.plus(20, ChronoUnit.DAYS))
+            .lockedAt(now.minus(5, ChronoUnit.MINUTES))
+            .lockExpiresAt(now.plus(10, ChronoUnit.MINUTES))
+            .build();
+
+        Voucher vUsed = Voucher.builder()
+            .id(5L)
+            .code(UUID.randomUUID())
+            .reward(reward)
+            .member(member)
+            .invoice(usedInvoice)
+            .discountType(DiscountType.PERCENT)
+            .discountValue(BigDecimal.valueOf(10))
+            .minInvoiceAmount(BigDecimal.valueOf(500000))
+            .status(VoucherStatus.USED)
+            .issuedAt(now.minus(15, ChronoUnit.DAYS))
+            .expiryDate(now.plus(15, ChronoUnit.DAYS))
+            .usedAt(now.minus(2, ChronoUnit.DAYS))
+            .build();
+
+        Voucher vCancelled = Voucher.builder()
+            .id(6L)
+            .code(UUID.randomUUID())
+            .reward(reward)
+            .member(member)
+            .discountType(DiscountType.FIXED)
+            .discountValue(BigDecimal.valueOf(20000))
+            .status(VoucherStatus.CANCELLED)
+            .issuedAt(now.minus(20, ChronoUnit.DAYS))
+            .expiryDate(now.plus(10, ChronoUnit.DAYS))
+            .build();
+
+        List<Voucher> voucherList = List.of(vActive, vExpiredByDate, vPendingLockExpired, vPendingLockActive, vUsed, vCancelled);
+        Page<Voucher> page = new PageImpl<>(voucherList, PageRequest.of(0, 20), voucherList.size());
+
+        when(voucherRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+
+        PageResponseDTO<CustomerVoucherResponseDTO> response = voucherService.getCustomerVouchers(null, 1, 20);
+
+        assertThat(response.data()).hasSize(6);
+        assertThat(response.pagination().totalElements()).isEqualTo(6);
+        assertThat(response.pagination().page()).isEqualTo(1);
+        assertThat(response.pagination().size()).isEqualTo(20);
+
+        // 1. ACTIVE
+        assertThat(response.data().get(0).id()).isEqualTo(1L);
+        assertThat(response.data().get(0).status()).isEqualTo(VoucherStatus.ACTIVE);
+        assertThat(response.data().get(0).usedAt()).isNull();
+        assertThat(response.data().get(0).invoiceNo()).isNull();
+
+        // 2. ACTIVE past expiry -> EXPIRED
+        assertThat(response.data().get(1).id()).isEqualTo(2L);
+        assertThat(response.data().get(1).status()).isEqualTo(VoucherStatus.EXPIRED);
+        assertThat(response.data().get(1).usedAt()).isNull();
+        assertThat(response.data().get(1).invoiceNo()).isNull();
+
+        // 3. PENDING_USE past lockExpiresAt and not expired -> ACTIVE
+        assertThat(response.data().get(2).id()).isEqualTo(3L);
+        assertThat(response.data().get(2).status()).isEqualTo(VoucherStatus.ACTIVE);
+        assertThat(response.data().get(2).usedAt()).isNull();
+        assertThat(response.data().get(2).invoiceNo()).isNull();
+
+        // 4. PENDING_USE with valid lock -> PENDING_USE
+        assertThat(response.data().get(3).id()).isEqualTo(4L);
+        assertThat(response.data().get(3).status()).isEqualTo(VoucherStatus.PENDING_USE);
+        assertThat(response.data().get(3).usedAt()).isNull();
+        assertThat(response.data().get(3).invoiceNo()).isNull();
+
+        // 5. USED -> USED with usedAt and invoiceNo
+        assertThat(response.data().get(4).id()).isEqualTo(5L);
+        assertThat(response.data().get(4).status()).isEqualTo(VoucherStatus.USED);
+        assertThat(response.data().get(4).usedAt()).isEqualTo(vUsed.getUsedAt());
+        assertThat(response.data().get(4).invoiceNo()).isEqualTo("INV-20260925-042");
+
+        // 6. CANCELLED -> CANCELLED
+        assertThat(response.data().get(5).id()).isEqualTo(6L);
+        assertThat(response.data().get(5).status()).isEqualTo(VoucherStatus.CANCELLED);
+        assertThat(response.data().get(5).usedAt()).isNull();
+        assertThat(response.data().get(5).invoiceNo()).isNull();
+
+        // Verify persisted status updates on entities
+        assertThat(vExpiredByDate.getStatus()).isEqualTo(VoucherStatus.EXPIRED);
+        assertThat(vPendingLockExpired.getStatus()).isEqualTo(VoucherStatus.ACTIVE);
+        assertThat(vPendingLockExpired.getInvoice()).isNull();
+        assertThat(vPendingLockExpired.getLockedAt()).isNull();
+        assertThat(vPendingLockExpired.getLockExpiresAt()).isNull();
+        verify(voucherRepository).saveAll(List.of(vExpiredByDate, vPendingLockExpired));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(voucherRepository).findAll(any(Specification.class), pageableCaptor.capture());
+        Pageable capturedPageable = pageableCaptor.getValue();
+        assertThat(capturedPageable.getPageNumber()).isEqualTo(0);
+        assertThat(capturedPageable.getPageSize()).isEqualTo(20);
+        assertThat(capturedPageable.getSort().getOrderFor("issuedAt")).isNotNull();
+        assertThat(capturedPageable.getSort().getOrderFor("issuedAt").isDescending()).isTrue();
+    }
+
+    @Test
+    void getCustomerVouchers_withStatusFilter_success() {
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+        when(voucherRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(
+            new PageImpl<>(List.of(), PageRequest.of(0, 20), 0)
+        );
+
+        for (String status : List.of("ACTIVE", "PENDING_USE", "USED", "EXPIRED", "CANCELLED")) {
+            PageResponseDTO<CustomerVoucherResponseDTO> response = voucherService.getCustomerVouchers(status, 1, 20);
+            assertThat(response.data()).isEmpty();
+        }
+
+        verify(voucherRepository, times(5)).findAll(any(Specification.class), any(Pageable.class));
+        verify(voucherRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void getCustomerVouchers_invalidStatus_throwsBadRequest() {
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+        assertThatThrownBy(() -> voucherService.getCustomerVouchers("INVALID_STATUS", 1, 20))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
+
+        verifyNoInteractions(voucherRepository);
+    }
+
+    @Test
+    void getCustomerVouchers_unauthorized_throwsUnauthorized() {
+        mockedSecurityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> voucherService.getCustomerVouchers(null, 1, 20))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.UNAUTHORIZED);
+            });
+
+        verifyNoInteractions(voucherRepository);
     }
 }

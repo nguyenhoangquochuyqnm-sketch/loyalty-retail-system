@@ -38,6 +38,7 @@ import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.CancelVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.ApplyVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CancelVoucherResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CustomerVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RemoveVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.VoucherResponseDTO;
@@ -247,6 +248,103 @@ public class VoucherService {
         this.invoiceRepository.save(invoice);
 
         return new RemoveVoucherResponseDTO("Voucher released", BigDecimal.ZERO, newTotal);
+    }
+
+    // ──────────────────────────────────────────────────────────────────
+    // GET CUSTOMER VOUCHERS (UPDATE THE VOUCHER STATUS BEFORE RETURN)
+    // ──────────────────────────────────────────────────────────────────
+    @Transactional
+    public PageResponseDTO<CustomerVoucherResponseDTO> getCustomerVouchers(String status, int page, int size) {
+        LOG.debug("Request to get customer vouchers - status: {}, page: {}, size: {}", status, page, size);
+
+        Long memberId = SecurityUtils.getCurrentUserMemberId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        final VoucherStatus targetStatus;
+        if (status != null && !status.isBlank()) {
+            try {
+                targetStatus = VoucherStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+            }
+        } else {
+            targetStatus = null;
+        }
+
+        int pageNumber = Math.max(1, page);
+        int pageSize = Math.min(Math.max(1, size), 100);
+
+        Instant now = Instant.now();
+        Specification<Voucher> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("member").get("id"), memberId));
+
+            if (targetStatus != null) {
+                switch (targetStatus) {
+                    case USED -> predicates.add(cb.equal(root.get("status"), VoucherStatus.USED));
+                    case CANCELLED -> predicates.add(cb.equal(root.get("status"), VoucherStatus.CANCELLED));
+                    case EXPIRED -> predicates.add(
+                        cb.or(
+                            cb.equal(root.get("status"), VoucherStatus.EXPIRED),
+                            cb.and(
+                                root.get("status").in(VoucherStatus.ACTIVE, VoucherStatus.PENDING_USE),
+                                cb.lessThanOrEqualTo(root.get("expiryDate"), now)
+                            )
+                        )
+                    );
+                    case ACTIVE -> predicates.add(
+                        cb.and(
+                            cb.greaterThan(root.get("expiryDate"), now),
+                            cb.or(
+                                cb.equal(root.get("status"), VoucherStatus.ACTIVE),
+                                cb.and(
+                                    cb.equal(root.get("status"), VoucherStatus.PENDING_USE),
+                                    cb.isNotNull(root.get("lockExpiresAt")),
+                                    cb.lessThanOrEqualTo(root.get("lockExpiresAt"), now)
+                                )
+                            )
+                        )
+                    );
+                    case PENDING_USE -> predicates.add(
+                        cb.and(
+                            cb.equal(root.get("status"), VoucherStatus.PENDING_USE),
+                            cb.greaterThan(root.get("expiryDate"), now),
+                            cb.or(cb.isNull(root.get("lockExpiresAt")), cb.greaterThan(root.get("lockExpiresAt"), now))
+                        )
+                    );
+                }
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by(Sort.Direction.DESC, "issuedAt", "id"));
+        Page<Voucher> voucherPage = this.voucherRepository.findAll(spec, pageable);
+
+        List<Voucher> vouchersToUpdate = new ArrayList<>();
+        for (Voucher voucher : voucherPage.getContent()) {
+            VoucherStatus effectiveStatus = CustomerVoucherResponseDTO.computeEffectiveStatus(voucher, now);
+            if (voucher.getStatus() != effectiveStatus) {
+                voucher.setStatus(effectiveStatus);
+                voucher.setInvoice(null);
+                voucher.setLockedAt(null);
+                voucher.setLockExpiresAt(null);
+                vouchersToUpdate.add(voucher);
+            }
+        }
+
+        if (!vouchersToUpdate.isEmpty()) {
+            this.voucherRepository.saveAll(vouchersToUpdate);
+        }
+
+        List<CustomerVoucherResponseDTO> dtoList = voucherPage
+            .getContent()
+            .stream()
+            .map(voucher -> CustomerVoucherResponseDTO.fromEntity(voucher, now))
+            .toList();
+
+        return PageResponseDTO.of(dtoList, pageNumber, pageSize, voucherPage.getTotalElements(), voucherPage.getTotalPages());
     }
 
     // ──────────────────────────────────────────────────────────────

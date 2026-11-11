@@ -3,6 +3,9 @@ package vn.edu.uit.loyalty.repository;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -11,6 +14,9 @@ import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 
 @Repository
 public interface VoucherRepository extends JpaRepository<Voucher, Long>, JpaSpecificationExecutor<Voucher> {
+    @EntityGraph(attributePaths = { "reward", "invoice" })
+    Page<Voucher> findAll(Specification<Voucher> spec, Pageable pageable);
+
     @Query(
         """
         SELECT v

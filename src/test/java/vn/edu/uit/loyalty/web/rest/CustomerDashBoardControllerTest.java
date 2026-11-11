@@ -23,14 +23,18 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
+import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 import vn.edu.uit.loyalty.service.LedgerService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
+import vn.edu.uit.loyalty.service.VoucherService;
 import vn.edu.uit.loyalty.service.WalletService;
 import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CustomerVoucherResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.WalletBalanceResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
@@ -51,6 +55,9 @@ class CustomerDashBoardControllerTest {
 
     @Mock
     private LedgerService ledgerService;
+
+    @Mock
+    private VoucherService voucherService;
 
     @InjectMocks
     private CustomerDashBoardController customerDashBoardController;
@@ -444,5 +451,124 @@ class CustomerDashBoardControllerTest {
             .perform(get("/api/v1/ledger").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void getMyVouchers_success_returns200() throws Exception {
+        CustomerVoucherResponseDTO activeVoucher = new CustomerVoucherResponseDTO(
+            55L,
+            "a3b8f1d2-0000-0000-0000-000000000000",
+            "50K Off Next Purchase",
+            DiscountType.FIXED,
+            BigDecimal.valueOf(50000),
+            BigDecimal.valueOf(200000),
+            VoucherStatus.ACTIVE,
+            Instant.parse("2026-09-20T10:00:00Z"),
+            Instant.parse("2026-12-20T23:59:59Z"),
+            null,
+            null
+        );
+
+        CustomerVoucherResponseDTO usedVoucher = new CustomerVoucherResponseDTO(
+            50L,
+            "c7e9a4b1-0000-0000-0000-000000000000",
+            "10% Discount",
+            DiscountType.PERCENT,
+            BigDecimal.valueOf(10),
+            BigDecimal.valueOf(500000),
+            VoucherStatus.USED,
+            Instant.parse("2026-09-10T10:00:00Z"),
+            Instant.parse("2026-11-20T23:59:59Z"),
+            Instant.parse("2026-09-25T15:30:00Z"),
+            "INV-20260925-042"
+        );
+
+        PageResponseDTO<CustomerVoucherResponseDTO> pageResponse = PageResponseDTO.of(List.of(activeVoucher, usedVoucher), 1, 20, 2, 1);
+
+        when(voucherService.getCustomerVouchers(null, 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(get("/api/v1/my/vouchers").param("page", "1").param("size", "20").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].id").value(55))
+            .andExpect(jsonPath("$.data[0].code").value("a3b8f1d2-0000-0000-0000-000000000000"))
+            .andExpect(jsonPath("$.data[0].rewardName").value("50K Off Next Purchase"))
+            .andExpect(jsonPath("$.data[0].discountType").value("FIXED"))
+            .andExpect(jsonPath("$.data[0].discountValue").value(50000))
+            .andExpect(jsonPath("$.data[0].minInvoiceAmount").value(200000))
+            .andExpect(jsonPath("$.data[0].status").value("ACTIVE"))
+            .andExpect(jsonPath("$.data[0].issuedAt").value("2026-09-20T10:00:00Z"))
+            .andExpect(jsonPath("$.data[0].expiryDate").value("2026-12-20T23:59:59Z"))
+            .andExpect(jsonPath("$.data[0].usedAt").doesNotExist())
+            .andExpect(jsonPath("$.data[0].invoiceNo").doesNotExist())
+            .andExpect(jsonPath("$.data[1].id").value(50))
+            .andExpect(jsonPath("$.data[1].code").value("c7e9a4b1-0000-0000-0000-000000000000"))
+            .andExpect(jsonPath("$.data[1].rewardName").value("10% Discount"))
+            .andExpect(jsonPath("$.data[1].discountType").value("PERCENT"))
+            .andExpect(jsonPath("$.data[1].discountValue").value(10))
+            .andExpect(jsonPath("$.data[1].minInvoiceAmount").value(500000))
+            .andExpect(jsonPath("$.data[1].status").value("USED"))
+            .andExpect(jsonPath("$.data[1].usedAt").value("2026-09-25T15:30:00Z"))
+            .andExpect(jsonPath("$.data[1].invoiceNo").value("INV-20260925-042"))
+            .andExpect(jsonPath("$.pagination.page").value(1))
+            .andExpect(jsonPath("$.pagination.size").value(20))
+            .andExpect(jsonPath("$.pagination.totalElements").value(2))
+            .andExpect(jsonPath("$.pagination.totalPages").value(1));
+
+        verify(voucherService).getCustomerVouchers(null, 1, 20);
+    }
+
+    @Test
+    void getMyVouchers_withStatusFilter_success_returns200() throws Exception {
+        PageResponseDTO<CustomerVoucherResponseDTO> pageResponse = PageResponseDTO.of(List.of(), 1, 20, 0, 0);
+
+        when(voucherService.getCustomerVouchers("ACTIVE", 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(get("/api/v1/my/vouchers").param("status", "ACTIVE").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isArray())
+            .andExpect(jsonPath("$.pagination.totalElements").value(0));
+
+        verify(voucherService).getCustomerVouchers("ACTIVE", 1, 20);
+    }
+
+    @Test
+    void getMyVouchers_viaApiPrefix_success_returns200() throws Exception {
+        PageResponseDTO<CustomerVoucherResponseDTO> pageResponse = PageResponseDTO.of(List.of(), 1, 20, 0, 0);
+
+        when(voucherService.getCustomerVouchers(null, 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(get("/api/my/vouchers").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isArray())
+            .andExpect(jsonPath("$.pagination.totalElements").value(0));
+
+        verify(voucherService).getCustomerVouchers(null, 1, 20);
+    }
+
+    @Test
+    void getMyVouchers_invalidStatus_returns400() throws Exception {
+        when(voucherService.getCustomerVouchers("INVALID", 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/my/vouchers").param("status", "INVALID").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+    }
+
+    @Test
+    void getMyVouchers_unauthorized_returns401() throws Exception {
+        when(voucherService.getCustomerVouchers(null, 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/my/vouchers").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }
 }

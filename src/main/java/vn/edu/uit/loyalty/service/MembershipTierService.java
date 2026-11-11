@@ -417,18 +417,18 @@ public class MembershipTierService {
         }
 
         MembershipTier baseTier = tiers.get(0);
-        if ((baseTier.getRankOrder() != null && baseTier.getRankOrder() == 1) || "Silver".equalsIgnoreCase(baseTier.getName())) {
-            if (baseTier.getThreshold() == null || baseTier.getThreshold().compareTo(BigDecimal.ZERO) != 0) {
+        if (baseTier.getRankOrder() == 1 || "Silver".equalsIgnoreCase(baseTier.getName())) {
+            if (baseTier.getThreshold().compareTo(BigDecimal.ZERO) != 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
             }
         }
 
         for (int i = 0; i < tiers.size(); i++) {
             MembershipTier current = tiers.get(i);
-            if (current.getThreshold() == null || current.getThreshold().compareTo(BigDecimal.ZERO) < 0) {
+            if (current.getThreshold().compareTo(BigDecimal.ZERO) < 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
             }
-            if (current.getPointMultiplier() == null || current.getPointMultiplier().compareTo(BigDecimal.ZERO) <= 0) {
+            if (current.getPointMultiplier().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
             }
             if (i > 0) {
@@ -446,7 +446,7 @@ public class MembershipTierService {
     private long calculateAffectedMemberCount(List<MembershipTier> simulatedTiers) {
         List<MembershipTier> activeSimulatedDesc = simulatedTiers
             .stream()
-            .filter(t -> Boolean.TRUE.equals(t.getIsActive()))
+            .filter(MembershipTier::getIsActive)
             .sorted(Comparator.comparing(MembershipTier::getRankOrder).reversed())
             .toList();
 
@@ -536,5 +536,71 @@ public class MembershipTierService {
             return higherTier.getName();
         }
         return null;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // END-OF-DAY TIER EVALUATION:
+    // - DOWNGRADE : SPENDING FELL BELOW CURRENT (ACTIVE) TIER'S THRESHOLD
+    // - REEVALUATION : CURRENT TIER DEACTIVATED,
+    // THRESHOLD LOWERED SO REACH HIGHER TIER WITHOUT NEW INVOICE
+    // ──────────────────────────────────────────────────────────────
+    @Transactional
+    public @Nullable TierChangeReason evaluateMemberTier(Long memberId, Instant now) {
+        // LOCK MEMBER
+        Member member = this.memberRepository.findForUpdateById(memberId).orElse(null);
+        if (member == null) {
+            // may have been deleted
+            return null;
+        }
+
+        MembershipTier currentTier = member.getTier();
+        int evaluationMonths = currentTier.getEvaluationMonths();
+        Instant start = now.atZone(BUSINESS_ZONE).minusMonths(evaluationMonths).toInstant();
+
+        BigDecimal totalPeriodMoney = this.invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(memberId, start);
+        if (totalPeriodMoney == null) {
+            totalPeriodMoney = BigDecimal.ZERO;
+        }
+
+        MembershipTier qualifiedTier = this.membershipTierRepository.findMostQualifiedTier(totalPeriodMoney).orElse(null);
+        if (qualifiedTier == null) {
+            // base tier (threshold = 0), so this indicate misconfiguration
+            LOG.warn("No active qualified tier for memberId={}, periodSpending={}; keeping current tier", memberId, totalPeriodMoney);
+            return null;
+        }
+
+        if (Objects.equals(qualifiedTier.getId(), currentTier.getId())) {
+            return null;
+        }
+
+        TierChangeReason reason =
+            currentTier.getIsActive() && qualifiedTier.getRankOrder() < currentTier.getRankOrder()
+                ? TierChangeReason.DOWNGRADE
+                : TierChangeReason.REEVALUATION;
+
+        member.setTier(qualifiedTier);
+        member.setTierChangedAt(now);
+        this.memberRepository.save(member);
+
+        TierHistory history = new TierHistory()
+            .reason(reason)
+            .periodSpending(totalPeriodMoney)
+            .changedAt(now)
+            .member(member)
+            .fromTier(currentTier)
+            .toTier(qualifiedTier);
+        this.tierHistoryRepository.save(history);
+
+        LOG.info(
+            "Tier {}: memberId={}, {} -> {}, periodSpending={}, windowMonths={}",
+            reason,
+            memberId,
+            currentTier.getName(),
+            qualifiedTier.getName(),
+            totalPeriodMoney,
+            evaluationMonths
+        );
+
+        return reason;
     }
 }

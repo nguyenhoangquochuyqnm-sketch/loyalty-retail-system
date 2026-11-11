@@ -852,6 +852,156 @@ class MembershipTierServiceTest {
         verify(tierHistoryRepository, never()).save(any());
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // END-OF-DAY TIER EVALUATION TESTS
+    // ──────────────────────────────────────────────────────────────
+
+    private MembershipTier buildTier(Long id, String name, int rankOrder, long threshold, boolean isActive) {
+        return MembershipTier.builder()
+            .id(id)
+            .name(name)
+            .rankOrder(rankOrder)
+            .threshold(BigDecimal.valueOf(threshold))
+            .pointMultiplier(BigDecimal.ONE)
+            .evaluationMonths(12)
+            .isActive(isActive)
+            .version(1L)
+            .build();
+    }
+
+    @Test
+    void evaluateMemberTier_spendingBelowCurrentThreshold_downgradesAndRecordsHistory() {
+        MembershipTier silver = buildTier(1L, "Silver", 1, 0, true);
+        MembershipTier gold = buildTier(2L, "Gold", 2, 5000000, true);
+        Member goldMember = Member.builder().id(10L).tier(gold).build();
+        BigDecimal spending = BigDecimal.valueOf(1000000);
+        Instant expectedStart = now.atZone(BUSINESS_ZONE).minusMonths(12).toInstant();
+
+        when(memberRepository.findForUpdateById(10L)).thenReturn(Optional.of(goldMember));
+        when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(10L, expectedStart)).thenReturn(spending);
+        when(membershipTierRepository.findMostQualifiedTier(spending)).thenReturn(Optional.of(silver));
+
+        TierChangeReason reason = membershipTierService.evaluateMemberTier(10L, now);
+
+        assertThat(reason).isEqualTo(TierChangeReason.DOWNGRADE);
+        assertThat(goldMember.getTier()).isEqualTo(silver);
+        assertThat(goldMember.getTierChangedAt()).isEqualTo(now);
+        verify(memberRepository).save(goldMember);
+
+        ArgumentCaptor<TierHistory> historyCaptor = ArgumentCaptor.forClass(TierHistory.class);
+        verify(tierHistoryRepository).save(historyCaptor.capture());
+        TierHistory history = historyCaptor.getValue();
+        assertThat(history.getReason()).isEqualTo(TierChangeReason.DOWNGRADE);
+        assertThat(history.getPeriodSpending()).isEqualTo(spending);
+        assertThat(history.getChangedAt()).isEqualTo(now);
+        assertThat(history.getMember()).isEqualTo(goldMember);
+        assertThat(history.getFromTier()).isEqualTo(gold);
+        assertThat(history.getToTier()).isEqualTo(silver);
+    }
+
+    @Test
+    void evaluateMemberTier_thresholdLoweredQualifiesHigherTier_recordsReevaluation() {
+        MembershipTier silver = buildTier(1L, "Silver", 1, 0, true);
+        MembershipTier gold = buildTier(2L, "Gold", 2, 3000000, true);
+        Member silverMember = Member.builder().id(10L).tier(silver).build();
+        BigDecimal spending = BigDecimal.valueOf(4000000);
+
+        when(memberRepository.findForUpdateById(10L)).thenReturn(Optional.of(silverMember));
+        when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(10L), any(Instant.class))).thenReturn(spending);
+        when(membershipTierRepository.findMostQualifiedTier(spending)).thenReturn(Optional.of(gold));
+
+        TierChangeReason reason = membershipTierService.evaluateMemberTier(10L, now);
+
+        assertThat(reason).isEqualTo(TierChangeReason.REEVALUATION);
+        assertThat(silverMember.getTier()).isEqualTo(gold);
+
+        ArgumentCaptor<TierHistory> historyCaptor = ArgumentCaptor.forClass(TierHistory.class);
+        verify(tierHistoryRepository).save(historyCaptor.capture());
+        assertThat(historyCaptor.getValue().getReason()).isEqualTo(TierChangeReason.REEVALUATION);
+        assertThat(historyCaptor.getValue().getFromTier()).isEqualTo(silver);
+        assertThat(historyCaptor.getValue().getToTier()).isEqualTo(gold);
+    }
+
+    @Test
+    void evaluateMemberTier_currentTierDeactivated_movesToLowerTierAsReevaluation() {
+        MembershipTier silver = buildTier(1L, "Silver", 1, 0, true);
+        MembershipTier gold = buildTier(2L, "Gold", 2, 5000000, false);
+        Member goldMember = Member.builder().id(10L).tier(gold).build();
+        BigDecimal spending = BigDecimal.valueOf(6000000);
+
+        when(memberRepository.findForUpdateById(10L)).thenReturn(Optional.of(goldMember));
+        when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(10L), any(Instant.class))).thenReturn(spending);
+        when(membershipTierRepository.findMostQualifiedTier(spending)).thenReturn(Optional.of(silver));
+
+        TierChangeReason reason = membershipTierService.evaluateMemberTier(10L, now);
+
+        assertThat(reason).isEqualTo(TierChangeReason.REEVALUATION);
+        assertThat(goldMember.getTier()).isEqualTo(silver);
+        verify(tierHistoryRepository).save(any(TierHistory.class));
+    }
+
+    @Test
+    void evaluateMemberTier_qualifiedTierUnchanged_isNoOp() {
+        MembershipTier gold = buildTier(2L, "Gold", 2, 5000000, true);
+        Member goldMember = Member.builder().id(10L).tier(gold).build();
+        BigDecimal spending = BigDecimal.valueOf(7000000);
+
+        when(memberRepository.findForUpdateById(10L)).thenReturn(Optional.of(goldMember));
+        when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(10L), any(Instant.class))).thenReturn(spending);
+        when(membershipTierRepository.findMostQualifiedTier(spending)).thenReturn(Optional.of(gold));
+
+        TierChangeReason reason = membershipTierService.evaluateMemberTier(10L, now);
+
+        assertThat(reason).isNull();
+        assertThat(goldMember.getTier()).isEqualTo(gold);
+        assertThat(goldMember.getTierChangedAt()).isNull();
+        verify(memberRepository, never()).save(any());
+        verify(tierHistoryRepository, never()).save(any());
+    }
+
+    @Test
+    void evaluateMemberTier_nullSpending_treatedAsZero() {
+        MembershipTier silver = buildTier(1L, "Silver", 1, 0, true);
+        MembershipTier gold = buildTier(2L, "Gold", 2, 5000000, true);
+        Member goldMember = Member.builder().id(10L).tier(gold).build();
+
+        when(memberRepository.findForUpdateById(10L)).thenReturn(Optional.of(goldMember));
+        when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(10L), any(Instant.class))).thenReturn(null);
+        when(membershipTierRepository.findMostQualifiedTier(BigDecimal.ZERO)).thenReturn(Optional.of(silver));
+
+        TierChangeReason reason = membershipTierService.evaluateMemberTier(10L, now);
+
+        assertThat(reason).isEqualTo(TierChangeReason.DOWNGRADE);
+        verify(membershipTierRepository).findMostQualifiedTier(BigDecimal.ZERO);
+    }
+
+    @Test
+    void evaluateMemberTier_noQualifiedTier_keepsCurrentTier() {
+        MembershipTier gold = buildTier(2L, "Gold", 2, 5000000, true);
+        Member goldMember = Member.builder().id(10L).tier(gold).build();
+
+        when(memberRepository.findForUpdateById(10L)).thenReturn(Optional.of(goldMember));
+        when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(10L), any(Instant.class))).thenReturn(BigDecimal.ZERO);
+        when(membershipTierRepository.findMostQualifiedTier(BigDecimal.ZERO)).thenReturn(Optional.empty());
+
+        TierChangeReason reason = membershipTierService.evaluateMemberTier(10L, now);
+
+        assertThat(reason).isNull();
+        assertThat(goldMember.getTier()).isEqualTo(gold);
+        verify(memberRepository, never()).save(any());
+        verify(tierHistoryRepository, never()).save(any());
+    }
+
+    @Test
+    void evaluateMemberTier_memberNotFound_returnsNull() {
+        when(memberRepository.findForUpdateById(999L)).thenReturn(Optional.empty());
+
+        TierChangeReason reason = membershipTierService.evaluateMemberTier(999L, now);
+
+        assertThat(reason).isNull();
+        verifyNoInteractions(invoiceRepository, tierHistoryRepository);
+    }
+
     @Test
     void updateMembershipTier_notFound_throwsResourceNotFound() {
         when(membershipTierRepository.findById(999L)).thenReturn(Optional.empty());

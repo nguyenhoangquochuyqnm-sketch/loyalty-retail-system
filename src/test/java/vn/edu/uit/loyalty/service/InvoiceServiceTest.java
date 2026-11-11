@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,6 +41,7 @@ import vn.edu.uit.loyalty.domain.Voucher;
 import vn.edu.uit.loyalty.domain.Wallet;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
+import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
 import vn.edu.uit.loyalty.repository.InvoiceItemRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
@@ -49,10 +56,12 @@ import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceSummaryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceCancelResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -1318,5 +1327,146 @@ class InvoiceServiceTest {
 
         int ttl = invoiceService.getDraftTtlMinutes();
         assertThat(ttl).isEqualTo(30);
+    }
+
+    @Test
+    void getCustomerInvoices_success_withPointsEarned() {
+        Long memberId = 100L;
+        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+            securityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+            Store store1 = new Store();
+            store1.setId(1L);
+            store1.setName("Store ABC");
+
+            Store store2 = new Store();
+            store2.setId(2L);
+            store2.setName("Store XYZ");
+
+            Member member = new Member();
+            member.setId(memberId);
+
+            Invoice inv1 = Invoice.builder()
+                .id(1001L)
+                .invoiceNo("INV-20261005-001")
+                .store(store1)
+                .member(member)
+                .status(InvoiceStatus.PAID)
+                .total(BigDecimal.valueOf(450000))
+                .paidAt(Instant.parse("2026-10-05T08:30:00Z"))
+                .build();
+
+            Invoice inv2 = Invoice.builder()
+                .id(1002L)
+                .invoiceNo("INV-20261006-002")
+                .store(store2)
+                .member(member)
+                .status(InvoiceStatus.PAID)
+                .total(BigDecimal.valueOf(120000))
+                .paidAt(Instant.parse("2026-10-06T14:15:00Z"))
+                .build();
+
+            List<Invoice> invoiceList = List.of(inv2, inv1);
+            Page<Invoice> page = new PageImpl<>(invoiceList, PageRequest.of(0, 20), invoiceList.size());
+
+            when(invoiceRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+
+            Ledger earnLedger = Ledger.builder().id(501L).invoice(inv1).entryType(LedgerEntryType.EARN).pointsDelta(50).build();
+
+            when(ledgerRepository.findAllByInvoiceIdInAndEntryType(List.of(1002L, 1001L), LedgerEntryType.EARN)).thenReturn(
+                List.of(earnLedger)
+            );
+
+            PageResponseDTO<CustomerInvoiceSummaryResponseDTO> response = invoiceService.getCustomerInvoices(null, null, 1, 20);
+
+            assertThat(response.data()).hasSize(2);
+            assertThat(response.pagination().totalElements()).isEqualTo(2);
+            assertThat(response.pagination().page()).isEqualTo(1);
+            assertThat(response.pagination().size()).isEqualTo(20);
+
+            // inv2: no earn ledger -> 0 points
+            assertThat(response.data().get(0).id()).isEqualTo(1002L);
+            assertThat(response.data().get(0).invoiceNo()).isEqualTo("INV-20261006-002");
+            assertThat(response.data().get(0).storeName()).isEqualTo("Store XYZ");
+            assertThat(response.data().get(0).total()).isEqualTo(BigDecimal.valueOf(120000));
+            assertThat(response.data().get(0).pointsEarned()).isEqualTo(0);
+            assertThat(response.data().get(0).paidAt()).isEqualTo(Instant.parse("2026-10-06T14:15:00Z"));
+
+            // inv1: earn ledger -> 50 points
+            assertThat(response.data().get(1).id()).isEqualTo(1001L);
+            assertThat(response.data().get(1).invoiceNo()).isEqualTo("INV-20261005-001");
+            assertThat(response.data().get(1).storeName()).isEqualTo("Store ABC");
+            assertThat(response.data().get(1).total()).isEqualTo(BigDecimal.valueOf(450000));
+            assertThat(response.data().get(1).pointsEarned()).isEqualTo(50);
+            assertThat(response.data().get(1).paidAt()).isEqualTo(Instant.parse("2026-10-05T08:30:00Z"));
+
+            ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+            verify(invoiceRepository).findAll(any(Specification.class), pageableCaptor.capture());
+            Pageable capturedPageable = pageableCaptor.getValue();
+            assertThat(capturedPageable.getPageNumber()).isEqualTo(0);
+            assertThat(capturedPageable.getPageSize()).isEqualTo(20);
+            assertThat(capturedPageable.getSort().getOrderFor("paidAt")).isNotNull();
+            assertThat(capturedPageable.getSort().getOrderFor("paidAt").isDescending()).isTrue();
+        }
+    }
+
+    @Test
+    void getCustomerInvoices_withDateRange_filtersCorrectly() {
+        Long memberId = 100L;
+        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+            securityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+            when(invoiceRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(
+                new PageImpl<>(List.of(), PageRequest.of(0, 20), 0)
+            );
+
+            PageResponseDTO<CustomerInvoiceSummaryResponseDTO> response = invoiceService.getCustomerInvoices(
+                LocalDate.of(2026, 10, 1),
+                LocalDate.of(2026, 10, 31),
+                1,
+                20
+            );
+
+            assertThat(response.data()).isEmpty();
+            verify(invoiceRepository).findAll(any(Specification.class), any(Pageable.class));
+            verifyNoInteractions(ledgerRepository);
+        }
+    }
+
+    @Test
+    void getCustomerInvoices_invalidDateRange_throwsBadRequest() {
+        Long memberId = 100L;
+        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+            securityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.of(memberId));
+
+            assertThatThrownBy(() -> invoiceService.getCustomerInvoices(LocalDate.of(2026, 10, 31), LocalDate.of(2026, 10, 1), 1, 20))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(rse.getReason()).isEqualTo(ErrorConstants.INVALID_DATE_RANGE);
+                });
+
+            verifyNoInteractions(invoiceRepository);
+            verifyNoInteractions(ledgerRepository);
+        }
+    }
+
+    @Test
+    void getCustomerInvoices_unauthorized_throwsUnauthorized() {
+        try (MockedStatic<SecurityUtils> securityUtils = mockStatic(SecurityUtils.class)) {
+            securityUtils.when(SecurityUtils::getCurrentUserMemberId).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> invoiceService.getCustomerInvoices(null, null, 1, 20))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                    assertThat(rse.getReason()).isEqualTo(ErrorConstants.UNAUTHORIZED);
+                });
+
+            verifyNoInteractions(invoiceRepository);
+            verifyNoInteractions(ledgerRepository);
+        }
     }
 }

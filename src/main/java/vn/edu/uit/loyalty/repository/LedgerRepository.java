@@ -1,6 +1,7 @@
 package vn.edu.uit.loyalty.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.Ledger;
+import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 import vn.edu.uit.loyalty.service.LedgerService.AvailableEarnLotProjection;
 
 @Repository
@@ -17,6 +19,12 @@ public interface LedgerRepository extends JpaRepository<Ledger, Long>, JpaSpecif
     boolean existsByInvoiceId(Long invoiceId);
 
     Optional<Ledger> findByInvoiceId(Long invoiceId);
+
+    @Query("SELECT l FROM Ledger l WHERE l.invoice.id IN :invoiceIds AND l.entryType = :entryType")
+    List<Ledger> findAllByInvoiceIdInAndEntryType(
+        @Param("invoiceIds") Collection<Long> invoiceIds,
+        @Param("entryType") LedgerEntryType entryType
+    );
 
     @EntityGraph(attributePaths = { "invoice", "voucher" })
     Page<Ledger> findAll(Specification<Ledger> spec, Pageable pageable);

@@ -1,15 +1,25 @@
 package vn.edu.uit.loyalty.service;
 
+import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -44,11 +54,13 @@ import vn.edu.uit.loyalty.security.UserNotActivatedException;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceSummaryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceCancelResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceConfirmResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceItemUpdateResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -572,5 +584,60 @@ public class InvoiceService {
                 }
             })
             .orElse(DEFAULT_DRAFT_TTL_MINUTES);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponseDTO<CustomerInvoiceSummaryResponseDTO> getCustomerInvoices(LocalDate from, LocalDate to, int page, int size) {
+        LOG.debug("Request to get customer invoices - from: {}, to: {}, page: {}, size: {}", from, to, page, size);
+
+        Long memberId = SecurityUtils.getCurrentUserMemberId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_DATE_RANGE);
+        }
+
+        int pageNumber = Math.max(1, page);
+        int pageSize = Math.min(Math.max(1, size), 100);
+
+        Specification<Invoice> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("member").get("id"), memberId));
+            predicates.add(cb.equal(root.get("status"), InvoiceStatus.PAID));
+
+            if (from != null) {
+                Instant start = from.atStartOfDay(BUSINESS_ZONE).toInstant();
+                predicates.add(cb.greaterThanOrEqualTo(root.get("paidAt"), start));
+            }
+
+            if (to != null) {
+                Instant end = to.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+                predicates.add(cb.lessThan(root.get("paidAt"), end));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by(Sort.Direction.DESC, "paidAt", "id"));
+        Page<Invoice> invoicePage = this.invoiceRepository.findAll(spec, pageable);
+
+        List<Long> invoiceIds = invoicePage.getContent().stream().map(Invoice::getId).toList();
+
+        Map<Long, Integer> pointsByInvoiceId;
+        if (invoiceIds.isEmpty()) {
+            pointsByInvoiceId = Collections.emptyMap();
+        } else {
+            List<Ledger> earnLedgers = this.ledgerRepository.findAllByInvoiceIdInAndEntryType(invoiceIds, LedgerEntryType.EARN);
+            pointsByInvoiceId = earnLedgers.stream().collect(Collectors.toMap(l -> l.getInvoice().getId(), Ledger::getPointsDelta));
+        }
+
+        List<CustomerInvoiceSummaryResponseDTO> dtoList = invoicePage
+            .getContent()
+            .stream()
+            .map(invoice -> CustomerInvoiceSummaryResponseDTO.fromEntity(invoice, pointsByInvoiceId.getOrDefault(invoice.getId(), 0)))
+            .toList();
+
+        return PageResponseDTO.of(dtoList, pageNumber, pageSize, invoicePage.getTotalElements(), invoicePage.getTotalPages());
     }
 }

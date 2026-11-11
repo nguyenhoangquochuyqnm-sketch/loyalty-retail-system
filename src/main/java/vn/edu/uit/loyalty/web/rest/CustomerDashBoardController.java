@@ -12,11 +12,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
+import vn.edu.uit.loyalty.service.InvoiceService;
 import vn.edu.uit.loyalty.service.LedgerService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
 import vn.edu.uit.loyalty.service.VoucherService;
 import vn.edu.uit.loyalty.service.WalletService;
+import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceSummaryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
@@ -45,6 +47,9 @@ public class CustomerDashBoardController {
 
     @Autowired
     private VoucherService voucherService;
+
+    @Autowired
+    private InvoiceService invoiceService;
 
     @GetMapping("/me")
     public ResponseEntity<CustomerProfileResponseDTO> getCustomerProfile() {
@@ -84,5 +89,16 @@ public class CustomerDashBoardController {
     ) {
         LOG.debug("REST request to get Customer vouchers - status: {}, page: {}, size: {}", status, page, size);
         return ResponseEntity.ok(voucherService.getCustomerVouchers(status, page, size));
+    }
+
+    @GetMapping("/my/invoices")
+    public ResponseEntity<PageResponseDTO<CustomerInvoiceSummaryResponseDTO>> getMyInvoices(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "20") int size
+    ) {
+        LOG.debug("REST request to get Customer paid purchase history - from: {}, to: {}, page: {}, size: {}", from, to, page, size);
+        return ResponseEntity.ok(invoiceService.getCustomerInvoices(from, to, page, size));
     }
 }

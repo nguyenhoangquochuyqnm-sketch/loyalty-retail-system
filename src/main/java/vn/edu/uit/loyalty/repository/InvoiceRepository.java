@@ -5,7 +5,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -14,6 +16,9 @@ import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
 
 @Repository
 public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpecificationExecutor<Invoice> {
+    @EntityGraph(attributePaths = { "store", "member" })
+    Page<Invoice> findAll(Specification<Invoice> spec, Pageable pageable);
+
     @EntityGraph(attributePaths = { "member", "store", "cashier" })
     Optional<Invoice> findWithRelationshipsById(Long id);
 

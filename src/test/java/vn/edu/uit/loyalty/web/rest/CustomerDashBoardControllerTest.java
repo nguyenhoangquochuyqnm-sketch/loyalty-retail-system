@@ -26,11 +26,13 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.DiscountType;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
+import vn.edu.uit.loyalty.service.InvoiceService;
 import vn.edu.uit.loyalty.service.LedgerService;
 import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
 import vn.edu.uit.loyalty.service.VoucherService;
 import vn.edu.uit.loyalty.service.WalletService;
+import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceSummaryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerTierResponseDTO;
@@ -58,6 +60,9 @@ class CustomerDashBoardControllerTest {
 
     @Mock
     private VoucherService voucherService;
+
+    @Mock
+    private InvoiceService invoiceService;
 
     @InjectMocks
     private CustomerDashBoardController customerDashBoardController;
@@ -568,6 +573,113 @@ class CustomerDashBoardControllerTest {
 
         mockMvc
             .perform(get("/api/v1/my/vouchers").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
+    }
+
+    @Test
+    void getMyInvoices_success_returns200() throws Exception {
+        CustomerInvoiceSummaryResponseDTO inv1 = new CustomerInvoiceSummaryResponseDTO(
+            1001L,
+            "INV-20261005-001",
+            "Store ABC",
+            BigDecimal.valueOf(450000),
+            50,
+            Instant.parse("2026-10-05T08:30:00Z")
+        );
+        CustomerInvoiceSummaryResponseDTO inv2 = new CustomerInvoiceSummaryResponseDTO(
+            1002L,
+            "INV-20261006-002",
+            "Store XYZ",
+            BigDecimal.valueOf(120000),
+            0,
+            Instant.parse("2026-10-06T14:15:00Z")
+        );
+
+        PageResponseDTO<CustomerInvoiceSummaryResponseDTO> pageResponse = PageResponseDTO.of(List.of(inv1, inv2), 1, 20, 2, 1);
+
+        when(invoiceService.getCustomerInvoices(null, null, 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(get("/api/v1/my/invoices").param("page", "1").param("size", "20").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].id").value(1001))
+            .andExpect(jsonPath("$.data[0].invoiceNo").value("INV-20261005-001"))
+            .andExpect(jsonPath("$.data[0].storeName").value("Store ABC"))
+            .andExpect(jsonPath("$.data[0].total").value(450000))
+            .andExpect(jsonPath("$.data[0].pointsEarned").value(50))
+            .andExpect(jsonPath("$.data[0].paidAt").value("2026-10-05T08:30:00Z"))
+            .andExpect(jsonPath("$.data[1].id").value(1002))
+            .andExpect(jsonPath("$.data[1].invoiceNo").value("INV-20261006-002"))
+            .andExpect(jsonPath("$.data[1].storeName").value("Store XYZ"))
+            .andExpect(jsonPath("$.data[1].total").value(120000))
+            .andExpect(jsonPath("$.data[1].pointsEarned").value(0))
+            .andExpect(jsonPath("$.data[1].paidAt").value("2026-10-06T14:15:00Z"))
+            .andExpect(jsonPath("$.pagination.page").value(1))
+            .andExpect(jsonPath("$.pagination.size").value(20))
+            .andExpect(jsonPath("$.pagination.totalElements").value(2))
+            .andExpect(jsonPath("$.pagination.totalPages").value(1));
+
+        verify(invoiceService).getCustomerInvoices(null, null, 1, 20);
+    }
+
+    @Test
+    void getMyInvoices_withDateRange_success_returns200() throws Exception {
+        PageResponseDTO<CustomerInvoiceSummaryResponseDTO> pageResponse = PageResponseDTO.of(List.of(), 1, 20, 0, 0);
+
+        when(invoiceService.getCustomerInvoices(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(
+                get("/api/v1/my/invoices")
+                    .param("from", "2026-10-01")
+                    .param("to", "2026-10-31")
+                    .param("page", "1")
+                    .param("size", "20")
+                    .accept(MediaType.APPLICATION_JSON)
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isArray())
+            .andExpect(jsonPath("$.pagination.totalElements").value(0));
+
+        verify(invoiceService).getCustomerInvoices(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), 1, 20);
+    }
+
+    @Test
+    void getMyInvoices_viaApiPrefix_success_returns200() throws Exception {
+        PageResponseDTO<CustomerInvoiceSummaryResponseDTO> pageResponse = PageResponseDTO.of(List.of(), 1, 20, 0, 0);
+
+        when(invoiceService.getCustomerInvoices(null, null, 1, 20)).thenReturn(pageResponse);
+
+        mockMvc
+            .perform(get("/api/my/invoices").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isArray())
+            .andExpect(jsonPath("$.pagination.totalElements").value(0));
+
+        verify(invoiceService).getCustomerInvoices(null, null, 1, 20);
+    }
+
+    @Test
+    void getMyInvoices_invalidDateRange_returns400() throws Exception {
+        when(invoiceService.getCustomerInvoices(LocalDate.of(2026, 10, 31), LocalDate.of(2026, 10, 1), 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_DATE_RANGE)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/my/invoices").param("from", "2026-10-31").param("to", "2026-10-01").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.INVALID_DATE_RANGE));
+    }
+
+    @Test
+    void getMyInvoices_unauthorized_returns401() throws Exception {
+        when(invoiceService.getCustomerInvoices(null, null, 1, 20)).thenThrow(
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/my/invoices").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }

@@ -157,7 +157,7 @@ class CustomerDashBoardControllerTest {
         when(walletService.getCustomerWalletBalance()).thenReturn(responseDTO);
 
         mockMvc
-            .perform(get("/api/v1/wallet/balance").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/wallet").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.availableBalance").value(5200))
             .andExpect(jsonPath("$.totalEarned").value(12000))
@@ -174,7 +174,7 @@ class CustomerDashBoardControllerTest {
         when(walletService.getCustomerWalletBalance()).thenReturn(responseDTO);
 
         mockMvc
-            .perform(get("/api/wallet/balance").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/me/wallet").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.availableBalance").value(100))
             .andExpect(jsonPath("$.totalEarned").value(200));
@@ -189,7 +189,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/wallet/balance").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/wallet").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }
@@ -199,7 +199,7 @@ class CustomerDashBoardControllerTest {
         when(walletService.getCustomerWalletBalance()).thenThrow(new ResourceNotFoundException("Wallet", 999L));
 
         mockMvc
-            .perform(get("/api/v1/wallet/balance").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/wallet").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
     }
@@ -224,7 +224,7 @@ class CustomerDashBoardControllerTest {
         when(membershipTierService.getCustomerTierProgress()).thenReturn(responseDTO);
 
         mockMvc
-            .perform(get("/api/v1/membership/tier").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/tier").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.tier.id").value(2))
             .andExpect(jsonPath("$.tier.name").value("Gold"))
@@ -260,7 +260,7 @@ class CustomerDashBoardControllerTest {
         when(membershipTierService.getCustomerTierProgress()).thenReturn(responseDTO);
 
         mockMvc
-            .perform(get("/api/membership/tier").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/me/tier").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.tier.name").value("Silver"));
 
@@ -287,7 +287,7 @@ class CustomerDashBoardControllerTest {
         when(membershipTierService.getCustomerTierProgress()).thenReturn(responseDTO);
 
         mockMvc
-            .perform(get("/api/v1/membership/tier").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/tier").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.tier.name").value("Diamond"))
             .andExpect(jsonPath("$.progress.nextTierName").value(nullValue()))
@@ -314,7 +314,7 @@ class CustomerDashBoardControllerTest {
         when(membershipTierService.getCustomerTierProgress()).thenReturn(responseDTO);
 
         mockMvc
-            .perform(get("/api/v1/membership/tier").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/tier").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.downgradeWarning").value(true));
     }
@@ -326,7 +326,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/membership/tier").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/tier").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }
@@ -336,7 +336,7 @@ class CustomerDashBoardControllerTest {
         when(membershipTierService.getCustomerTierProgress()).thenThrow(new ResourceNotFoundException("Member", 999L));
 
         mockMvc
-            .perform(get("/api/v1/membership/tier").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/tier").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
     }
@@ -369,7 +369,7 @@ class CustomerDashBoardControllerTest {
 
         mockMvc
             .perform(
-                get("/api/v1/ledger")
+                get("/api/v1/me/ledger")
                     .param("type", "EARN")
                     .param("from", "2026-10-01")
                     .param("to", "2026-10-05")
@@ -405,7 +405,7 @@ class CustomerDashBoardControllerTest {
         when(ledgerService.getCustomerLedger(null, null, null, 1, 20)).thenReturn(pageResponse);
 
         mockMvc
-            .perform(get("/api/ledger").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/me/ledger").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data").isArray())
             .andExpect(jsonPath("$.pagination.totalElements").value(0));
@@ -420,7 +420,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/ledger").param("from", "2026-10-10").param("to", "2026-10-05").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/ledger").param("from", "2026-10-10").param("to", "2026-10-05").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.INVALID_DATE_RANGE));
     }
@@ -432,7 +432,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/ledger").param("type", "UNKNOWN").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/ledger").param("type", "UNKNOWN").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
     }
@@ -444,7 +444,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/ledger").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/ledger").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }
@@ -454,7 +454,7 @@ class CustomerDashBoardControllerTest {
         when(ledgerService.getCustomerLedger(null, null, null, 1, 20)).thenThrow(new ResourceNotFoundException("Wallet", 999L));
 
         mockMvc
-            .perform(get("/api/v1/ledger").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/ledger").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
     }
@@ -494,7 +494,7 @@ class CustomerDashBoardControllerTest {
         when(voucherService.getCustomerVouchers(null, 1, 20)).thenReturn(pageResponse);
 
         mockMvc
-            .perform(get("/api/v1/my/vouchers").param("page", "1").param("size", "20").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/vouchers").param("page", "1").param("size", "20").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[0].id").value(55))
             .andExpect(jsonPath("$.data[0].code").value("a3b8f1d2-0000-0000-0000-000000000000"))
@@ -531,7 +531,7 @@ class CustomerDashBoardControllerTest {
         when(voucherService.getCustomerVouchers("ACTIVE", 1, 20)).thenReturn(pageResponse);
 
         mockMvc
-            .perform(get("/api/v1/my/vouchers").param("status", "ACTIVE").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/vouchers").param("status", "ACTIVE").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data").isArray())
             .andExpect(jsonPath("$.pagination.totalElements").value(0));
@@ -546,7 +546,7 @@ class CustomerDashBoardControllerTest {
         when(voucherService.getCustomerVouchers(null, 1, 20)).thenReturn(pageResponse);
 
         mockMvc
-            .perform(get("/api/my/vouchers").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/me/vouchers").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data").isArray())
             .andExpect(jsonPath("$.pagination.totalElements").value(0));
@@ -561,7 +561,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/my/vouchers").param("status", "INVALID").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/vouchers").param("status", "INVALID").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
     }
@@ -573,7 +573,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/my/vouchers").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/vouchers").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }
@@ -602,7 +602,7 @@ class CustomerDashBoardControllerTest {
         when(invoiceService.getCustomerInvoices(null, null, 1, 20)).thenReturn(pageResponse);
 
         mockMvc
-            .perform(get("/api/v1/my/invoices").param("page", "1").param("size", "20").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/invoices").param("page", "1").param("size", "20").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[0].id").value(1001))
             .andExpect(jsonPath("$.data[0].invoiceNo").value("INV-20261005-001"))
@@ -632,7 +632,7 @@ class CustomerDashBoardControllerTest {
 
         mockMvc
             .perform(
-                get("/api/v1/my/invoices")
+                get("/api/v1/me/invoices")
                     .param("from", "2026-10-01")
                     .param("to", "2026-10-31")
                     .param("page", "1")
@@ -653,7 +653,7 @@ class CustomerDashBoardControllerTest {
         when(invoiceService.getCustomerInvoices(null, null, 1, 20)).thenReturn(pageResponse);
 
         mockMvc
-            .perform(get("/api/my/invoices").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/me/invoices").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data").isArray())
             .andExpect(jsonPath("$.pagination.totalElements").value(0));
@@ -668,7 +668,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/my/invoices").param("from", "2026-10-31").param("to", "2026-10-01").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/invoices").param("from", "2026-10-31").param("to", "2026-10-01").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.INVALID_DATE_RANGE));
     }
@@ -680,7 +680,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/my/invoices").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/invoices").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }
@@ -715,7 +715,7 @@ class CustomerDashBoardControllerTest {
         when(invoiceService.getCustomerInvoiceDetail(1001L)).thenReturn(detailDTO);
 
         mockMvc
-            .perform(get("/api/v1/my/invoices/1001").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/invoices/1001").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.id").value(1001))
             .andExpect(jsonPath("$.invoiceNo").value("INV-20261005-001"))
@@ -755,7 +755,7 @@ class CustomerDashBoardControllerTest {
         when(invoiceService.getCustomerInvoiceDetail(1002L)).thenReturn(detailDTO);
 
         mockMvc
-            .perform(get("/api/my/invoices/1002").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/me/invoices/1002").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.id").value(1002))
             .andExpect(jsonPath("$.voucher").value(nullValue()))
@@ -771,7 +771,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/my/invoices/1001").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/invoices/1001").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.FORBIDDEN));
     }
@@ -781,7 +781,7 @@ class CustomerDashBoardControllerTest {
         when(invoiceService.getCustomerInvoiceDetail(9999L)).thenThrow(new ResourceNotFoundException("Invoice", 9999L));
 
         mockMvc
-            .perform(get("/api/v1/my/invoices/9999").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/invoices/9999").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
     }
@@ -793,7 +793,7 @@ class CustomerDashBoardControllerTest {
         );
 
         mockMvc
-            .perform(get("/api/v1/my/invoices/1001").accept(MediaType.APPLICATION_JSON))
+            .perform(get("/api/v1/me/invoices/1001").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }

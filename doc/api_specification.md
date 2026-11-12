@@ -111,7 +111,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 
 ### Ownership and Security Logging
 
-- Customer endpoints under `/my` and `/wallet` always filter by the `memberId` claim.
+- Customer endpoints under `/me` always filter by the `memberId` claim.
 - When a record exists but belongs to someone else (another customer, another store, another cashier's draft), the server responds `403 FORBIDDEN` and inserts an `audit_log` entry (`SECURITY_VIOLATION`).
 
 ### Role-Based Access Matrix
@@ -120,7 +120,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 | ----------------------------------------------------------------------------- | :------: | :-----: | :--------------------: | :-----: |
 | Authentication                                                                |    ✔     |    ✔    |           ✔            |    ✔    |
 | Registration                                                                  |    ✔     |    —    |           —            |    —    |
-| Customer dashboard (`/me`, `/wallet`, `/my/*`, `/membership/tier`, `/ledger`) |    ✔     |    —    |           —            |    —    |
+| Customer dashboard (`/me`, `/me/*`)                                           |    ✔     |    —    |           —            |    —    |
 | Rewards browsing and redemption                                               |    ✔     |    —    |           —            |    —    |
 | POS operations (identify, invoices, vouchers, product search)                 |    —     |    ✔    |           —            |    —    |
 | Cashier account management                                                    |    —     |    —    |     ✔ (own store)      |    —    |
@@ -351,7 +351,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 
 ---
 
-### 2.2 GET `/wallet/balance`
+### 2.2 GET `/me/wallet`
 
 **Description:** Detailed point balances for the logged-in customer.
 **Auth:** `CUSTOMER`
@@ -375,7 +375,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 
 ---
 
-### 2.3 GET `/membership/tier`
+### 2.3 GET `/me/tier`
 
 **Description:** The customer's current tier, benefits, and upgrade or downgrade progress.
 **Auth:** `CUSTOMER`
@@ -409,7 +409,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 
 ---
 
-### 2.4 GET `/ledger`
+### 2.4 GET `/me/ledger`
 
 **Description:** Paginated point transaction history.
 **Auth:** `CUSTOMER`
@@ -457,7 +457,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 
 ---
 
-### 2.5 GET `/my/vouchers`
+### 2.5 GET `/me/vouchers`
 
 **Description:** All vouchers owned by the logged-in customer with their effective status.
 **Auth:** `CUSTOMER`
@@ -504,7 +504,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 
 ---
 
-### 2.6 GET `/my/invoices`
+### 2.6 GET `/me/invoices`
 
 **Description:** Paginated purchase history of the logged-in customer.
 **Auth:** `CUSTOMER`
@@ -539,7 +539,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 
 ---
 
-### 2.7 GET `/my/invoices/{id}`
+### 2.7 GET `/me/invoices/{id}`
 
 **Description:** Full detail of one invoice.
 **Auth:** `CUSTOMER`

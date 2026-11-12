@@ -59,13 +59,13 @@ public class CustomerDashBoardController {
         return ResponseEntity.ok(memberService.getCustomerProfile());
     }
 
-    @GetMapping("/wallet/balance")
+    @GetMapping("/me/wallet")
     public ResponseEntity<WalletBalanceResponseDTO> getWalletBalance() {
         LOG.debug("REST request to get Customer wallet balance");
         return ResponseEntity.ok(walletService.getCustomerWalletBalance());
     }
 
-    @GetMapping("/ledger")
+    @GetMapping("/me/ledger")
     public ResponseEntity<PageResponseDTO<CustomerLedgerEntryResponseDTO>> getLedger(
         @RequestParam(required = false) String type,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -77,13 +77,13 @@ public class CustomerDashBoardController {
         return ResponseEntity.ok(ledgerService.getCustomerLedger(type, from, to, page, size));
     }
 
-    @GetMapping("/membership/tier")
+    @GetMapping("/me/tier")
     public ResponseEntity<CustomerTierResponseDTO> getMembershipTier() {
         LOG.debug("REST request to get Customer Membership Tier progress");
         return ResponseEntity.ok(membershipTierService.getCustomerTierProgress());
     }
 
-    @GetMapping("/my/vouchers")
+    @GetMapping("/me/vouchers")
     public ResponseEntity<PageResponseDTO<CustomerVoucherResponseDTO>> getMyVouchers(
         @RequestParam(required = false) String status,
         @RequestParam(defaultValue = "1") int page,
@@ -93,7 +93,7 @@ public class CustomerDashBoardController {
         return ResponseEntity.ok(voucherService.getCustomerVouchers(status, page, size));
     }
 
-    @GetMapping("/my/invoices")
+    @GetMapping("/me/invoices")
     public ResponseEntity<PageResponseDTO<CustomerInvoiceSummaryResponseDTO>> getMyInvoices(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -104,7 +104,7 @@ public class CustomerDashBoardController {
         return ResponseEntity.ok(invoiceService.getCustomerInvoices(from, to, page, size));
     }
 
-    @GetMapping("/my/invoices/{id}")
+    @GetMapping("/me/invoices/{id}")
     public ResponseEntity<CustomerInvoiceDetailResponseDTO> getMyInvoiceDetail(@PathVariable Long id) {
         LOG.debug("REST request to get Customer invoice detail - id: {}", id);
         return ResponseEntity.ok(invoiceService.getCustomerInvoiceDetail(id));

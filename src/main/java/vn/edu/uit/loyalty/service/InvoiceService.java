@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -632,7 +631,7 @@ public class InvoiceService {
 
         Map<Long, Integer> pointsByInvoiceId;
         if (invoiceIds.isEmpty()) {
-            pointsByInvoiceId = Collections.emptyMap();
+            pointsByInvoiceId = Map.of();
         } else {
             List<Ledger> earnLedgers = this.ledgerRepository.findAllByInvoiceIdInAndEntryType(invoiceIds, LedgerEntryType.EARN);
             pointsByInvoiceId = earnLedgers.stream().collect(Collectors.toMap(l -> l.getInvoice().getId(), Ledger::getPointsDelta));

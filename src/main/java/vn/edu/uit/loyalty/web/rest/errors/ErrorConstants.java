@@ -10,12 +10,14 @@ package vn.edu.uit.loyalty.web.rest.errors;
  */
 public final class ErrorConstants {
 
-    // ── Validation / Constraint ──────────────────────────────────
+    // ── Common / Validation ──────────────────────────────────────
     public static final String VALIDATION_ERROR = "VALIDATION_ERROR";
     public static final String CONCURRENCY_FAILURE = "CONCURRENCY_FAILURE";
+    public static final String INVALID_DATE_RANGE = "INVALID_DATE_RANGE";
 
     // ── Authentication / Authorization ───────────────────────────
     public static final String ACCESS_DENIED = "ACCESS_DENIED";
+    public static final String FORBIDDEN = "FORBIDDEN";
     public static final String UNAUTHORIZED = "UNAUTHORIZED";
     public static final String MISSING_STORE_ID = "MISSING_STORE_ID";
     public static final String BAD_CREDENTIALS = "BAD_CREDENTIALS";

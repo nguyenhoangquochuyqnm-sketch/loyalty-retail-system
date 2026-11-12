@@ -5,6 +5,8 @@
 ### Prefer Modern Java Syntax (Modernizer & Optional Handling)
 
 - Follow modern Java idioms and standards enforced by `modernizer-maven-plugin`.
+- Prefer modern Java collection factory methods:
+  - Use `Map.of()`, `List.of()`, `Set.of()` instead of legacy `Collections.emptyMap()`, `Collections.emptyList()`, `Collections.emptySet()`, `Collections.singletonMap(...)`, `Collections.singletonList(...)`, or `Collections.singleton(...)`.
 - For `java.util.Optional`:
   - **Never use `Optional.get()`**.
   - When extracting a value that is expected to be present, use `Optional.orElseThrow()`.

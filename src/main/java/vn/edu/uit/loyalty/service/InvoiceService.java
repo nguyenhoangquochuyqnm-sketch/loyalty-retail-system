@@ -25,6 +25,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.InvoiceItem;
 import vn.edu.uit.loyalty.domain.Ledger;
@@ -39,6 +40,7 @@ import vn.edu.uit.loyalty.domain.enumeration.InvoiceStatus;
 import vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.domain.enumeration.VoucherStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.InvoiceItemRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.LedgerRepository;
@@ -54,6 +56,7 @@ import vn.edu.uit.loyalty.security.UserNotActivatedException;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.InvoiceItemUpdateRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceDetailResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceSummaryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DraftInvoiceResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.InvoiceCancelResponseDTO;
@@ -106,6 +109,9 @@ public class InvoiceService {
 
     @Autowired
     private MembershipTierService membershipTierService;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -639,5 +645,46 @@ public class InvoiceService {
             .toList();
 
         return PageResponseDTO.of(dtoList, pageNumber, pageSize, invoicePage.getTotalElements(), invoicePage.getTotalPages());
+    }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public CustomerInvoiceDetailResponseDTO getCustomerInvoiceDetail(Long id) {
+        LOG.debug("Request to get customer invoice detail : {}", id);
+
+        Long memberId = SecurityUtils.getCurrentUserMemberId().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        Invoice invoice = this.invoiceRepository
+            .findWithRelationshipsById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice", id));
+
+        if (!invoice.getMember().getId().equals(memberId)) {
+            UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+            AuditLog auditLog = AuditLog.builder()
+                .action("SECURITY_VIOLATION")
+                .entityType("INVOICE")
+                .entityId(id)
+                .reason("Customer attempted to access another member's invoice")
+                .createdAt(Instant.now())
+                .actor(actor)
+                .build();
+            this.auditLogRepository.saveAndFlush(auditLog);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.FORBIDDEN);
+        }
+
+        if (invoice.getStatus() != InvoiceStatus.PAID) {
+            throw new ResourceNotFoundException("Invoice", id);
+        }
+
+        List<InvoiceItem> items = this.invoiceItemRepository.findAllByInvoiceIdWithProduct(id);
+        Voucher usedVoucher = this.voucherRepository.findByInvoiceIdAndStatus(id, VoucherStatus.USED).orElse(null);
+        int pointsEarned = this.ledgerRepository
+            .findByInvoiceId(id)
+            .filter(ledger -> ledger.getEntryType() == LedgerEntryType.EARN)
+            .map(Ledger::getPointsDelta)
+            .orElse(0);
+
+        return CustomerInvoiceDetailResponseDTO.fromEntity(invoice, items, usedVoucher, pointsEarned);
     }
 }

@@ -8,6 +8,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,6 +19,7 @@ import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
 import vn.edu.uit.loyalty.service.VoucherService;
 import vn.edu.uit.loyalty.service.WalletService;
+import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceDetailResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceSummaryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
@@ -100,5 +102,11 @@ public class CustomerDashBoardController {
     ) {
         LOG.debug("REST request to get Customer paid purchase history - from: {}, to: {}, page: {}, size: {}", from, to, page, size);
         return ResponseEntity.ok(invoiceService.getCustomerInvoices(from, to, page, size));
+    }
+
+    @GetMapping("/my/invoices/{id}")
+    public ResponseEntity<CustomerInvoiceDetailResponseDTO> getMyInvoiceDetail(@PathVariable Long id) {
+        LOG.debug("REST request to get Customer invoice detail - id: {}", id);
+        return ResponseEntity.ok(invoiceService.getCustomerInvoiceDetail(id));
     }
 }

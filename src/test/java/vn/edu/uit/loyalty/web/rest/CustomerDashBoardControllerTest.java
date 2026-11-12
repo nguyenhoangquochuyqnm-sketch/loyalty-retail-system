@@ -32,6 +32,7 @@ import vn.edu.uit.loyalty.service.MemberService;
 import vn.edu.uit.loyalty.service.MembershipTierService;
 import vn.edu.uit.loyalty.service.VoucherService;
 import vn.edu.uit.loyalty.service.WalletService;
+import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceDetailResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerInvoiceSummaryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerLedgerEntryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.CustomerProfileResponseDTO;
@@ -680,6 +681,119 @@ class CustomerDashBoardControllerTest {
 
         mockMvc
             .perform(get("/api/v1/my/invoices").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
+    }
+
+    @Test
+    void getMyInvoiceDetail_withVoucher_success_returns200() throws Exception {
+        CustomerInvoiceDetailResponseDTO detailDTO = new CustomerInvoiceDetailResponseDTO(
+            1001L,
+            "INV-20261005-001",
+            "Store ABC",
+            Instant.parse("2026-10-05T08:30:00Z"),
+            List.of(
+                new CustomerInvoiceDetailResponseDTO.ItemDTO(
+                    "Premium Coffee",
+                    "Beverages",
+                    BigDecimal.valueOf(50000),
+                    3,
+                    BigDecimal.valueOf(150000)
+                )
+            ),
+            BigDecimal.valueOf(500000),
+            BigDecimal.valueOf(50000),
+            new CustomerInvoiceDetailResponseDTO.VoucherDTO(
+                "a3b8f1d2-0000-0000-0000-000000000000",
+                DiscountType.FIXED,
+                BigDecimal.valueOf(50000)
+            ),
+            BigDecimal.valueOf(450000),
+            50
+        );
+
+        when(invoiceService.getCustomerInvoiceDetail(1001L)).thenReturn(detailDTO);
+
+        mockMvc
+            .perform(get("/api/v1/my/invoices/1001").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(1001))
+            .andExpect(jsonPath("$.invoiceNo").value("INV-20261005-001"))
+            .andExpect(jsonPath("$.storeName").value("Store ABC"))
+            .andExpect(jsonPath("$.paidAt").value("2026-10-05T08:30:00Z"))
+            .andExpect(jsonPath("$.items[0].productName").value("Premium Coffee"))
+            .andExpect(jsonPath("$.items[0].categoryName").value("Beverages"))
+            .andExpect(jsonPath("$.items[0].unitPrice").value(50000))
+            .andExpect(jsonPath("$.items[0].quantity").value(3))
+            .andExpect(jsonPath("$.items[0].lineTotal").value(150000))
+            .andExpect(jsonPath("$.grossTotal").value(500000))
+            .andExpect(jsonPath("$.discountAmount").value(50000))
+            .andExpect(jsonPath("$.voucher.code").value("a3b8f1d2-0000-0000-0000-000000000000"))
+            .andExpect(jsonPath("$.voucher.discountType").value("FIXED"))
+            .andExpect(jsonPath("$.voucher.discountValue").value(50000))
+            .andExpect(jsonPath("$.total").value(450000))
+            .andExpect(jsonPath("$.pointsEarned").value(50));
+
+        verify(invoiceService).getCustomerInvoiceDetail(1001L);
+    }
+
+    @Test
+    void getMyInvoiceDetail_withoutVoucher_viaApiPrefix_rendersNullVoucher_returns200() throws Exception {
+        CustomerInvoiceDetailResponseDTO detailDTO = new CustomerInvoiceDetailResponseDTO(
+            1002L,
+            "INV-20261006-002",
+            "Store XYZ",
+            Instant.parse("2026-10-06T14:15:00Z"),
+            List.of(),
+            BigDecimal.valueOf(120000),
+            BigDecimal.ZERO,
+            null,
+            BigDecimal.valueOf(120000),
+            0
+        );
+
+        when(invoiceService.getCustomerInvoiceDetail(1002L)).thenReturn(detailDTO);
+
+        mockMvc
+            .perform(get("/api/my/invoices/1002").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(1002))
+            .andExpect(jsonPath("$.voucher").value(nullValue()))
+            .andExpect(jsonPath("$.pointsEarned").value(0));
+
+        verify(invoiceService).getCustomerInvoiceDetail(1002L);
+    }
+
+    @Test
+    void getMyInvoiceDetail_forbidden_returns403() throws Exception {
+        when(invoiceService.getCustomerInvoiceDetail(1001L)).thenThrow(
+            new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.FORBIDDEN)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/my/invoices/1001").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.FORBIDDEN));
+    }
+
+    @Test
+    void getMyInvoiceDetail_notFound_returns404() throws Exception {
+        when(invoiceService.getCustomerInvoiceDetail(9999L)).thenThrow(new ResourceNotFoundException("Invoice", 9999L));
+
+        mockMvc
+            .perform(get("/api/v1/my/invoices/9999").accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void getMyInvoiceDetail_unauthorized_returns401() throws Exception {
+        when(invoiceService.getCustomerInvoiceDetail(1001L)).thenThrow(
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED, ErrorConstants.UNAUTHORIZED)
+        );
+
+        mockMvc
+            .perform(get("/api/v1/my/invoices/1001").accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.UNAUTHORIZED));
     }

@@ -1,6 +1,7 @@
 package vn.edu.uit.loyalty.service;
 
 import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
@@ -16,18 +17,25 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Product;
 import vn.edu.uit.loyalty.domain.ProductCategory;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 import vn.edu.uit.loyalty.domain.enumeration.ProductStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
 import vn.edu.uit.loyalty.repository.ProductRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ProductRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateProductStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.ProductStatusResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -40,6 +48,12 @@ public class ProductService {
 
     @Autowired
     private ProductCategoryRepository productCategoryRepository;
+
+    @Autowired
+    private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     @Transactional(readOnly = true)
     public PageResponseDTO<ProductResponseDTO> getProducts(String search, Long categoryId, String status, int page, int size) {
@@ -109,10 +123,7 @@ public class ProductService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_CODE);
         }
 
-        ProductCategory category = this.productCategoryRepository
-            .findById(request.categoryId())
-            .filter(cat -> cat.getStatus() == CategoryStatus.ACTIVE)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR));
+        ProductCategory category = resolveActiveCategory(request.categoryId());
 
         Product product = Product.builder()
             .code(request.code())
@@ -122,6 +133,69 @@ public class ProductService {
             .status(ProductStatus.ACTIVE)
             .build();
 
+        return saveProduct(product);
+    }
+
+    public ProductResponseDTO updateProduct(Long id, ProductRequestDTO request) {
+        LOG.debug("Request to update Product : {}, {}", id, request);
+
+        Product product = this.productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Product", id));
+
+        if (this.productRepository.existsByCodeIgnoreCaseAndIdNot(request.code(), id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_CODE);
+        }
+
+        ProductCategory category = resolveActiveCategory(request.categoryId());
+
+        product.setCode(request.code());
+        product.setName(request.name());
+        product.setPrice(request.price());
+        product.setCategory(category);
+
+        return saveProduct(product);
+    }
+
+    public ProductStatusResponseDTO updateProductStatus(Long id, UpdateProductStatusRequestDTO request) {
+        LOG.debug("Request to update Product status : {}, {}", id, request);
+
+        Product product = this.productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Product", id));
+
+        ProductStatus previousStatus = product.getStatus();
+        product.setStatus(request.status());
+        Product saved = this.productRepository.saveAndFlush(product);
+
+        UserAccount actor = SecurityUtils.getCurrentUserId()
+            .flatMap(this.userAccountRepository::findById)
+            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
+            .orElse(null);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("PRODUCT_STATUS_UPDATED")
+            .entityType("PRODUCT")
+            .entityId(saved.getId())
+            .oldValue(previousStatus.name())
+            .newValue(saved.getStatus().name())
+            .createdAt(Instant.now())
+            .actor(actor)
+            .build();
+
+        this.auditLogRepository.save(auditLog);
+
+        return new ProductStatusResponseDTO(saved.getId(), saved.getStatus());
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // HELPER METHODS
+    // ──────────────────────────────────────────────────────────────
+
+    private ProductCategory resolveActiveCategory(Long categoryId) {
+        return this.productCategoryRepository
+            .findById(categoryId)
+            .filter(cat -> cat.getStatus() == CategoryStatus.ACTIVE)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR));
+    }
+
+    private ProductResponseDTO saveProduct(Product product) {
         try {
             Product saved = this.productRepository.saveAndFlush(product);
             return ProductResponseDTO.fromEntity(saved);

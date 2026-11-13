@@ -1,11 +1,16 @@
 package vn.edu.uit.loyalty.web.rest;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,10 +26,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 import vn.edu.uit.loyalty.service.ProductCategoryService;
+import vn.edu.uit.loyalty.service.dto.request.CategoryRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CategoryResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class ProductCategoryControllerTest {
@@ -36,12 +43,14 @@ class ProductCategoryControllerTest {
     private ProductCategoryController productCategoryController;
 
     private MockMvc mockMvc;
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(productCategoryController)
             .setControllerAdvice(new ExceptionTranslator(new MockEnvironment()))
             .build();
+        objectMapper = new ObjectMapper();
     }
 
     @Test
@@ -105,5 +114,101 @@ class ProductCategoryControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("INVALID_STATUS"))
             .andExpect(jsonPath("$.error.message").value("Invalid status value"));
+    }
+
+    @Test
+    void createCategory_success_returns201() throws Exception {
+        CategoryRequestDTO request = new CategoryRequestDTO("Electronics");
+        CategoryResponseDTO created = new CategoryResponseDTO(3L, "Electronics", CategoryStatus.ACTIVE);
+
+        when(productCategoryService.createCategory(any(CategoryRequestDTO.class))).thenReturn(created);
+
+        mockMvc
+            .perform(post("/api/v1/categories").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(3))
+            .andExpect(jsonPath("$.name").value("Electronics"))
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        verify(productCategoryService).createCategory(any(CategoryRequestDTO.class));
+    }
+
+    @Test
+    void createCategory_blankName_returns400ValidationError() throws Exception {
+        CategoryRequestDTO request = new CategoryRequestDTO("   ");
+
+        mockMvc
+            .perform(post("/api/v1/categories").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void createCategory_duplicateName_returns409() throws Exception {
+        CategoryRequestDTO request = new CategoryRequestDTO("Beverages");
+
+        when(productCategoryService.createCategory(any(CategoryRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME)
+        );
+
+        mockMvc
+            .perform(post("/api/v1/categories").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("DUPLICATE_NAME"));
+    }
+
+    @Test
+    void updateCategory_success_returns200() throws Exception {
+        CategoryRequestDTO request = new CategoryRequestDTO("Drinks");
+        CategoryResponseDTO updated = new CategoryResponseDTO(1L, "Drinks", CategoryStatus.ACTIVE);
+
+        when(productCategoryService.updateCategory(eq(1L), any(CategoryRequestDTO.class))).thenReturn(updated);
+
+        mockMvc
+            .perform(put("/api/v1/categories/1").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(1))
+            .andExpect(jsonPath("$.name").value("Drinks"))
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        verify(productCategoryService).updateCategory(eq(1L), any(CategoryRequestDTO.class));
+    }
+
+    @Test
+    void updateCategory_blankName_returns400ValidationError() throws Exception {
+        CategoryRequestDTO request = new CategoryRequestDTO("");
+
+        mockMvc
+            .perform(put("/api/v1/categories/1").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateCategory_notFound_returns404() throws Exception {
+        CategoryRequestDTO request = new CategoryRequestDTO("Drinks");
+
+        when(productCategoryService.updateCategory(eq(99L), any(CategoryRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("ProductCategory", 99L)
+        );
+
+        mockMvc
+            .perform(put("/api/v1/categories/99").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateCategory_duplicateName_returns409() throws Exception {
+        CategoryRequestDTO request = new CategoryRequestDTO("Snacks");
+
+        when(productCategoryService.updateCategory(eq(1L), any(CategoryRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME)
+        );
+
+        mockMvc
+            .perform(put("/api/v1/categories/1").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("DUPLICATE_NAME"));
     }
 }

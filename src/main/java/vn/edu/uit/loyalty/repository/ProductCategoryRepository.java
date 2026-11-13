@@ -14,4 +14,8 @@ public interface ProductCategoryRepository extends JpaRepository<ProductCategory
     List<ProductCategory> findAllByOrderByIdAsc();
 
     List<ProductCategory> findByStatusOrderByIdAsc(CategoryStatus status);
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 }

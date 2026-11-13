@@ -63,6 +63,7 @@ public class EarningRule implements Serializable {
     @Column(name = "status", nullable = false)
     private RuleStatus status;
 
+    @Version
     @Column(name = "version")
     private Long version;
 

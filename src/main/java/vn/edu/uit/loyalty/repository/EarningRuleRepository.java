@@ -22,6 +22,9 @@ public interface EarningRuleRepository extends JpaRepository<EarningRule, Long>,
     @EntityGraph(attributePaths = "category")
     Page<EarningRule> findAllWithEagerRelationshipsBy(Pageable pageable);
 
+    @EntityGraph(attributePaths = "category")
+    Page<EarningRule> findByStatus(RuleStatus status, Pageable pageable);
+
     List<EarningRule> findByCategoryIdAndStatus(Long categoryId, RuleStatus status);
 
     @Query(

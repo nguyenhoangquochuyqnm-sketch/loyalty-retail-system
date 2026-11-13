@@ -1,5 +1,6 @@
 package vn.edu.uit.loyalty.service;
 
+import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -12,18 +13,29 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.EarningRule;
 import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.InvoiceItem;
 import vn.edu.uit.loyalty.domain.InvoiceRuleHit;
 import vn.edu.uit.loyalty.domain.MembershipTier;
+import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
 import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRuleHitRepository;
+import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @Service
+@Transactional
 public class EarningRuleService {
 
     private static final Logger LOG = LoggerFactory.getLogger(EarningRuleService.class);
@@ -35,6 +47,32 @@ public class EarningRuleService {
 
     @Autowired
     private InvoiceRuleHitRepository invoiceRuleHitRepository;
+
+    @Transactional(readOnly = true)
+    public PageResponseDTO<EarningRuleResponseDTO> getEarningRules(@Nullable String status, int page, int size) {
+        LOG.debug("Request to get EarningRules - status: {}, page: {}, size: {}", status, page, size);
+
+        int pageNumber = Math.max(1, page);
+        int pageSize = Math.min(Math.max(1, size), 100);
+        Pageable pageable = PageRequest.of(pageNumber - 1, pageSize, Sort.by(Sort.Direction.ASC, "id"));
+
+        Page<EarningRule> rulePage;
+        if (status != null && !status.isBlank()) {
+            RuleStatus ruleStatus;
+            try {
+                ruleStatus = RuleStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_STATUS);
+            }
+            rulePage = this.earningRuleRepository.findByStatus(ruleStatus, pageable);
+        } else {
+            rulePage = this.earningRuleRepository.findAllWithEagerRelationshipsBy(pageable);
+        }
+
+        List<EarningRuleResponseDTO> dtoList = rulePage.getContent().stream().map(EarningRuleResponseDTO::fromEntity).toList();
+
+        return PageResponseDTO.of(dtoList, pageNumber, pageSize, rulePage.getTotalElements(), rulePage.getTotalPages());
+    }
 
     @Transactional
     public PointEvaluationResult calculatePoints(Invoice invoice, List<InvoiceItem> items, MembershipTier tier, Instant transactionTime) {

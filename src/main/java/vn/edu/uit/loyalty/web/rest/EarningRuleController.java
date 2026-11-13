@@ -1,0 +1,36 @@
+package vn.edu.uit.loyalty.web.rest;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import vn.edu.uit.loyalty.security.AuthoritiesConstants;
+import vn.edu.uit.loyalty.service.EarningRuleService;
+import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
+
+@RestController
+@RequestMapping({ "/api/v1/earning-rules", "/api/earning-rules" })
+@PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
+public class EarningRuleController {
+
+    private static final Logger LOG = LoggerFactory.getLogger(EarningRuleController.class);
+
+    @Autowired
+    private EarningRuleService earningRuleService;
+
+    @GetMapping({ "", "/" })
+    public ResponseEntity<PageResponseDTO<EarningRuleResponseDTO>> getEarningRules(
+        @RequestParam(required = false) String status,
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(defaultValue = "20") int size
+    ) {
+        LOG.debug("REST request to get EarningRules - status: {}, page: {}, size: {}", status, page, size);
+        return ResponseEntity.ok(earningRuleService.getEarningRules(status, page, size));
+    }
+}

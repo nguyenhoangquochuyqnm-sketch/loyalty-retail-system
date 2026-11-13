@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -26,17 +28,23 @@ import vn.edu.uit.loyalty.domain.Product;
 import vn.edu.uit.loyalty.domain.ProductCategory;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 import vn.edu.uit.loyalty.domain.enumeration.ProductStatus;
+import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
 import vn.edu.uit.loyalty.repository.ProductRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.request.ProductRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
 
     @Mock
     private ProductRepository productRepository;
+
+    @Mock
+    private ProductCategoryRepository productCategoryRepository;
 
     @InjectMocks
     private ProductService productService;
@@ -150,9 +158,103 @@ class ProductServiceTest {
     }
 
     @Test
-    void delete_success() {
-        Long productId = 42L;
-        productService.delete(productId);
-        verify(productRepository).deleteById(productId);
+    void createProduct_success() {
+        ProductCategory category = ProductCategory.builder().id(5L).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        ProductRequestDTO request = new ProductRequestDTO("PRD-001", "Premium Coffee", new BigDecimal("50000"), 5L);
+
+        when(productRepository.existsByCodeIgnoreCase("PRD-001")).thenReturn(false);
+        when(productCategoryRepository.findById(5L)).thenReturn(Optional.of(category));
+        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(invocation -> {
+            Product p = invocation.getArgument(0);
+            p.setId(101L);
+            return p;
+        });
+
+        ProductResponseDTO response = productService.createProduct(request);
+
+        assertThat(response.id()).isEqualTo(101L);
+        assertThat(response.code()).isEqualTo("PRD-001");
+        assertThat(response.name()).isEqualTo("Premium Coffee");
+        assertThat(response.price()).isEqualByComparingTo(new BigDecimal("50000"));
+        assertThat(response.categoryId()).isEqualTo(5L);
+        assertThat(response.categoryName()).isEqualTo("Beverages");
+        assertThat(response.status()).isEqualTo(ProductStatus.ACTIVE);
+
+        ArgumentCaptor<Product> captor = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository).saveAndFlush(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo(ProductStatus.ACTIVE);
+    }
+
+    @Test
+    void createProduct_duplicateCode_throwsConflict() {
+        ProductRequestDTO request = new ProductRequestDTO("PRD-001", "Premium Coffee", new BigDecimal("50000"), 5L);
+
+        when(productRepository.existsByCodeIgnoreCase("PRD-001")).thenReturn(true);
+
+        assertThatThrownBy(() -> productService.createProduct(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_CODE);
+            });
+
+        verify(productRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(productCategoryRepository);
+    }
+
+    @Test
+    void createProduct_categoryNotFound_throwsBadRequest() {
+        ProductRequestDTO request = new ProductRequestDTO("PRD-001", "Premium Coffee", new BigDecimal("50000"), 99L);
+
+        when(productRepository.existsByCodeIgnoreCase("PRD-001")).thenReturn(false);
+        when(productCategoryRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.createProduct(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
+
+        verify(productRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createProduct_categoryInactive_throwsBadRequest() {
+        ProductCategory inactiveCategory = ProductCategory.builder().id(5L).name("Beverages").status(CategoryStatus.INACTIVE).build();
+        ProductRequestDTO request = new ProductRequestDTO("PRD-001", "Premium Coffee", new BigDecimal("50000"), 5L);
+
+        when(productRepository.existsByCodeIgnoreCase("PRD-001")).thenReturn(false);
+        when(productCategoryRepository.findById(5L)).thenReturn(Optional.of(inactiveCategory));
+
+        assertThatThrownBy(() -> productService.createProduct(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+            });
+
+        verify(productRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createProduct_dataIntegrityViolation_throwsConflict() {
+        ProductCategory category = ProductCategory.builder().id(5L).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        ProductRequestDTO request = new ProductRequestDTO("PRD-001", "Premium Coffee", new BigDecimal("50000"), 5L);
+
+        when(productRepository.existsByCodeIgnoreCase("PRD-001")).thenReturn(false);
+        when(productCategoryRepository.findById(5L)).thenReturn(Optional.of(category));
+        when(productRepository.saveAndFlush(any(Product.class))).thenThrow(new DataIntegrityViolationException("unique_code"));
+
+        assertThatThrownBy(() -> productService.createProduct(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_CODE);
+            });
     }
 }

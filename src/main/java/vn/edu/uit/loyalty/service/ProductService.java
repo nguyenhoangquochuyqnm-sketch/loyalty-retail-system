@@ -6,6 +6,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -16,12 +17,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Product;
+import vn.edu.uit.loyalty.domain.ProductCategory;
+import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 import vn.edu.uit.loyalty.domain.enumeration.ProductStatus;
+import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
 import vn.edu.uit.loyalty.repository.ProductRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.request.ProductRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.ProductResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @Service
 @Transactional
@@ -31,6 +37,9 @@ public class ProductService {
 
     @Autowired
     private ProductRepository productRepository;
+
+    @Autowired
+    private ProductCategoryRepository productCategoryRepository;
 
     @Transactional(readOnly = true)
     public PageResponseDTO<ProductResponseDTO> getProducts(String search, Long categoryId, String status, int page, int size) {
@@ -93,8 +102,31 @@ public class ProductService {
         return PageResponseDTO.of(dtoList, pageNumber, pageSize, productPage.getTotalElements(), productPage.getTotalPages());
     }
 
-    public void delete(Long id) {
-        LOG.debug("Request to delete Product : {}", id);
-        productRepository.deleteById(id);
+    public ProductResponseDTO createProduct(ProductRequestDTO request) {
+        LOG.debug("Request to create Product : {}", request);
+
+        if (this.productRepository.existsByCodeIgnoreCase(request.code())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_CODE);
+        }
+
+        ProductCategory category = this.productCategoryRepository
+            .findById(request.categoryId())
+            .filter(cat -> cat.getStatus() == CategoryStatus.ACTIVE)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR));
+
+        Product product = Product.builder()
+            .code(request.code())
+            .name(request.name())
+            .price(request.price())
+            .category(category)
+            .status(ProductStatus.ACTIVE)
+            .build();
+
+        try {
+            Product saved = this.productRepository.saveAndFlush(product);
+            return ProductResponseDTO.fromEntity(saved);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_CODE);
+        }
     }
 }

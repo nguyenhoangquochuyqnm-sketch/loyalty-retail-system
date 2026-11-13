@@ -3,6 +3,7 @@ package vn.edu.uit.loyalty.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -15,15 +16,26 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
+import vn.edu.uit.loyalty.domain.EarningRule;
 import vn.edu.uit.loyalty.domain.ProductCategory;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
+import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
+import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CategoryRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateCategoryStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CategoryResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CategoryStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -33,6 +45,15 @@ class ProductCategoryServiceTest {
 
     @Mock
     private ProductCategoryRepository productCategoryRepository;
+
+    @Mock
+    private EarningRuleRepository earningRuleRepository;
+
+    @Mock
+    private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private AuditLogRepository auditLogRepository;
 
     @InjectMocks
     private ProductCategoryService productCategoryService;
@@ -213,5 +234,129 @@ class ProductCategoryServiceTest {
                 assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
                 assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
             });
+    }
+
+    @Test
+    void updateCategoryStatus_deactivateWithoutActiveRules_updatesStatusAndWritesAuditLog() {
+        Long id = 2L;
+        ProductCategory existing = ProductCategory.builder().id(id).name("Snacks").status(CategoryStatus.ACTIVE).build();
+        ProductCategory saved = ProductCategory.builder().id(id).name("Snacks").status(CategoryStatus.INACTIVE).build();
+        UserAccount actor = UserAccount.builder().id(99L).email("admin@loyalty.vn").build();
+
+        when(productCategoryRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(earningRuleRepository.findByCategoryIdAndStatus(id, RuleStatus.ACTIVE)).thenReturn(List.of());
+        when(productCategoryRepository.saveAndFlush(existing)).thenReturn(saved);
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
+
+            CategoryStatusResponseDTO response = productCategoryService.updateCategoryStatus(
+                id,
+                new UpdateCategoryStatusRequestDTO(CategoryStatus.INACTIVE, false)
+            );
+
+            assertThat(response).isEqualTo(new CategoryStatusResponseDTO(id, CategoryStatus.INACTIVE));
+            assertThat(existing.getStatus()).isEqualTo(CategoryStatus.INACTIVE);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog log = logCaptor.getValue();
+            assertThat(log.getAction()).isEqualTo("CATEGORY_STATUS_UPDATED");
+            assertThat(log.getEntityType()).isEqualTo("PRODUCT_CATEGORY");
+            assertThat(log.getEntityId()).isEqualTo(id);
+            assertThat(log.getOldValue()).isEqualTo("ACTIVE");
+            assertThat(log.getNewValue()).isEqualTo("INACTIVE");
+            assertThat(log.getActor()).isEqualTo(actor);
+        }
+    }
+
+    @Test
+    void updateCategoryStatus_deactivateWithActiveRulesAndUnconfirmed_throwsConfirmationRequired() {
+        Long id = 1L;
+        ProductCategory existing = ProductCategory.builder().id(id).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        EarningRule rule1 = EarningRule.builder().id(10L).name("Happy Hour Beverages").status(RuleStatus.ACTIVE).build();
+        EarningRule rule2 = EarningRule.builder().id(11L).name("Weekend Drinks").status(RuleStatus.ACTIVE).build();
+
+        when(productCategoryRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(earningRuleRepository.findByCategoryIdAndStatus(id, RuleStatus.ACTIVE)).thenReturn(List.of(rule1, rule2));
+
+        assertThatThrownBy(() ->
+            productCategoryService.updateCategoryStatus(id, new UpdateCategoryStatusRequestDTO(CategoryStatus.INACTIVE, false))
+        )
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.CONFIRMATION_REQUIRED);
+                assertThat(rse.getBody().getProperties()).containsEntry("activeRules", List.of("Happy Hour Beverages", "Weekend Drinks"));
+            });
+
+        verify(productCategoryRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateCategoryStatus_deactivateWithActiveRulesAndConfirmed_updatesStatusAndWritesAuditLog() {
+        Long id = 1L;
+        ProductCategory existing = ProductCategory.builder().id(id).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        ProductCategory saved = ProductCategory.builder().id(id).name("Beverages").status(CategoryStatus.INACTIVE).build();
+
+        when(productCategoryRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(productCategoryRepository.saveAndFlush(existing)).thenReturn(saved);
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.empty());
+
+            CategoryStatusResponseDTO response = productCategoryService.updateCategoryStatus(
+                id,
+                new UpdateCategoryStatusRequestDTO(CategoryStatus.INACTIVE, true)
+            );
+
+            assertThat(response).isEqualTo(new CategoryStatusResponseDTO(id, CategoryStatus.INACTIVE));
+            verify(earningRuleRepository, never()).findByCategoryIdAndStatus(any(), any());
+            verify(auditLogRepository).save(any(AuditLog.class));
+        }
+    }
+
+    @Test
+    void updateCategoryStatus_activate_skipsRuleCheckAndUpdatesStatus() {
+        Long id = 2L;
+        ProductCategory existing = ProductCategory.builder().id(id).name("Snacks").status(CategoryStatus.INACTIVE).build();
+        ProductCategory saved = ProductCategory.builder().id(id).name("Snacks").status(CategoryStatus.ACTIVE).build();
+
+        when(productCategoryRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(productCategoryRepository.saveAndFlush(existing)).thenReturn(saved);
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.empty());
+
+            CategoryStatusResponseDTO response = productCategoryService.updateCategoryStatus(
+                id,
+                new UpdateCategoryStatusRequestDTO(CategoryStatus.ACTIVE, null)
+            );
+
+            assertThat(response).isEqualTo(new CategoryStatusResponseDTO(id, CategoryStatus.ACTIVE));
+            verify(earningRuleRepository, never()).findByCategoryIdAndStatus(any(), any());
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            assertThat(logCaptor.getValue().getOldValue()).isEqualTo("INACTIVE");
+            assertThat(logCaptor.getValue().getNewValue()).isEqualTo("ACTIVE");
+        }
+    }
+
+    @Test
+    void updateCategoryStatus_notFound_throwsResourceNotFound() {
+        when(productCategoryRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() ->
+            productCategoryService.updateCategoryStatus(99L, new UpdateCategoryStatusRequestDTO(CategoryStatus.INACTIVE, false))
+        ).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(productCategoryRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(earningRuleRepository, auditLogRepository);
     }
 }

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,7 +28,9 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 import vn.edu.uit.loyalty.service.ProductCategoryService;
 import vn.edu.uit.loyalty.service.dto.request.CategoryRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateCategoryStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CategoryResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CategoryStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
@@ -210,5 +213,77 @@ class ProductCategoryControllerTest {
             .perform(put("/api/v1/categories/1").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value("DUPLICATE_NAME"));
+    }
+
+    @Test
+    void updateCategoryStatus_success_returns200() throws Exception {
+        UpdateCategoryStatusRequestDTO request = new UpdateCategoryStatusRequestDTO(CategoryStatus.INACTIVE, true);
+        CategoryStatusResponseDTO response = new CategoryStatusResponseDTO(2L, CategoryStatus.INACTIVE);
+
+        when(productCategoryService.updateCategoryStatus(eq(2L), any(UpdateCategoryStatusRequestDTO.class))).thenReturn(response);
+
+        mockMvc
+            .perform(
+                patch("/api/v1/categories/2/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2))
+            .andExpect(jsonPath("$.status").value("INACTIVE"));
+
+        verify(productCategoryService).updateCategoryStatus(eq(2L), any(UpdateCategoryStatusRequestDTO.class));
+    }
+
+    @Test
+    void updateCategoryStatus_missingStatus_returns400ValidationError() throws Exception {
+        UpdateCategoryStatusRequestDTO request = new UpdateCategoryStatusRequestDTO(null, false);
+
+        mockMvc
+            .perform(
+                patch("/api/v1/categories/2/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateCategoryStatus_notFound_returns404() throws Exception {
+        UpdateCategoryStatusRequestDTO request = new UpdateCategoryStatusRequestDTO(CategoryStatus.INACTIVE, false);
+
+        when(productCategoryService.updateCategoryStatus(eq(99L), any(UpdateCategoryStatusRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("ProductCategory", 99L)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/categories/99/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateCategoryStatus_confirmationRequired_returns409WithActiveRules() throws Exception {
+        UpdateCategoryStatusRequestDTO request = new UpdateCategoryStatusRequestDTO(CategoryStatus.INACTIVE, false);
+
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.CONFIRMATION_REQUIRED);
+        ex.getBody().setProperty("activeRules", List.of("Happy Hour Beverages"));
+
+        when(productCategoryService.updateCategoryStatus(eq(1L), any(UpdateCategoryStatusRequestDTO.class))).thenThrow(ex);
+
+        mockMvc
+            .perform(
+                patch("/api/v1/categories/1/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("CONFIRMATION_REQUIRED"))
+            .andExpect(jsonPath("$.error.details[0].activeRules[0]").value("Happy Hour Beverages"));
     }
 }

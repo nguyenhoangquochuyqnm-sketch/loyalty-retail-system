@@ -1,6 +1,7 @@
 package vn.edu.uit.loyalty.service;
 
 import jakarta.annotation.Nullable;
+import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,11 +11,21 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
+import vn.edu.uit.loyalty.domain.EarningRule;
 import vn.edu.uit.loyalty.domain.ProductCategory;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
+import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
+import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CategoryRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateCategoryStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CategoryResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.CategoryStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -27,6 +38,15 @@ public class ProductCategoryService {
 
     @Autowired
     private ProductCategoryRepository productCategoryRepository;
+
+    @Autowired
+    private EarningRuleRepository earningRuleRepository;
+
+    @Autowired
+    private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     @Transactional(readOnly = true)
     public DataResponseDTO<CategoryResponseDTO> getAllCategories(@Nullable String status) {
@@ -71,6 +91,50 @@ public class ProductCategoryService {
 
         category.setName(request.name());
         return saveCategory(category);
+    }
+
+    public CategoryStatusResponseDTO updateCategoryStatus(Long id, UpdateCategoryStatusRequestDTO request) {
+        LOG.debug("Request to update ProductCategory status : {}, {}", id, request);
+
+        ProductCategory category = this.productCategoryRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("ProductCategory", id));
+
+        if (request.status() == CategoryStatus.INACTIVE && !Boolean.TRUE.equals(request.confirm())) {
+            List<String> activeRules = this.earningRuleRepository
+                .findByCategoryIdAndStatus(id, RuleStatus.ACTIVE)
+                .stream()
+                .map(EarningRule::getName)
+                .toList();
+            if (!activeRules.isEmpty()) {
+                ResponseStatusException ex = new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.CONFIRMATION_REQUIRED);
+                ex.getBody().setProperty("activeRules", activeRules);
+                throw ex;
+            }
+        }
+
+        CategoryStatus previousStatus = category.getStatus();
+        category.setStatus(request.status());
+        ProductCategory saved = this.productCategoryRepository.saveAndFlush(category);
+
+        UserAccount actor = SecurityUtils.getCurrentUserId()
+            .flatMap(this.userAccountRepository::findById)
+            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
+            .orElse(null);
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("CATEGORY_STATUS_UPDATED")
+            .entityType("PRODUCT_CATEGORY")
+            .entityId(saved.getId())
+            .oldValue(previousStatus.name())
+            .newValue(saved.getStatus().name())
+            .createdAt(Instant.now())
+            .actor(actor)
+            .build();
+
+        this.auditLogRepository.save(auditLog);
+
+        return new CategoryStatusResponseDTO(saved.getId(), saved.getStatus());
     }
 
     // ──────────────────────────────────────────────────────────────

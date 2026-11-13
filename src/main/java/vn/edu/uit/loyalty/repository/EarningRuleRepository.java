@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.EarningRule;
+import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
 
 @Repository
 public interface EarningRuleRepository extends JpaRepository<EarningRule, Long>, JpaSpecificationExecutor<EarningRule> {
@@ -20,6 +21,8 @@ public interface EarningRuleRepository extends JpaRepository<EarningRule, Long>,
 
     @EntityGraph(attributePaths = "category")
     Page<EarningRule> findAllWithEagerRelationshipsBy(Pageable pageable);
+
+    List<EarningRule> findByCategoryIdAndStatus(Long categoryId, RuleStatus status);
 
     @Query(
         """

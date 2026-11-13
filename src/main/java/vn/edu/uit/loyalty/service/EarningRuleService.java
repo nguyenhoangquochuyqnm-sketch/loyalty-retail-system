@@ -9,7 +9,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,9 +21,7 @@ import vn.edu.uit.loyalty.domain.InvoiceRuleHit;
 import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRuleHitRepository;
-import vn.edu.uit.loyalty.service.dto.EarningRuleDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
-import vn.edu.uit.loyalty.service.mapper.EarningRuleMapper;
 
 @Service
 public class EarningRuleService {
@@ -35,9 +32,6 @@ public class EarningRuleService {
 
     @Autowired
     private EarningRuleRepository earningRuleRepository;
-
-    @Autowired
-    private EarningRuleMapper earningRuleMapper;
 
     @Autowired
     private InvoiceRuleHitRepository invoiceRuleHitRepository;
@@ -106,43 +100,5 @@ public class EarningRuleService {
         boolean beforeOrAtEnd = timeNow.isBefore(rule.getTimeTo()); // now<to
 
         return rule.getTimeFrom().isBefore(rule.getTimeTo()) ? afterOrAtStart && beforeOrAtEnd : afterOrAtStart || beforeOrAtEnd;
-    }
-
-    public EarningRuleDTO save(EarningRuleDTO earningRuleDTO) {
-        LOG.debug("Request to save EarningRule : {}", earningRuleDTO);
-        EarningRule earningRule = earningRuleMapper.toEntity(earningRuleDTO);
-        earningRule = earningRuleRepository.save(earningRule);
-        return earningRuleMapper.toDto(earningRule);
-    }
-
-    public EarningRuleDTO update(EarningRuleDTO earningRuleDTO) {
-        LOG.debug("Request to update EarningRule : {}", earningRuleDTO);
-        EarningRule earningRule = earningRuleMapper.toEntity(earningRuleDTO);
-        earningRule = earningRuleRepository.save(earningRule);
-        return earningRuleMapper.toDto(earningRule);
-    }
-
-    public Optional<EarningRuleDTO> partialUpdate(EarningRuleDTO earningRuleDTO) {
-        LOG.debug("Request to partially update EarningRule : {}", earningRuleDTO);
-
-        return earningRuleRepository
-            .findById(earningRuleDTO.getId())
-            .map(existingEarningRule -> {
-                earningRuleMapper.partialUpdate(existingEarningRule, earningRuleDTO);
-
-                return existingEarningRule;
-            })
-            .map(earningRuleRepository::save)
-            .map(earningRuleMapper::toDto);
-    }
-
-    public Optional<EarningRuleDTO> findOne(Long id) {
-        LOG.debug("Request to get EarningRule : {}", id);
-        return earningRuleRepository.findOneWithEagerRelationshipsById(id).map(earningRuleMapper::toDto);
-    }
-
-    public void delete(Long id) {
-        LOG.debug("Request to delete EarningRule : {}", id);
-        earningRuleRepository.deleteById(id);
     }
 }

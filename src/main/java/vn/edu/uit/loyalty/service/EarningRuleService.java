@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,9 +27,13 @@ import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.InvoiceItem;
 import vn.edu.uit.loyalty.domain.InvoiceRuleHit;
 import vn.edu.uit.loyalty.domain.MembershipTier;
+import vn.edu.uit.loyalty.domain.ProductCategory;
+import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
 import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRuleHitRepository;
+import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
+import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
@@ -47,6 +52,9 @@ public class EarningRuleService {
 
     @Autowired
     private InvoiceRuleHitRepository invoiceRuleHitRepository;
+
+    @Autowired
+    private ProductCategoryRepository productCategoryRepository;
 
     @Transactional(readOnly = true)
     public PageResponseDTO<EarningRuleResponseDTO> getEarningRules(@Nullable String status, int page, int size) {
@@ -72,6 +80,37 @@ public class EarningRuleService {
         List<EarningRuleResponseDTO> dtoList = rulePage.getContent().stream().map(EarningRuleResponseDTO::fromEntity).toList();
 
         return PageResponseDTO.of(dtoList, pageNumber, pageSize, rulePage.getTotalElements(), rulePage.getTotalPages());
+    }
+
+    public EarningRuleResponseDTO createEarningRule(CreateEarningRuleRequestDTO request) {
+        LOG.debug("Request to create EarningRule : {}", request);
+
+        validateSchedule(request.validFrom(), request.validTo(), request.timeFrom(), request.timeTo());
+
+        ProductCategory category = resolveOptionalActiveCategory(request.categoryId());
+
+        validateNoOverlappingActiveRule(
+            request.categoryId(),
+            request.validFrom(),
+            request.validTo(),
+            request.timeFrom(),
+            request.timeTo(),
+            null
+        );
+
+        EarningRule rule = EarningRule.builder()
+            .name(request.name())
+            .amountPerPoint(request.amountPerPoint())
+            .category(category)
+            .timeFrom(request.timeFrom())
+            .timeTo(request.timeTo())
+            .validFrom(request.validFrom())
+            .validTo(request.validTo())
+            .status(RuleStatus.ACTIVE)
+            .build();
+
+        EarningRule saved = this.earningRuleRepository.saveAndFlush(rule);
+        return EarningRuleResponseDTO.fromEntity(saved);
     }
 
     @Transactional
@@ -130,13 +169,77 @@ public class EarningRuleService {
         return new PointEvaluationResult(points, multiplier);
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // HELPER METHODS
+    // ──────────────────────────────────────────────────────────────
+
     private boolean isRuleApplicable(EarningRule rule, LocalTime timeNow) {
-        if (rule.getTimeFrom() == null || rule.getTimeTo() == null) {
+        return isAllDay(rule.getTimeFrom(), rule.getTimeTo()) || isWithinWindow(timeNow, rule.getTimeFrom(), rule.getTimeTo());
+    }
+
+    private void validateSchedule(LocalDate validFrom, LocalDate validTo, @Nullable LocalTime timeFrom, @Nullable LocalTime timeTo) {
+        if (validTo.isBefore(validFrom)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+        }
+        if ((timeFrom == null) != (timeTo == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+        }
+        if (timeFrom != null && timeFrom.equals(timeTo)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+        }
+    }
+
+    @Nullable
+    private ProductCategory resolveOptionalActiveCategory(@Nullable Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        return this.productCategoryRepository
+            .findById(categoryId)
+            .filter(category -> category.getStatus() == CategoryStatus.ACTIVE)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR));
+    }
+
+    private void validateNoOverlappingActiveRule(
+        @Nullable Long categoryId,
+        LocalDate validFrom,
+        LocalDate validTo,
+        @Nullable LocalTime timeFrom,
+        @Nullable LocalTime timeTo,
+        @Nullable Long excludeRuleId
+    ) {
+        boolean hasOverlap = this.earningRuleRepository
+            .findByStatus(RuleStatus.ACTIVE)
+            .stream()
+            .filter(existing -> !existing.getId().equals(excludeRuleId))
+            .filter(existing -> Objects.equals(existing.getCategory() != null ? existing.getCategory().getId() : null, categoryId))
+            .filter(existing -> !validFrom.isAfter(existing.getValidTo()) && !existing.getValidFrom().isAfter(validTo))
+            .anyMatch(existing -> hasOverlappingTimeWindow(timeFrom, timeTo, existing.getTimeFrom(), existing.getTimeTo()));
+
+        if (hasOverlap) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.OVERLAPPING_RULE);
+        }
+    }
+
+    private static boolean hasOverlappingTimeWindow(
+        @Nullable LocalTime fromA,
+        @Nullable LocalTime toA,
+        @Nullable LocalTime fromB,
+        @Nullable LocalTime toB
+    ) {
+        if (isAllDay(fromA, toA) || isAllDay(fromB, toB)) {
             return true;
         }
-        boolean afterOrAtStart = !timeNow.isBefore(rule.getTimeFrom()); // now>=from
-        boolean beforeOrAtEnd = timeNow.isBefore(rule.getTimeTo()); // now<to
+        return isWithinWindow(fromA, fromB, toB) || isWithinWindow(fromB, fromA, toA);
+    }
 
-        return rule.getTimeFrom().isBefore(rule.getTimeTo()) ? afterOrAtStart && beforeOrAtEnd : afterOrAtStart || beforeOrAtEnd;
+    private static boolean isAllDay(@Nullable LocalTime from, @Nullable LocalTime to) {
+        return from == null || to == null;
+    }
+
+    private static boolean isWithinWindow(LocalTime time, LocalTime from, LocalTime to) {
+        boolean afterOrAtStart = !time.isBefore(from);
+        boolean beforeEnd = time.isBefore(to);
+        return from.isBefore(to) ? afterOrAtStart && beforeEnd : afterOrAtStart || beforeEnd;
     }
 }

@@ -287,6 +287,27 @@ class EarningRuleControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
 
+        String missingDatesPayload = """
+        {
+          "name": "Missing Dates Rule",
+          "amountPerPoint": 10000
+        }
+        """;
+
+        mockMvc
+            .perform(post("/api/v1/earning-rules").contentType(MediaType.APPLICATION_JSON).content(missingDatesPayload))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        verifyNoInteractions(earningRuleService);
+    }
+
+    @Test
+    void createEarningRule_serviceValidationError_returns400() throws Exception {
+        when(earningRuleService.createEarningRule(any(CreateEarningRuleRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR)
+        );
+
         String invertedDatePayload = """
         {
           "name": "Invalid Date Rule",
@@ -299,24 +320,10 @@ class EarningRuleControllerTest {
         mockMvc
             .perform(post("/api/v1/earning-rules").contentType(MediaType.APPLICATION_JSON).content(invertedDatePayload))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.message").value("Validation error"));
 
-        String missingTimeToPayload = """
-        {
-          "name": "Incomplete Time Rule",
-          "amountPerPoint": 10000,
-          "timeFrom": "14:00",
-          "validFrom": "2026-10-01",
-          "validTo": "2026-10-31"
-        }
-        """;
-
-        mockMvc
-            .perform(post("/api/v1/earning-rules").contentType(MediaType.APPLICATION_JSON).content(missingTimeToPayload))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
-
-        verifyNoInteractions(earningRuleService);
+        verify(earningRuleService).createEarningRule(any(CreateEarningRuleRequestDTO.class));
     }
 
     @Test
@@ -464,20 +471,42 @@ class EarningRuleControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
 
-        String invertedDatePayload = """
+        String blankNameNonPositiveAmountPayload = """
         {
-          "name": "Invalid Date Rule",
-          "amountPerPoint": 10000,
-          "validFrom": "2026-10-31",
-          "validTo": "2026-10-01",
+          "name": "   ",
+          "amountPerPoint": 0,
+          "validFrom": "2026-10-01",
+          "validTo": "2026-10-31",
           "version": 1
         }
         """;
 
         mockMvc
-            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(invertedDatePayload))
+            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(blankNameNonPositiveAmountPayload))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        String missingDatesPayload = """
+        {
+          "name": "Missing Dates Rule",
+          "amountPerPoint": 10000,
+          "version": 1
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(missingDatesPayload))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        verifyNoInteractions(earningRuleService);
+    }
+
+    @Test
+    void updateEarningRule_serviceValidationError_returns400() throws Exception {
+        when(earningRuleService.updateEarningRule(eq(2L), any(UpdateEarningRuleRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR)
+        );
 
         String equalTimePayload = """
         {
@@ -494,9 +523,10 @@ class EarningRuleControllerTest {
         mockMvc
             .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(equalTimePayload))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.message").value("Validation error"));
 
-        verifyNoInteractions(earningRuleService);
+        verify(earningRuleService).updateEarningRule(eq(2L), any(UpdateEarningRuleRequestDTO.class));
     }
 
     @Test

@@ -14,6 +14,7 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -22,22 +23,29 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.EarningRule;
 import vn.edu.uit.loyalty.domain.Invoice;
 import vn.edu.uit.loyalty.domain.InvoiceItem;
 import vn.edu.uit.loyalty.domain.InvoiceRuleHit;
 import vn.edu.uit.loyalty.domain.MembershipTier;
 import vn.edu.uit.loyalty.domain.ProductCategory;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRuleHitRepository;
 import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -55,6 +63,12 @@ public class EarningRuleService {
 
     @Autowired
     private ProductCategoryRepository productCategoryRepository;
+
+    @Autowired
+    private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     @Transactional(readOnly = true)
     public PageResponseDTO<EarningRuleResponseDTO> getEarningRules(@Nullable String status, int page, int size) {
@@ -111,6 +125,65 @@ public class EarningRuleService {
 
         EarningRule saved = this.earningRuleRepository.saveAndFlush(rule);
         return EarningRuleResponseDTO.fromEntity(saved);
+    }
+
+    public EarningRuleResponseDTO updateEarningRule(Long id, UpdateEarningRuleRequestDTO request) {
+        LOG.debug("Request to update EarningRule : {}, {}", id, request);
+
+        EarningRule rule = this.earningRuleRepository
+            .findOneWithEagerRelationshipsById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("EarningRule", id));
+
+        long currentVersion = rule.getVersion() != null ? rule.getVersion() : 0L;
+        if (currentVersion != request.version()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT);
+        }
+
+        validateSchedule(request.validFrom(), request.validTo(), request.timeFrom(), request.timeTo());
+
+        ProductCategory category = resolveOptionalActiveCategory(request.categoryId());
+
+        if (rule.isActive()) {
+            validateNoOverlappingActiveRule(
+                request.categoryId(),
+                request.validFrom(),
+                request.validTo(),
+                request.timeFrom(),
+                request.timeTo(),
+                id
+            );
+        }
+
+        String oldSnapshot = captureASnapshot(rule);
+
+        rule.setName(request.name());
+        rule.setAmountPerPoint(request.amountPerPoint());
+        rule.setCategory(category);
+        rule.setTimeFrom(request.timeFrom());
+        rule.setTimeTo(request.timeTo());
+        rule.setValidFrom(request.validFrom());
+        rule.setValidTo(request.validTo());
+
+        EarningRule savedRule;
+        try {
+            savedRule = this.earningRuleRepository.saveAndFlush(rule);
+        } catch (ConcurrencyFailureException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT);
+        }
+
+        AuditLog auditLog = AuditLog.builder()
+            .action("EARNING_RULE_UPDATED")
+            .entityType("EARNING_RULE")
+            .entityId(savedRule.getId())
+            .oldValue(oldSnapshot)
+            .newValue(captureASnapshot(savedRule))
+            .createdAt(Instant.now())
+            .actor(resolveCurrentActor())
+            .build();
+
+        this.auditLogRepository.save(auditLog);
+
+        return EarningRuleResponseDTO.fromEntity(savedRule);
     }
 
     @Transactional
@@ -241,5 +314,27 @@ public class EarningRuleService {
         boolean afterOrAtStart = !time.isBefore(from);
         boolean beforeEnd = time.isBefore(to);
         return from.isBefore(to) ? afterOrAtStart && beforeEnd : afterOrAtStart || beforeEnd;
+    }
+
+    @Nullable
+    private UserAccount resolveCurrentActor() {
+        return SecurityUtils.getCurrentUserId()
+            .flatMap(this.userAccountRepository::findById)
+            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
+            .orElse(null);
+    }
+
+    private static String captureASnapshot(EarningRule rule) {
+        ProductCategory category = rule.getCategory();
+        Long categoryId = category != null ? category.getId() : null;
+        return "name=%s, amountPerPoint=%s, categoryId=%s, timeFrom=%s, timeTo=%s, validFrom=%s, validTo=%s".formatted(
+            rule.getName(),
+            rule.getAmountPerPoint(),
+            categoryId,
+            rule.getTimeFrom(),
+            rule.getTimeTo(),
+            rule.getValidFrom(),
+            rule.getValidTo()
+        );
     }
 }

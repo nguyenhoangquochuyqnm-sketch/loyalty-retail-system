@@ -8,7 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.EarningRuleService;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 
@@ -43,5 +46,14 @@ public class EarningRuleController {
     public ResponseEntity<EarningRuleResponseDTO> createEarningRule(@Valid @RequestBody CreateEarningRuleRequestDTO request) {
         LOG.debug("REST request to create EarningRule : {}", request);
         return ResponseEntity.status(HttpStatus.CREATED).body(earningRuleService.createEarningRule(request));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<EarningRuleResponseDTO> updateEarningRule(
+        @PathVariable("id") Long id,
+        @Valid @RequestBody UpdateEarningRuleRequestDTO request
+    ) {
+        LOG.debug("REST request to update EarningRule : {}, {}", id, request);
+        return ResponseEntity.ok(earningRuleService.updateEarningRule(id, request));
     }
 }

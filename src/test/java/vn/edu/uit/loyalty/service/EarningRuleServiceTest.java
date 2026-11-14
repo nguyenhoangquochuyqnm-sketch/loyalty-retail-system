@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -19,24 +20,33 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.EarningRule;
 import vn.edu.uit.loyalty.domain.ProductCategory;
+import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRuleHitRepository;
 import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class EarningRuleServiceTest {
@@ -49,6 +59,12 @@ class EarningRuleServiceTest {
 
     @Mock
     private ProductCategoryRepository productCategoryRepository;
+
+    @Mock
+    private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private AuditLogRepository auditLogRepository;
 
     @InjectMocks
     private EarningRuleService earningRuleService;
@@ -482,5 +498,361 @@ class EarningRuleServiceTest {
             });
 
         verify(earningRuleRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateEarningRule_activeRule_updatesFieldsLogsAuditAndExcludesSelf() {
+        ProductCategory beverages = ProductCategory.builder().id(1L).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        ProductCategory snacks = ProductCategory.builder().id(2L).name("Snacks").status(CategoryStatus.ACTIVE).build();
+        UserAccount actor = UserAccount.builder().id(99L).email("admin@loyalty.vn").build();
+
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Happy Hour Beverages")
+            .amountPerPoint(new BigDecimal("5000.00"))
+            .category(beverages)
+            .timeFrom(LocalTime.of(14, 0))
+            .timeTo(LocalTime.of(17, 0))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .version(3L)
+            .build();
+
+        EarningRule otherNonOverlappingRule = EarningRule.builder()
+            .id(8L)
+            .name("Morning Snacks")
+            .amountPerPoint(new BigDecimal("8000.00"))
+            .category(snacks)
+            .timeFrom(LocalTime.of(8, 0))
+            .timeTo(LocalTime.of(12, 0))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .version(1L)
+            .build();
+
+        UpdateEarningRuleRequestDTO request = new UpdateEarningRuleRequestDTO(
+            "  Happy Hour Snacks  ",
+            new BigDecimal("4000"),
+            2L,
+            LocalTime.of(15, 0),
+            LocalTime.of(18, 0),
+            LocalDate.of(2026, 10, 5),
+            LocalDate.of(2026, 10, 25),
+            3L
+        );
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(productCategoryRepository.findById(2L)).thenReturn(Optional.of(snacks));
+        when(earningRuleRepository.findByStatus(RuleStatus.ACTIVE)).thenReturn(List.of(existing, otherNonOverlappingRule));
+        when(earningRuleRepository.saveAndFlush(existing)).thenAnswer(invocation -> {
+            EarningRule rule = invocation.getArgument(0);
+            rule.setVersion(4L);
+            return rule;
+        });
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
+
+            EarningRuleResponseDTO response = earningRuleService.updateEarningRule(2L, request);
+
+            assertThat(response.id()).isEqualTo(2L);
+            assertThat(response.name()).isEqualTo("Happy Hour Snacks");
+            assertThat(response.amountPerPoint()).isEqualByComparingTo(BigDecimal.valueOf(4000));
+            assertThat(response.categoryId()).isEqualTo(2L);
+            assertThat(response.categoryName()).isEqualTo("Snacks");
+            assertThat(response.timeFrom()).isEqualTo(LocalTime.of(15, 0));
+            assertThat(response.timeTo()).isEqualTo(LocalTime.of(18, 0));
+            assertThat(response.validFrom()).isEqualTo(LocalDate.of(2026, 10, 5));
+            assertThat(response.validTo()).isEqualTo(LocalDate.of(2026, 10, 25));
+            assertThat(response.status()).isEqualTo(RuleStatus.ACTIVE);
+            assertThat(response.version()).isEqualTo(4L);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog auditLog = logCaptor.getValue();
+            assertThat(auditLog.getAction()).isEqualTo("EARNING_RULE_UPDATED");
+            assertThat(auditLog.getEntityType()).isEqualTo("EARNING_RULE");
+            assertThat(auditLog.getEntityId()).isEqualTo(2L);
+            assertThat(auditLog.getOldValue()).contains("Happy Hour Beverages", "categoryId=1", "14:00", "17:00");
+            assertThat(auditLog.getNewValue()).contains("Happy Hour Snacks", "categoryId=2", "15:00", "18:00");
+            assertThat(auditLog.getActor()).isEqualTo(actor);
+            assertThat(auditLog.getCreatedAt()).isNotNull();
+        }
+    }
+
+    @Test
+    void updateEarningRule_inactiveRule_skipsOverlapCheckAndWritesAuditWithNullActor() {
+        ProductCategory beverages = ProductCategory.builder().id(1L).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        EarningRule existing = EarningRule.builder()
+            .id(5L)
+            .name("Old Rule")
+            .amountPerPoint(new BigDecimal("10000.00"))
+            .category(beverages)
+            .timeFrom(LocalTime.of(9, 0))
+            .timeTo(LocalTime.of(12, 0))
+            .validFrom(LocalDate.of(2026, 1, 1))
+            .validTo(LocalDate.of(2026, 1, 31))
+            .status(RuleStatus.INACTIVE)
+            .version(null)
+            .build();
+
+        UpdateEarningRuleRequestDTO request = new UpdateEarningRuleRequestDTO(
+            "Updated Inactive Whole Invoice",
+            new BigDecimal("15000"),
+            null,
+            null,
+            null,
+            LocalDate.of(2026, 2, 1),
+            LocalDate.of(2026, 2, 28),
+            0L
+        );
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(5L)).thenReturn(Optional.of(existing));
+        when(earningRuleRepository.saveAndFlush(existing)).thenAnswer(invocation -> {
+            EarningRule rule = invocation.getArgument(0);
+            rule.setVersion(1L);
+            return rule;
+        });
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.empty());
+
+            EarningRuleResponseDTO response = earningRuleService.updateEarningRule(5L, request);
+
+            assertThat(response.id()).isEqualTo(5L);
+            assertThat(response.name()).isEqualTo("Updated Inactive Whole Invoice");
+            assertThat(response.amountPerPoint()).isEqualByComparingTo(BigDecimal.valueOf(15000));
+            assertThat(response.categoryId()).isNull();
+            assertThat(response.categoryName()).isNull();
+            assertThat(response.timeFrom()).isNull();
+            assertThat(response.timeTo()).isNull();
+            assertThat(response.status()).isEqualTo(RuleStatus.INACTIVE);
+            assertThat(response.version()).isEqualTo(1L);
+
+            verify(earningRuleRepository, never()).findByStatus(any());
+            verifyNoInteractions(productCategoryRepository);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            assertThat(logCaptor.getValue().getActor()).isNull();
+            assertThat(logCaptor.getValue().getOldValue()).contains("Old Rule", "categoryId=1");
+            assertThat(logCaptor.getValue().getNewValue()).contains("Updated Inactive Whole Invoice", "categoryId=null");
+        }
+    }
+
+    @Test
+    void updateEarningRule_notFound_throwsResourceNotFound() {
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(99L)).thenReturn(Optional.empty());
+
+        UpdateEarningRuleRequestDTO request = new UpdateEarningRuleRequestDTO(
+            "Missing Rule",
+            BigDecimal.valueOf(10000),
+            null,
+            null,
+            null,
+            LocalDate.of(2026, 10, 1),
+            LocalDate.of(2026, 10, 31),
+            0L
+        );
+
+        assertThatThrownBy(() -> earningRuleService.updateEarningRule(99L, request)).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(earningRuleRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(productCategoryRepository, auditLogRepository);
+    }
+
+    @Test
+    void updateEarningRule_versionMismatch_throwsVersionConflict() {
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Happy Hour Beverages")
+            .amountPerPoint(BigDecimal.valueOf(5000))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .version(3L)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+
+        UpdateEarningRuleRequestDTO request = new UpdateEarningRuleRequestDTO(
+            "Updated Name",
+            BigDecimal.valueOf(6000),
+            null,
+            null,
+            null,
+            LocalDate.of(2026, 10, 1),
+            LocalDate.of(2026, 10, 31),
+            2L
+        );
+
+        assertThatThrownBy(() -> earningRuleService.updateEarningRule(2L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VERSION_CONFLICT);
+            });
+
+        verify(earningRuleRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(productCategoryRepository, auditLogRepository);
+    }
+
+    @Test
+    void updateEarningRule_optimisticLockingFailureOnFlush_throwsVersionConflict() {
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Happy Hour Beverages")
+            .amountPerPoint(BigDecimal.valueOf(5000))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .version(3L)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(earningRuleRepository.findByStatus(RuleStatus.ACTIVE)).thenReturn(List.of(existing));
+        when(earningRuleRepository.saveAndFlush(existing)).thenThrow(new OptimisticLockingFailureException("stale version"));
+
+        UpdateEarningRuleRequestDTO request = new UpdateEarningRuleRequestDTO(
+            "Updated Name",
+            BigDecimal.valueOf(6000),
+            null,
+            null,
+            null,
+            LocalDate.of(2026, 10, 1),
+            LocalDate.of(2026, 10, 31),
+            3L
+        );
+
+        assertThatThrownBy(() -> earningRuleService.updateEarningRule(2L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.VERSION_CONFLICT);
+            });
+
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateEarningRule_invalidScheduleOrInactiveCategory_throwsValidationError() {
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Base Rule")
+            .amountPerPoint(BigDecimal.valueOf(10000))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .version(1L)
+            .build();
+        ProductCategory inactiveCategory = ProductCategory.builder().id(9L).name("Disabled").status(CategoryStatus.INACTIVE).build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(productCategoryRepository.findById(9L)).thenReturn(Optional.of(inactiveCategory));
+
+        UpdateEarningRuleRequestDTO invertedDates = new UpdateEarningRuleRequestDTO(
+            "Inverted Dates",
+            BigDecimal.valueOf(5000),
+            null,
+            null,
+            null,
+            LocalDate.of(2026, 10, 31),
+            LocalDate.of(2026, 10, 1),
+            1L
+        );
+        UpdateEarningRuleRequestDTO incompleteTime = new UpdateEarningRuleRequestDTO(
+            "Incomplete Time",
+            BigDecimal.valueOf(5000),
+            null,
+            LocalTime.of(14, 0),
+            null,
+            LocalDate.of(2026, 10, 1),
+            LocalDate.of(2026, 10, 31),
+            1L
+        );
+        UpdateEarningRuleRequestDTO inactiveCategoryRequest = new UpdateEarningRuleRequestDTO(
+            "Inactive Category",
+            BigDecimal.valueOf(5000),
+            9L,
+            null,
+            null,
+            LocalDate.of(2026, 10, 1),
+            LocalDate.of(2026, 10, 31),
+            1L
+        );
+
+        for (UpdateEarningRuleRequestDTO invalid : List.of(invertedDates, incompleteTime, inactiveCategoryRequest)) {
+            assertThatThrownBy(() -> earningRuleService.updateEarningRule(2L, invalid))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(rse.getReason()).isEqualTo(ErrorConstants.VALIDATION_ERROR);
+                });
+        }
+
+        verify(earningRuleRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateEarningRule_overlappingOtherActiveRule_throwsConflict() {
+        ProductCategory beverages = ProductCategory.builder().id(1L).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Morning Beverages")
+            .amountPerPoint(BigDecimal.valueOf(5000))
+            .category(beverages)
+            .timeFrom(LocalTime.of(8, 0))
+            .timeTo(LocalTime.of(11, 0))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .version(2L)
+            .build();
+        EarningRule conflictingOtherRule = EarningRule.builder()
+            .id(7L)
+            .name("Afternoon Beverages")
+            .amountPerPoint(BigDecimal.valueOf(4000))
+            .category(beverages)
+            .timeFrom(LocalTime.of(14, 0))
+            .timeTo(LocalTime.of(17, 0))
+            .validFrom(LocalDate.of(2026, 10, 10))
+            .validTo(LocalDate.of(2026, 10, 20))
+            .status(RuleStatus.ACTIVE)
+            .version(1L)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(productCategoryRepository.findById(1L)).thenReturn(Optional.of(beverages));
+        when(earningRuleRepository.findByStatus(RuleStatus.ACTIVE)).thenReturn(List.of(existing, conflictingOtherRule));
+
+        UpdateEarningRuleRequestDTO request = new UpdateEarningRuleRequestDTO(
+            "Shifted Into Afternoon",
+            BigDecimal.valueOf(5000),
+            1L,
+            LocalTime.of(16, 0),
+            LocalTime.of(19, 0),
+            LocalDate.of(2026, 10, 1),
+            LocalDate.of(2026, 10, 31),
+            2L
+        );
+
+        assertThatThrownBy(() -> earningRuleService.updateEarningRule(2L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.OVERLAPPING_RULE);
+            });
+
+        verify(earningRuleRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
     }
 }

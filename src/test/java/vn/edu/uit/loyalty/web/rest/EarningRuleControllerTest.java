@@ -3,11 +3,13 @@ package vn.edu.uit.loyalty.web.rest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,10 +33,12 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
 import vn.edu.uit.loyalty.service.EarningRuleService;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class EarningRuleControllerTest {
@@ -335,6 +339,232 @@ class EarningRuleControllerTest {
 
         mockMvc
             .perform(post("/api/v1/earning-rules").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("OVERLAPPING_RULE"))
+            .andExpect(jsonPath("$.error.message").value("An active rule with identical conditions overlaps in date and time"));
+    }
+
+    @Test
+    void updateEarningRule_v1_success_returns200() throws Exception {
+        EarningRuleResponseDTO updated = new EarningRuleResponseDTO(
+            2L,
+            "Happy Hour Beverages Updated",
+            BigDecimal.valueOf(4000),
+            1L,
+            "Beverages",
+            LocalTime.of(15, 0),
+            LocalTime.of(18, 0),
+            LocalDate.of(2026, 10, 5),
+            LocalDate.of(2026, 10, 25),
+            RuleStatus.ACTIVE,
+            4L
+        );
+
+        when(earningRuleService.updateEarningRule(eq(2L), any(UpdateEarningRuleRequestDTO.class))).thenReturn(updated);
+
+        String payload = """
+        {
+          "name": "  Happy Hour Beverages Updated  ",
+          "amountPerPoint": 4000,
+          "categoryId": 1,
+          "timeFrom": "15:00",
+          "timeTo": "18:00",
+          "validFrom": "2026-10-05",
+          "validTo": "2026-10-25",
+          "version": 3
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2))
+            .andExpect(jsonPath("$.name").value("Happy Hour Beverages Updated"))
+            .andExpect(jsonPath("$.amountPerPoint").value(4000))
+            .andExpect(jsonPath("$.categoryId").value(1))
+            .andExpect(jsonPath("$.categoryName").value("Beverages"))
+            .andExpect(jsonPath("$.timeFrom").value("15:00"))
+            .andExpect(jsonPath("$.timeTo").value("18:00"))
+            .andExpect(jsonPath("$.validFrom").value("2026-10-05"))
+            .andExpect(jsonPath("$.validTo").value("2026-10-25"))
+            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.version").value(4));
+
+        ArgumentCaptor<UpdateEarningRuleRequestDTO> captor = ArgumentCaptor.forClass(UpdateEarningRuleRequestDTO.class);
+        verify(earningRuleService).updateEarningRule(eq(2L), captor.capture());
+        UpdateEarningRuleRequestDTO captured = captor.getValue();
+        assertThat(captured.name()).isEqualTo("Happy Hour Beverages Updated");
+        assertThat(captured.amountPerPoint()).isEqualByComparingTo(BigDecimal.valueOf(4000));
+        assertThat(captured.categoryId()).isEqualTo(1L);
+        assertThat(captured.timeFrom()).isEqualTo(LocalTime.of(15, 0));
+        assertThat(captured.timeTo()).isEqualTo(LocalTime.of(18, 0));
+        assertThat(captured.validFrom()).isEqualTo(LocalDate.of(2026, 10, 5));
+        assertThat(captured.validTo()).isEqualTo(LocalDate.of(2026, 10, 25));
+        assertThat(captured.version()).isEqualTo(3L);
+    }
+
+    @Test
+    void updateEarningRule_aliasPath_wholeInvoiceAllDay_returns200() throws Exception {
+        EarningRuleResponseDTO updated = new EarningRuleResponseDTO(
+            3L,
+            "Base Whole Invoice Updated",
+            BigDecimal.valueOf(12000),
+            null,
+            null,
+            null,
+            null,
+            LocalDate.of(2026, 10, 1),
+            LocalDate.of(2026, 12, 31),
+            RuleStatus.INACTIVE,
+            1L
+        );
+
+        when(earningRuleService.updateEarningRule(eq(3L), any(UpdateEarningRuleRequestDTO.class))).thenReturn(updated);
+
+        String payload = """
+        {
+          "name": "Base Whole Invoice Updated",
+          "amountPerPoint": 12000,
+          "categoryId": null,
+          "timeFrom": null,
+          "timeTo": null,
+          "validFrom": "2026-10-01",
+          "validTo": "2026-12-31",
+          "version": 0
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/earning-rules/3").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(3))
+            .andExpect(jsonPath("$.categoryId").value(nullValue()))
+            .andExpect(jsonPath("$.categoryName").value(nullValue()))
+            .andExpect(jsonPath("$.timeFrom").value(nullValue()))
+            .andExpect(jsonPath("$.timeTo").value(nullValue()))
+            .andExpect(jsonPath("$.status").value("INACTIVE"))
+            .andExpect(jsonPath("$.version").value(1));
+
+        verify(earningRuleService).updateEarningRule(eq(3L), any(UpdateEarningRuleRequestDTO.class));
+    }
+
+    @Test
+    void updateEarningRule_validationErrors_returns400() throws Exception {
+        String missingVersionPayload = """
+        {
+          "name": "Missing Version Rule",
+          "amountPerPoint": 5000,
+          "validFrom": "2026-10-01",
+          "validTo": "2026-10-31"
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(missingVersionPayload))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        String invertedDatePayload = """
+        {
+          "name": "Invalid Date Rule",
+          "amountPerPoint": 10000,
+          "validFrom": "2026-10-31",
+          "validTo": "2026-10-01",
+          "version": 1
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(invertedDatePayload))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        String equalTimePayload = """
+        {
+          "name": "Equal Time Rule",
+          "amountPerPoint": 10000,
+          "timeFrom": "14:00",
+          "timeTo": "14:00",
+          "validFrom": "2026-10-01",
+          "validTo": "2026-10-31",
+          "version": 1
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(equalTimePayload))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        verifyNoInteractions(earningRuleService);
+    }
+
+    @Test
+    void updateEarningRule_notFound_returns404() throws Exception {
+        when(earningRuleService.updateEarningRule(eq(999L), any(UpdateEarningRuleRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("EarningRule", 999L)
+        );
+
+        String payload = """
+        {
+          "name": "Missing Rule",
+          "amountPerPoint": 5000,
+          "validFrom": "2026-10-01",
+          "validTo": "2026-10-31",
+          "version": 1
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/earning-rules/999").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateEarningRule_versionConflict_returns409() throws Exception {
+        when(earningRuleService.updateEarningRule(eq(2L), any(UpdateEarningRuleRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT)
+        );
+
+        String payload = """
+        {
+          "name": "Stale Update",
+          "amountPerPoint": 5000,
+          "validFrom": "2026-10-01",
+          "validTo": "2026-10-31",
+          "version": 2
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("VERSION_CONFLICT"))
+            .andExpect(jsonPath("$.error.message").value("Record version conflict, please reload"));
+    }
+
+    @Test
+    void updateEarningRule_overlappingRule_returns409() throws Exception {
+        when(earningRuleService.updateEarningRule(eq(2L), any(UpdateEarningRuleRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.OVERLAPPING_RULE)
+        );
+
+        String payload = """
+        {
+          "name": "Overlapping Update",
+          "amountPerPoint": 5000,
+          "categoryId": 1,
+          "timeFrom": "14:00",
+          "timeTo": "17:00",
+          "validFrom": "2026-10-01",
+          "validTo": "2026-10-31",
+          "version": 3
+        }
+        """;
+
+        mockMvc
+            .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(payload))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value("OVERLAPPING_RULE"))
             .andExpect(jsonPath("$.error.message").value("An active rule with identical conditions overlaps in date and time"));

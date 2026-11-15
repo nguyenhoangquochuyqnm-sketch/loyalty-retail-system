@@ -41,7 +41,9 @@ import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.EarningRuleStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PointEvaluationResult;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
@@ -171,19 +173,31 @@ public class EarningRuleService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT);
         }
 
-        AuditLog auditLog = AuditLog.builder()
-            .action("EARNING_RULE_UPDATED")
-            .entityType("EARNING_RULE")
-            .entityId(savedRule.getId())
-            .oldValue(oldSnapshot)
-            .newValue(captureASnapshot(savedRule))
-            .createdAt(Instant.now())
-            .actor(resolveCurrentActor())
-            .build();
-
-        this.auditLogRepository.save(auditLog);
+        saveAuditLog("EARNING_RULE_UPDATED", savedRule.getId(), oldSnapshot, captureASnapshot(savedRule));
 
         return EarningRuleResponseDTO.fromEntity(savedRule);
+    }
+
+    public EarningRuleStatusResponseDTO updateEarningRuleStatus(Long id, UpdateEarningRuleStatusRequestDTO request) {
+        LOG.debug("Request to update EarningRule status : {}, {}", id, request);
+
+        EarningRule rule = this.earningRuleRepository
+            .findOneWithEagerRelationshipsById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("EarningRule", id));
+
+        if (request.status() == RuleStatus.ACTIVE) {
+            ProductCategory category = rule.getCategory();
+            Long categoryId = category != null ? category.getId() : null;
+            validateNoOverlappingActiveRule(categoryId, rule.getValidFrom(), rule.getValidTo(), rule.getTimeFrom(), rule.getTimeTo(), id);
+        }
+
+        RuleStatus previousStatus = rule.getStatus();
+        rule.setStatus(request.status());
+        EarningRule savedRule = this.earningRuleRepository.saveAndFlush(rule);
+
+        saveAuditLog("EARNING_RULE_STATUS_UPDATED", savedRule.getId(), previousStatus.name(), savedRule.getStatus().name());
+
+        return new EarningRuleStatusResponseDTO(savedRule.getId(), savedRule.getStatus());
     }
 
     @Transactional
@@ -314,6 +328,20 @@ public class EarningRuleService {
         boolean afterOrAtStart = !time.isBefore(from);
         boolean beforeEnd = time.isBefore(to);
         return from.isBefore(to) ? afterOrAtStart && beforeEnd : afterOrAtStart || beforeEnd;
+    }
+
+    private void saveAuditLog(String action, Long entityId, @Nullable String oldValue, @Nullable String newValue) {
+        AuditLog auditLog = AuditLog.builder()
+            .action(action)
+            .entityType("EARNING_RULE")
+            .entityId(entityId)
+            .oldValue(oldValue)
+            .newValue(newValue)
+            .createdAt(Instant.now())
+            .actor(resolveCurrentActor())
+            .build();
+
+        this.auditLogRepository.save(auditLog);
     }
 
     @Nullable

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,7 +35,9 @@ import vn.edu.uit.loyalty.domain.enumeration.RuleStatus;
 import vn.edu.uit.loyalty.service.EarningRuleService;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.EarningRuleStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
@@ -595,6 +598,106 @@ class EarningRuleControllerTest {
 
         mockMvc
             .perform(put("/api/v1/earning-rules/2").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("OVERLAPPING_RULE"))
+            .andExpect(jsonPath("$.error.message").value("An active rule with identical conditions overlaps in date and time"));
+    }
+
+    @Test
+    void updateEarningRuleStatus_v1_success_returns200() throws Exception {
+        when(earningRuleService.updateEarningRuleStatus(eq(2L), any(UpdateEarningRuleStatusRequestDTO.class))).thenReturn(
+            new EarningRuleStatusResponseDTO(2L, RuleStatus.INACTIVE)
+        );
+
+        String payload = """
+        {
+          "status": "INACTIVE"
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/earning-rules/2/status").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2))
+            .andExpect(jsonPath("$.status").value("INACTIVE"));
+
+        verify(earningRuleService).updateEarningRuleStatus(2L, new UpdateEarningRuleStatusRequestDTO(RuleStatus.INACTIVE));
+    }
+
+    @Test
+    void updateEarningRuleStatus_aliasPath_success_returns200() throws Exception {
+        when(earningRuleService.updateEarningRuleStatus(eq(2L), any(UpdateEarningRuleStatusRequestDTO.class))).thenReturn(
+            new EarningRuleStatusResponseDTO(2L, RuleStatus.ACTIVE)
+        );
+
+        String payload = """
+        {
+          "status": "ACTIVE"
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/earning-rules/2/status").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(2))
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        verify(earningRuleService).updateEarningRuleStatus(2L, new UpdateEarningRuleStatusRequestDTO(RuleStatus.ACTIVE));
+    }
+
+    @Test
+    void updateEarningRuleStatus_missingOrInvalidStatus_returns400ValidationError() throws Exception {
+        mockMvc
+            .perform(patch("/api/v1/earning-rules/2/status").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        String invalidStatusPayload = """
+        {
+          "status": "ARCHIVED"
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/earning-rules/2/status").contentType(MediaType.APPLICATION_JSON).content(invalidStatusPayload))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        verifyNoInteractions(earningRuleService);
+    }
+
+    @Test
+    void updateEarningRuleStatus_notFound_returns404() throws Exception {
+        when(earningRuleService.updateEarningRuleStatus(eq(999L), any(UpdateEarningRuleStatusRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("EarningRule", 999L)
+        );
+
+        String payload = """
+        {
+          "status": "INACTIVE"
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/earning-rules/999/status").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void updateEarningRuleStatus_overlappingRule_returns409() throws Exception {
+        when(earningRuleService.updateEarningRuleStatus(eq(2L), any(UpdateEarningRuleStatusRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.OVERLAPPING_RULE)
+        );
+
+        String payload = """
+        {
+          "status": "ACTIVE"
+        }
+        """;
+
+        mockMvc
+            .perform(patch("/api/v1/earning-rules/2/status").contentType(MediaType.APPLICATION_JSON).content(payload))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value("OVERLAPPING_RULE"))
             .andExpect(jsonPath("$.error.message").value("An active rule with identical conditions overlaps in date and time"));

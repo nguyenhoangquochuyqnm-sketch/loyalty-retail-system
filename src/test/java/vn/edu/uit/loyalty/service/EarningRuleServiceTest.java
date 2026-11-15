@@ -43,7 +43,9 @@ import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.EarningRuleStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -851,6 +853,155 @@ class EarningRuleServiceTest {
                 assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
                 assertThat(rse.getReason()).isEqualTo(ErrorConstants.OVERLAPPING_RULE);
             });
+
+        verify(earningRuleRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateEarningRuleStatus_deactivate_skipsOverlapCheckUpdatesStatusAndWritesAuditLog() {
+        ProductCategory beverages = ProductCategory.builder().id(1L).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        UserAccount actor = UserAccount.builder().id(99L).email("admin@loyalty.vn").build();
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Happy Hour Beverages")
+            .amountPerPoint(new BigDecimal("5000.00"))
+            .category(beverages)
+            .timeFrom(LocalTime.of(14, 0))
+            .timeTo(LocalTime.of(17, 0))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .version(3L)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(earningRuleRepository.saveAndFlush(existing)).thenReturn(existing);
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
+
+            EarningRuleStatusResponseDTO response = earningRuleService.updateEarningRuleStatus(
+                2L,
+                new UpdateEarningRuleStatusRequestDTO(RuleStatus.INACTIVE)
+            );
+
+            assertThat(response).isEqualTo(new EarningRuleStatusResponseDTO(2L, RuleStatus.INACTIVE));
+            assertThat(existing.getStatus()).isEqualTo(RuleStatus.INACTIVE);
+            verify(earningRuleRepository, never()).findByStatus(any());
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog auditLog = logCaptor.getValue();
+            assertThat(auditLog.getAction()).isEqualTo("EARNING_RULE_STATUS_UPDATED");
+            assertThat(auditLog.getEntityType()).isEqualTo("EARNING_RULE");
+            assertThat(auditLog.getEntityId()).isEqualTo(2L);
+            assertThat(auditLog.getOldValue()).isEqualTo("ACTIVE");
+            assertThat(auditLog.getNewValue()).isEqualTo("INACTIVE");
+            assertThat(auditLog.getActor()).isEqualTo(actor);
+            assertThat(auditLog.getCreatedAt()).isNotNull();
+        }
+    }
+
+    @Test
+    void updateEarningRuleStatus_activateWithNoOverlap_updatesStatusAndWritesAuditLog() {
+        ProductCategory beverages = ProductCategory.builder().id(1L).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        ProductCategory snacks = ProductCategory.builder().id(2L).name("Snacks").status(CategoryStatus.ACTIVE).build();
+
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Happy Hour Beverages")
+            .amountPerPoint(new BigDecimal("5000.00"))
+            .category(beverages)
+            .timeFrom(LocalTime.of(14, 0))
+            .timeTo(LocalTime.of(17, 0))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.INACTIVE)
+            .version(3L)
+            .build();
+        EarningRule otherSnacksRule = EarningRule.builder()
+            .id(9L)
+            .name("Snacks All Day")
+            .amountPerPoint(new BigDecimal("10000.00"))
+            .category(snacks)
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(earningRuleRepository.findByStatus(RuleStatus.ACTIVE)).thenReturn(List.of(existing, otherSnacksRule));
+        when(earningRuleRepository.saveAndFlush(existing)).thenReturn(existing);
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.empty());
+
+            EarningRuleStatusResponseDTO response = earningRuleService.updateEarningRuleStatus(
+                2L,
+                new UpdateEarningRuleStatusRequestDTO(RuleStatus.ACTIVE)
+            );
+
+            assertThat(response).isEqualTo(new EarningRuleStatusResponseDTO(2L, RuleStatus.ACTIVE));
+            assertThat(existing.getStatus()).isEqualTo(RuleStatus.ACTIVE);
+            verify(earningRuleRepository).findByStatus(RuleStatus.ACTIVE);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog auditLog = logCaptor.getValue();
+            assertThat(auditLog.getAction()).isEqualTo("EARNING_RULE_STATUS_UPDATED");
+            assertThat(auditLog.getEntityType()).isEqualTo("EARNING_RULE");
+            assertThat(auditLog.getOldValue()).isEqualTo("INACTIVE");
+            assertThat(auditLog.getNewValue()).isEqualTo("ACTIVE");
+            assertThat(auditLog.getActor()).isNull();
+        }
+    }
+
+    @Test
+    void updateEarningRuleStatus_activateOverlappingRule_throwsConflict() {
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Inactive Whole Invoice Morning")
+            .amountPerPoint(BigDecimal.valueOf(5000))
+            .timeFrom(LocalTime.of(9, 0))
+            .timeTo(LocalTime.of(12, 0))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.INACTIVE)
+            .build();
+        EarningRule activeAllDayRule = EarningRule.builder()
+            .id(7L)
+            .name("Active Whole Invoice All Day")
+            .amountPerPoint(BigDecimal.valueOf(10000))
+            .validFrom(LocalDate.of(2026, 10, 15))
+            .validTo(LocalDate.of(2026, 10, 20))
+            .status(RuleStatus.ACTIVE)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(earningRuleRepository.findByStatus(RuleStatus.ACTIVE)).thenReturn(List.of(activeAllDayRule));
+
+        assertThatThrownBy(() -> earningRuleService.updateEarningRuleStatus(2L, new UpdateEarningRuleStatusRequestDTO(RuleStatus.ACTIVE)))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.OVERLAPPING_RULE);
+            });
+
+        verify(earningRuleRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateEarningRuleStatus_notFound_throwsResourceNotFound() {
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() ->
+            earningRuleService.updateEarningRuleStatus(99L, new UpdateEarningRuleStatusRequestDTO(RuleStatus.INACTIVE))
+        ).isInstanceOf(ResourceNotFoundException.class);
 
         verify(earningRuleRepository, never()).saveAndFlush(any());
         verifyNoInteractions(auditLogRepository);

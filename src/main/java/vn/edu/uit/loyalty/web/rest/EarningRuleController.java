@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -19,7 +20,9 @@ import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.EarningRuleService;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.EarningRuleResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.EarningRuleStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 
 @RestController
@@ -55,5 +58,14 @@ public class EarningRuleController {
     ) {
         LOG.debug("REST request to update EarningRule : {}, {}", id, request);
         return ResponseEntity.ok(earningRuleService.updateEarningRule(id, request));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<EarningRuleStatusResponseDTO> updateEarningRuleStatus(
+        @PathVariable("id") Long id,
+        @Valid @RequestBody UpdateEarningRuleStatusRequestDTO request
+    ) {
+        LOG.debug("REST request to update EarningRule status : {}, {}", id, request);
+        return ResponseEntity.ok(earningRuleService.updateEarningRuleStatus(id, request));
     }
 }

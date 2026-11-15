@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -22,6 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -1004,6 +1006,110 @@ class EarningRuleServiceTest {
         ).isInstanceOf(ResourceNotFoundException.class);
 
         verify(earningRuleRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void deleteEarningRule_noHistory_deletesRuleAndWritesAuditLog() {
+        ProductCategory beverages = ProductCategory.builder().id(1L).name("Beverages").status(CategoryStatus.ACTIVE).build();
+        UserAccount actor = UserAccount.builder().id(99L).email("admin@loyalty.vn").build();
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Happy Hour Beverages")
+            .amountPerPoint(new BigDecimal("5000.00"))
+            .category(beverages)
+            .timeFrom(LocalTime.of(14, 0))
+            .timeTo(LocalTime.of(17, 0))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .version(3L)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(invoiceRuleHitRepository.existsByRuleId(2L)).thenReturn(false);
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
+
+            earningRuleService.deleteEarningRule(2L);
+
+            verify(earningRuleRepository).delete(existing);
+            verify(earningRuleRepository).flush();
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog auditLog = logCaptor.getValue();
+            assertThat(auditLog.getAction()).isEqualTo("EARNING_RULE_DELETED");
+            assertThat(auditLog.getEntityType()).isEqualTo("EARNING_RULE");
+            assertThat(auditLog.getEntityId()).isEqualTo(2L);
+            assertThat(auditLog.getOldValue()).contains("Happy Hour Beverages", "categoryId=1");
+            assertThat(auditLog.getNewValue()).isNull();
+            assertThat(auditLog.getActor()).isEqualTo(actor);
+            assertThat(auditLog.getCreatedAt()).isNotNull();
+        }
+    }
+
+    @Test
+    void deleteEarningRule_notFound_throwsResourceNotFound() {
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> earningRuleService.deleteEarningRule(99L)).isInstanceOf(ResourceNotFoundException.class);
+
+        verifyNoInteractions(invoiceRuleHitRepository, auditLogRepository);
+        verify(earningRuleRepository, never()).delete(any(EarningRule.class));
+    }
+
+    @Test
+    void deleteEarningRule_hasHistory_throwsConflict() {
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Used Rule")
+            .amountPerPoint(BigDecimal.valueOf(5000))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(invoiceRuleHitRepository.existsByRuleId(2L)).thenReturn(true);
+
+        assertThatThrownBy(() -> earningRuleService.deleteEarningRule(2L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.HAS_HISTORY);
+            });
+
+        verify(earningRuleRepository, never()).delete(any(EarningRule.class));
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void deleteEarningRule_dataIntegrityViolationOnFlush_throwsHasHistory() {
+        EarningRule existing = EarningRule.builder()
+            .id(2L)
+            .name("Concurrently Referenced Rule")
+            .amountPerPoint(BigDecimal.valueOf(5000))
+            .validFrom(LocalDate.of(2026, 10, 1))
+            .validTo(LocalDate.of(2026, 10, 31))
+            .status(RuleStatus.ACTIVE)
+            .build();
+
+        when(earningRuleRepository.findOneWithEagerRelationshipsById(2L)).thenReturn(Optional.of(existing));
+        when(invoiceRuleHitRepository.existsByRuleId(2L)).thenReturn(false);
+        doThrow(new DataIntegrityViolationException("fk_invoice_rule_hit_rule")).when(earningRuleRepository).flush();
+
+        assertThatThrownBy(() -> earningRuleService.deleteEarningRule(2L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.HAS_HISTORY);
+            });
+
         verifyNoInteractions(auditLogRepository);
     }
 }

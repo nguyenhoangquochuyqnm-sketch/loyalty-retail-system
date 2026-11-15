@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -198,6 +199,30 @@ public class EarningRuleService {
         saveAuditLog("EARNING_RULE_STATUS_UPDATED", savedRule.getId(), previousStatus.name(), savedRule.getStatus().name());
 
         return new EarningRuleStatusResponseDTO(savedRule.getId(), savedRule.getStatus());
+    }
+
+    public void deleteEarningRule(Long id) {
+        LOG.debug("Request to delete EarningRule : {}", id);
+
+        EarningRule rule = this.earningRuleRepository
+            .findOneWithEagerRelationshipsById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("EarningRule", id));
+
+        if (this.invoiceRuleHitRepository.existsByRuleId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_HISTORY);
+        }
+
+        Long ruleId = rule.getId();
+        String oldSnapshot = captureASnapshot(rule);
+
+        try {
+            this.earningRuleRepository.delete(rule);
+            this.earningRuleRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_HISTORY);
+        }
+
+        saveAuditLog("EARNING_RULE_DELETED", ruleId, oldSnapshot, null);
     }
 
     @Transactional

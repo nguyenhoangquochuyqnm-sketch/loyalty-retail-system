@@ -14,6 +14,8 @@ import vn.edu.uit.loyalty.domain.InvoiceRuleHit;
  */
 @Repository
 public interface InvoiceRuleHitRepository extends JpaRepository<InvoiceRuleHit, Long>, JpaSpecificationExecutor<InvoiceRuleHit> {
+    boolean existsByRuleId(Long ruleId);
+
     default Optional<InvoiceRuleHit> findOneWithEagerRelationships(Long id) {
         return this.findOneWithToOneRelationships(id);
     }

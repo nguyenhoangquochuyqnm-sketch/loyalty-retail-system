@@ -4,9 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -701,5 +705,39 @@ class EarningRuleControllerTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value("OVERLAPPING_RULE"))
             .andExpect(jsonPath("$.error.message").value("An active rule with identical conditions overlaps in date and time"));
+    }
+
+    @Test
+    void deleteEarningRule_success_returns204() throws Exception {
+        doNothing().when(earningRuleService).deleteEarningRule(2L);
+
+        mockMvc.perform(delete("/api/v1/earning-rules/2")).andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/earning-rules/2")).andExpect(status().isNoContent());
+
+        verify(earningRuleService, times(2)).deleteEarningRule(2L);
+    }
+
+    @Test
+    void deleteEarningRule_notFound_returns404() throws Exception {
+        doThrow(new ResourceNotFoundException("EarningRule", 999L)).when(earningRuleService).deleteEarningRule(999L);
+
+        mockMvc
+            .perform(delete("/api/v1/earning-rules/999"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void deleteEarningRule_hasHistory_returns409() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_HISTORY))
+            .when(earningRuleService)
+            .deleteEarningRule(2L);
+
+        mockMvc
+            .perform(delete("/api/v1/earning-rules/2"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value("HAS_HISTORY"))
+            .andExpect(jsonPath("$.error.message").value("Earning rule has invoice history and cannot be deleted. Deactivate instead"));
     }
 }

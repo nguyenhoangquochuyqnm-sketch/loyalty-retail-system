@@ -17,12 +17,11 @@ public record ProductResponseDTO(
     public static ProductResponseDTO fromEntity(Product product) {
         Long catId = product.getCategory() != null ? product.getCategory().getId() : null;
         String catName = product.getCategory() != null ? product.getCategory().getName() : null;
-        BigDecimal roundedPrice = product.getPrice() != null ? product.getPrice().setScale(0, RoundingMode.HALF_UP) : null;
         return new ProductResponseDTO(
             product.getId(),
             product.getCode(),
             product.getName(),
-            roundedPrice,
+            product.getPrice().setScale(0, RoundingMode.HALF_UP),
             catId,
             catName,
             product.getStatus()

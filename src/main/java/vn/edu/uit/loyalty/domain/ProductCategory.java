@@ -4,21 +4,23 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.CategoryStatus;
 
-/**
- * A ProductCategory.
- */
 @Entity
 @Table(name = "product_category")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class ProductCategory implements Serializable {
 
     @Serial
@@ -39,25 +41,6 @@ public class ProductCategory implements Serializable {
     @Column(name = "status", nullable = false)
     private CategoryStatus status;
 
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public ProductCategory id(Long id) {
-        this.setId(id);
-        return this;
-    }
-
-    public ProductCategory name(String name) {
-        this.setName(name);
-        return this;
-    }
-
-    public ProductCategory status(CategoryStatus status) {
-        this.setStatus(status);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
-
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -71,7 +54,6 @@ public class ProductCategory implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
     }
 
@@ -79,9 +61,9 @@ public class ProductCategory implements Serializable {
     @Override
     public String toString() {
         return "ProductCategory{" +
-            "id=" + getId() +
-            ", name='" + getName() + "'" +
-            ", status='" + getStatus() + "'" +
-            "}";
+                "id=" + getId() +
+                ", name='" + getName() + "'" +
+                ", status='" + getStatus() + "'" +
+                "}";
     }
 }

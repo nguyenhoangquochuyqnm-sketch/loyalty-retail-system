@@ -63,5 +63,11 @@ public final class ErrorConstants {
     public static final String IS_BASE_TIER = "IS_BASE_TIER";
     public static final String HAS_MEMBERS = "HAS_MEMBERS";
 
+    // ── Catalog & Earning Rules ───────────────────────────────────
+    public static final String DUPLICATE_CODE = "DUPLICATE_CODE";
+    public static final String OVERLAPPING_RULE = "OVERLAPPING_RULE";
+    public static final String HAS_HISTORY = "HAS_HISTORY";
+    public static final String INVALID_STATUS = "INVALID_STATUS";
+
     private ErrorConstants() {}
 }

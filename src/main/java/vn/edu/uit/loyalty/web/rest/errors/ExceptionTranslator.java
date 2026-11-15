@@ -223,6 +223,14 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.INVALID_STATUS -> "Invalid status value";
                 case ErrorConstants.FORBIDDEN -> "Access to this resource is forbidden";
                 case ErrorConstants.VALIDATION_ERROR -> "Validation error";
+                case ErrorConstants.EMAIL_EXISTS -> "Email already registered";
+                case ErrorConstants.STORE_INACTIVE -> "Store is inactive";
+                case ErrorConstants.ACCOUNT_LOCKED -> "Account is locked";
+                case ErrorConstants.MANAGER_NOT_FOUND -> "Store manager not found";
+                case ErrorConstants.MANAGER_ALREADY_ASSIGNED -> "Store manager is already assigned to a store";
+                case ErrorConstants.STORE_NOT_FOUND -> "Store not found";
+                case ErrorConstants.STORE_ALREADY_HAS_MANAGER -> "Store already has an active manager";
+                case ErrorConstants.HAS_TRANSACTION_HISTORY -> "Cannot delete cashier with transaction history. Lock the account instead";
                 default -> rse.getReason();
             };
         }

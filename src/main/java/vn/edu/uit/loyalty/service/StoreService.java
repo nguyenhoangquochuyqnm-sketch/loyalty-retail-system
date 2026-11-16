@@ -4,6 +4,7 @@ import jakarta.annotation.Nullable;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,9 +29,11 @@ import vn.edu.uit.loyalty.domain.enumeration.Role;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO.ManagerSummaryDTO;
+import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @Service
@@ -97,6 +101,60 @@ public class StoreService {
             .toList();
 
         return PageResponseDTO.of(items, pageNumber, pageSize, storePage.getTotalElements(), storePage.getTotalPages());
+    }
+
+    public StoreResponseDTO createStore(CreateStoreRequestDTO request) {
+        LOG.debug("Request to create Store : {}", request);
+
+        if (storeRepository.existsByNameIgnoreCase(request.name())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME);
+        }
+
+        UserAccount manager = resolveAssignableManager(request.managerId());
+
+        Store store = Store.builder()
+            .name(request.name())
+            .address(request.address())
+            .phone(request.phone())
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.now())
+            .build();
+
+        Store savedStore = saveStore(store);
+
+        if (manager != null) {
+            manager.setStore(savedStore);
+            userAccountRepository.save(manager);
+        }
+
+        return StoreResponseDTO.fromEntity(savedStore);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // HELPER METHODS
+    // ──────────────────────────────────────────────────────────────
+
+    @Nullable
+    private UserAccount resolveAssignableManager(@Nullable Long managerId) {
+        if (managerId == null) {
+            return null;
+        }
+        UserAccount manager = userAccountRepository
+            .findWithStoreByIdAndRole(managerId, Role.STORE_MANAGER)
+            .filter(account -> account.getStatus() == AccountStatus.ACTIVE)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.MANAGER_NOT_FOUND));
+        if (manager.getStore() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.MANAGER_ALREADY_ASSIGNED);
+        }
+        return manager;
+    }
+
+    private Store saveStore(Store store) {
+        try {
+            return storeRepository.saveAndFlush(store);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME);
+        }
     }
 
     @Nullable

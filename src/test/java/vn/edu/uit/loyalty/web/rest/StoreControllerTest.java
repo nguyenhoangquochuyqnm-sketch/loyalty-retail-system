@@ -2,12 +2,16 @@ package vn.edu.uit.loyalty.web.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +21,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
@@ -25,9 +30,11 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.StoreService;
+import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO.ManagerSummaryDTO;
+import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 
@@ -41,12 +48,14 @@ class StoreControllerTest {
     private StoreController storeController;
 
     private MockMvc mockMvc;
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(storeController)
             .setControllerAdvice(new ExceptionTranslator(new MockEnvironment()))
             .build();
+        objectMapper = new ObjectMapper();
     }
 
     @Test
@@ -144,5 +153,117 @@ class StoreControllerTest {
             .perform(get("/api/v1/stores").param("status", "BOGUS"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.INVALID_STATUS));
+    }
+
+    @Test
+    void createStore_ValidWithoutManagerOnV1Endpoint_Returns201() throws Exception {
+        Instant createdAt = Instant.parse("2026-10-06T09:18:00Z");
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("  Store XYZ  ", "  123 Le Loi, Q1, HCM  ", " 028-1234-5678 ", null);
+        StoreResponseDTO created = new StoreResponseDTO(
+            5L,
+            "Store XYZ",
+            "123 Le Loi, Q1, HCM",
+            "028-1234-5678",
+            StoreStatus.ACTIVE,
+            createdAt
+        );
+        when(storeService.createStore(any(CreateStoreRequestDTO.class))).thenReturn(created);
+
+        mockMvc
+            .perform(post("/api/v1/stores").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(5))
+            .andExpect(jsonPath("$.name").value("Store XYZ"))
+            .andExpect(jsonPath("$.address").value("123 Le Loi, Q1, HCM"))
+            .andExpect(jsonPath("$.phone").value("028-1234-5678"))
+            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.createdAt").value("2026-10-06T09:18:00Z"));
+
+        verify(storeService).createStore(new CreateStoreRequestDTO("Store XYZ", "123 Le Loi, Q1, HCM", "028-1234-5678", null));
+    }
+
+    @Test
+    void createStore_ValidWithManagerOnAliasPath_Returns201() throws Exception {
+        Instant createdAt = Instant.parse("2026-10-06T09:18:00Z");
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi, Q1, HCM", "028-1234-5678", 15L);
+        StoreResponseDTO created = new StoreResponseDTO(
+            5L,
+            "Store XYZ",
+            "123 Le Loi, Q1, HCM",
+            "028-1234-5678",
+            StoreStatus.ACTIVE,
+            createdAt
+        );
+        when(storeService.createStore(any(CreateStoreRequestDTO.class))).thenReturn(created);
+
+        mockMvc
+            .perform(post("/api/stores").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(5));
+
+        verify(storeService).createStore(request);
+    }
+
+    @Test
+    void createStore_BlankRequiredFields_Returns400ValidationError() throws Exception {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("   ", "", null, null);
+
+        mockMvc
+            .perform(post("/api/v1/stores").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+
+        verifyNoInteractions(storeService);
+    }
+
+    @Test
+    void createStore_PhoneExceedsMaxLength_Returns400ValidationError() throws Exception {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi", "0".repeat(51), null);
+
+        mockMvc
+            .perform(post("/api/v1/stores").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+
+        verifyNoInteractions(storeService);
+    }
+
+    @Test
+    void createStore_DuplicateName_Returns409DuplicateName() throws Exception {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi", "028-1234-5678", null);
+        when(storeService.createStore(any(CreateStoreRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME)
+        );
+
+        mockMvc
+            .perform(post("/api/v1/stores").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.DUPLICATE_NAME));
+    }
+
+    @Test
+    void createStore_ManagerNotFound_Returns404ManagerNotFound() throws Exception {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi", "028-1234-5678", 99L);
+        when(storeService.createStore(any(CreateStoreRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.MANAGER_NOT_FOUND)
+        );
+
+        mockMvc
+            .perform(post("/api/v1/stores").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.MANAGER_NOT_FOUND));
+    }
+
+    @Test
+    void createStore_ManagerAlreadyAssigned_Returns409ManagerAlreadyAssigned() throws Exception {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi", "028-1234-5678", 15L);
+        when(storeService.createStore(any(CreateStoreRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.MANAGER_ALREADY_ASSIGNED)
+        );
+
+        mockMvc
+            .perform(post("/api/v1/stores").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.MANAGER_ALREADY_ASSIGNED));
     }
 }

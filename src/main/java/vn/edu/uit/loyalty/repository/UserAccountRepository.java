@@ -15,4 +15,7 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
 
     @EntityGraph(attributePaths = { "store" })
     List<UserAccount> findByStoreIdInAndRoleIn(Collection<Long> storeIds, Collection<Role> roles);
+
+    @EntityGraph(attributePaths = { "store" })
+    Optional<UserAccount> findWithStoreByIdAndRole(Long id, Role role);
 }

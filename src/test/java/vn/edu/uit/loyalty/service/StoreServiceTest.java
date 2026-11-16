@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -18,12 +19,14 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -39,8 +42,10 @@ import vn.edu.uit.loyalty.domain.enumeration.Role;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @ExtendWith(MockitoExtension.class)
@@ -282,6 +287,160 @@ class StoreServiceTest {
         assertThat(result).isSameAs(combinedPredicate);
         verify(cb).not(existsPredicate);
         verify(cb).and(notExistsPredicate);
+    }
+
+    @Test
+    void createStore_WithoutManager_SavesActiveStoreAndReturnsDto() {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("  Store XYZ  ", "  123 Le Loi, Q1, HCM  ", " 028-1234-5678 ", null);
+        when(storeRepository.existsByNameIgnoreCase("Store XYZ")).thenReturn(false);
+        when(storeRepository.saveAndFlush(any(Store.class))).thenAnswer(invocation -> {
+            Store arg = invocation.getArgument(0);
+            arg.setId(5L);
+            return arg;
+        });
+
+        StoreResponseDTO response = storeService.createStore(request);
+
+        ArgumentCaptor<Store> storeCaptor = ArgumentCaptor.forClass(Store.class);
+        verify(storeRepository).saveAndFlush(storeCaptor.capture());
+        Store persisted = storeCaptor.getValue();
+        assertThat(persisted.getName()).isEqualTo("Store XYZ");
+        assertThat(persisted.getAddress()).isEqualTo("123 Le Loi, Q1, HCM");
+        assertThat(persisted.getPhone()).isEqualTo("028-1234-5678");
+        assertThat(persisted.getStatus()).isEqualTo(StoreStatus.ACTIVE);
+        assertThat(persisted.getCreatedAt()).isNotNull();
+
+        assertThat(response.id()).isEqualTo(5L);
+        assertThat(response.name()).isEqualTo("Store XYZ");
+        assertThat(response.address()).isEqualTo("123 Le Loi, Q1, HCM");
+        assertThat(response.phone()).isEqualTo("028-1234-5678");
+        assertThat(response.status()).isEqualTo(StoreStatus.ACTIVE);
+        assertThat(response.createdAt()).isEqualTo(persisted.getCreatedAt());
+        verifyNoInteractions(userAccountRepository);
+    }
+
+    @Test
+    void createStore_WithUnassignedActiveManager_SavesStoreAndLinksManager() {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi, Q1, HCM", "028-1234-5678", 15L);
+        UserAccount manager = createStaff(15L, "Pham Van D", "d@company.com", Role.STORE_MANAGER, AccountStatus.ACTIVE, null);
+
+        when(storeRepository.existsByNameIgnoreCase("Store XYZ")).thenReturn(false);
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(storeRepository.saveAndFlush(any(Store.class))).thenAnswer(invocation -> {
+            Store arg = invocation.getArgument(0);
+            arg.setId(5L);
+            return arg;
+        });
+
+        StoreResponseDTO response = storeService.createStore(request);
+
+        assertThat(response.id()).isEqualTo(5L);
+        assertThat(manager.getStore()).isNotNull();
+        assertThat(manager.getStore().getId()).isEqualTo(5L);
+        verify(userAccountRepository).save(manager);
+    }
+
+    @Test
+    void createStore_DuplicateName_ThrowsConflictDuplicateName() {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi, Q1, HCM", "028-1234-5678", 15L);
+        when(storeRepository.existsByNameIgnoreCase("Store XYZ")).thenReturn(true);
+
+        assertThatThrownBy(() -> storeService.createStore(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
+            });
+
+        verify(storeRepository, never()).saveAndFlush(any(Store.class));
+        verifyNoInteractions(userAccountRepository);
+    }
+
+    @Test
+    void createStore_SaveThrowsDataIntegrityViolation_ThrowsConflictDuplicateName() {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi, Q1, HCM", "028-1234-5678", null);
+        when(storeRepository.existsByNameIgnoreCase("Store XYZ")).thenReturn(false);
+        when(storeRepository.saveAndFlush(any(Store.class))).thenThrow(new DataIntegrityViolationException("ux_store__name"));
+
+        assertThatThrownBy(() -> storeService.createStore(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
+            });
+    }
+
+    @Test
+    void createStore_ManagerNotFound_ThrowsNotFoundManagerNotFound() {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi, Q1, HCM", "028-1234-5678", 99L);
+        when(storeRepository.existsByNameIgnoreCase("Store XYZ")).thenReturn(false);
+        when(userAccountRepository.findWithStoreByIdAndRole(99L, Role.STORE_MANAGER)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> storeService.createStore(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.MANAGER_NOT_FOUND);
+            });
+
+        verify(storeRepository, never()).saveAndFlush(any(Store.class));
+    }
+
+    @Test
+    void createStore_LockedManager_ThrowsNotFoundManagerNotFound() {
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi, Q1, HCM", "028-1234-5678", 15L);
+        UserAccount lockedManager = createStaff(
+            15L,
+            "Locked Manager",
+            "locked@company.com",
+            Role.STORE_MANAGER,
+            AccountStatus.LOCKED,
+            null
+        );
+
+        when(storeRepository.existsByNameIgnoreCase("Store XYZ")).thenReturn(false);
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(lockedManager));
+
+        assertThatThrownBy(() -> storeService.createStore(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.MANAGER_NOT_FOUND);
+            });
+
+        verify(storeRepository, never()).saveAndFlush(any(Store.class));
+    }
+
+    @Test
+    void createStore_ManagerAlreadyAssigned_ThrowsConflictManagerAlreadyAssigned() {
+        Store existingStore = createStore(1L, "Store ABC", "1 Nguyen Hue", "028-1111-2222", StoreStatus.ACTIVE, Instant.now());
+        UserAccount assignedManager = createStaff(
+            15L,
+            "Assigned Manager",
+            "assigned@company.com",
+            Role.STORE_MANAGER,
+            AccountStatus.ACTIVE,
+            existingStore
+        );
+        CreateStoreRequestDTO request = new CreateStoreRequestDTO("Store XYZ", "123 Le Loi, Q1, HCM", "028-1234-5678", 15L);
+
+        when(storeRepository.existsByNameIgnoreCase("Store XYZ")).thenReturn(false);
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(assignedManager));
+
+        assertThatThrownBy(() -> storeService.createStore(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.MANAGER_ALREADY_ASSIGNED);
+            });
+
+        verify(storeRepository, never()).saveAndFlush(any(Store.class));
+        verify(userAccountRepository, never()).save(any(UserAccount.class));
     }
 
     private Store createStore(Long id, String name, String address, String phone, StoreStatus status, Instant createdAt) {

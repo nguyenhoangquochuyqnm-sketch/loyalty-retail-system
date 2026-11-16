@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -24,6 +25,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -31,13 +33,16 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Store;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.domain.enumeration.Role;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
+import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
@@ -48,6 +53,15 @@ class StoreManagerServiceTest {
 
     @Mock
     private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private StoreRepository storeRepository;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private MailService mailService;
 
     @InjectMocks
     private StoreManagerService storeManagerService;
@@ -307,6 +321,182 @@ class StoreManagerServiceTest {
         when(userAccountRepository.findWithStoreByIdAndRole(99L, Role.STORE_MANAGER)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> storeManagerService.getStoreManager(99L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void createStoreManager_WithoutStore_HashesPasswordSavesActiveManagerAndSendsEmail() {
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("  Pham Van D  ", "  D@Company.com ", "tempPass123", null);
+        when(userAccountRepository.existsByEmailIgnoreCase("d@company.com")).thenReturn(false);
+        when(passwordEncoder.encode("tempPass123")).thenReturn("$2a$10$hashedPassword");
+        when(userAccountRepository.saveAndFlush(any(UserAccount.class))).thenAnswer(invocation -> {
+            UserAccount arg = invocation.getArgument(0);
+            arg.setId(15L);
+            return arg;
+        });
+
+        StoreManagerResponseDTO result = storeManagerService.createStoreManager(request);
+
+        ArgumentCaptor<UserAccount> captor = ArgumentCaptor.forClass(UserAccount.class);
+        verify(userAccountRepository).saveAndFlush(captor.capture());
+        UserAccount persisted = captor.getValue();
+        assertThat(persisted.getName()).isEqualTo("Pham Van D");
+        assertThat(persisted.getEmail()).isEqualTo("d@company.com");
+        assertThat(persisted.getPasswordHash()).isEqualTo("$2a$10$hashedPassword");
+        assertThat(persisted.getRole()).isEqualTo(Role.STORE_MANAGER);
+        assertThat(persisted.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(persisted.getEmailVerified()).isTrue();
+        assertThat(persisted.getCreatedAt()).isNotNull();
+        assertThat(persisted.getStore()).isNull();
+
+        assertThat(result.id()).isEqualTo(15L);
+        assertThat(result.name()).isEqualTo("Pham Van D");
+        assertThat(result.email()).isEqualTo("d@company.com");
+        assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(result.createdAt()).isEqualTo(persisted.getCreatedAt());
+        assertThat(result.store()).isNull();
+
+        verify(mailService).sendStaffCredentialsEmail("d@company.com", "Pham Van D", "Store Manager", "tempPass123");
+        verifyNoInteractions(storeRepository);
+    }
+
+    @Test
+    void createStoreManager_WithAvailableStore_SavesManagerLinkedToStoreAndSendsEmail() {
+        Store store = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", 1L);
+
+        when(userAccountRepository.existsByEmailIgnoreCase("d@company.com")).thenReturn(false);
+        when(storeRepository.findById(1L)).thenReturn(Optional.of(store));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatus(1L, Role.STORE_MANAGER, AccountStatus.ACTIVE)).thenReturn(false);
+        when(passwordEncoder.encode("tempPass123")).thenReturn("$2a$10$hashedPassword");
+        when(userAccountRepository.saveAndFlush(any(UserAccount.class))).thenAnswer(invocation -> {
+            UserAccount arg = invocation.getArgument(0);
+            arg.setId(15L);
+            return arg;
+        });
+
+        StoreManagerResponseDTO result = storeManagerService.createStoreManager(request);
+
+        assertThat(result.id()).isEqualTo(15L);
+        assertThat(result.store()).isNotNull();
+        assertThat(result.store().id()).isEqualTo(1L);
+        assertThat(result.store().name()).isEqualTo("Store ABC");
+        verify(mailService).sendStaffCredentialsEmail("d@company.com", "Pham Van D", "Store Manager", "tempPass123");
+    }
+
+    @Test
+    void createStoreManager_EmailExists_ThrowsConflictEmailExists() {
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", 1L);
+        when(userAccountRepository.existsByEmailIgnoreCase("d@company.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> storeManagerService.createStoreManager(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.EMAIL_EXISTS);
+            });
+
+        verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
+        verifyNoInteractions(storeRepository, passwordEncoder, mailService);
+    }
+
+    @Test
+    void createStoreManager_StoreNotFound_ThrowsNotFoundStoreNotFound() {
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", 99L);
+        when(userAccountRepository.existsByEmailIgnoreCase("d@company.com")).thenReturn(false);
+        when(storeRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> storeManagerService.createStoreManager(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.STORE_NOT_FOUND);
+            });
+
+        verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
+        verifyNoInteractions(passwordEncoder, mailService);
+    }
+
+    @Test
+    void createStoreManager_StoreAlreadyHasActiveManager_ThrowsConflictStoreAlreadyHasManager() {
+        Store store = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", 1L);
+
+        when(userAccountRepository.existsByEmailIgnoreCase("d@company.com")).thenReturn(false);
+        when(storeRepository.findById(1L)).thenReturn(Optional.of(store));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatus(1L, Role.STORE_MANAGER, AccountStatus.ACTIVE)).thenReturn(true);
+
+        assertThatThrownBy(() -> storeManagerService.createStoreManager(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+            });
+
+        verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
+        verifyNoInteractions(passwordEncoder, mailService);
+    }
+
+    @Test
+    void createStoreManager_SaveThrowsStoreManagerUniqueIndexViolation_ThrowsConflictStoreAlreadyHasManager() {
+        Store store = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", 1L);
+
+        when(userAccountRepository.existsByEmailIgnoreCase("d@company.com")).thenReturn(false);
+        when(storeRepository.findById(1L)).thenReturn(Optional.of(store));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatus(1L, Role.STORE_MANAGER, AccountStatus.ACTIVE)).thenReturn(false);
+        when(passwordEncoder.encode("tempPass123")).thenReturn("$2a$10$hashedPassword");
+        when(userAccountRepository.saveAndFlush(any(UserAccount.class))).thenThrow(
+            new DataIntegrityViolationException("duplicate key value violates unique constraint \"ux_user_account__active_store_manager\"")
+        );
+
+        assertThatThrownBy(() -> storeManagerService.createStoreManager(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+            });
+
+        verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void createStoreManager_SaveThrowsEmailConstraintViolation_ThrowsConflictEmailExists() {
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", null);
+
+        when(userAccountRepository.existsByEmailIgnoreCase("d@company.com")).thenReturn(false);
+        when(passwordEncoder.encode("tempPass123")).thenReturn("$2a$10$hashedPassword");
+        when(userAccountRepository.saveAndFlush(any(UserAccount.class))).thenThrow(
+            new DataIntegrityViolationException("duplicate key value violates unique constraint \"ux_user_account__email\"")
+        );
+
+        assertThatThrownBy(() -> storeManagerService.createStoreManager(request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.EMAIL_EXISTS);
+            });
+
+        verifyNoInteractions(mailService);
     }
 
     private UserAccount createManager(Long id, String name, String email, AccountStatus status, Instant createdAt, Store store) {

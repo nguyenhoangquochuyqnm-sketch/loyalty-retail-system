@@ -27,5 +27,9 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
     @EntityGraph(attributePaths = { "store" })
     Optional<UserAccount> findWithStoreByIdAndRole(Long id, Role role);
 
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByStoreIdAndRoleAndStatus(Long storeId, Role role, AccountStatus status);
+
     long countByStoreIdAndRoleAndStatus(Long storeId, Role role, AccountStatus status);
 }

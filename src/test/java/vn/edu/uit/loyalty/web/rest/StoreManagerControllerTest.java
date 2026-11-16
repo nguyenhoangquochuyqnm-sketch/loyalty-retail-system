@@ -2,12 +2,16 @@ package vn.edu.uit.loyalty.web.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +21,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
@@ -25,6 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.StoreManagerService;
+import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO.StoreSummaryDTO;
@@ -42,12 +48,14 @@ class StoreManagerControllerTest {
     private StoreManagerController storeManagerController;
 
     private MockMvc mockMvc;
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(storeManagerController)
             .setControllerAdvice(new ExceptionTranslator(new MockEnvironment()))
             .build();
+        objectMapper = new ObjectMapper();
     }
 
     @Test
@@ -209,5 +217,119 @@ class StoreManagerControllerTest {
             .perform(get("/api/v1/store-managers/99"))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void createStoreManager_ValidWithoutStoreOnV1Endpoint_Returns201() throws Exception {
+        Instant createdAt = Instant.parse("2025-01-15T08:00:00Z");
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("  Pham Van D  ", "  D@Company.com  ", "tempPass123", null);
+        StoreManagerResponseDTO created = new StoreManagerResponseDTO(
+            15L,
+            "Pham Van D",
+            "d@company.com",
+            AccountStatus.ACTIVE,
+            createdAt,
+            null
+        );
+        when(storeManagerService.createStoreManager(any(CreateStoreManagerRequestDTO.class))).thenReturn(created);
+
+        mockMvc
+            .perform(
+                post("/api/v1/store-managers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(15))
+            .andExpect(jsonPath("$.name").value("Pham Van D"))
+            .andExpect(jsonPath("$.email").value("d@company.com"))
+            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.createdAt").value("2025-01-15T08:00:00Z"))
+            .andExpect(jsonPath("$.store").value(nullValue()));
+
+        verify(storeManagerService).createStoreManager(
+            new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", null)
+        );
+    }
+
+    @Test
+    void createStoreManager_ValidWithStoreOnAliasPath_Returns201() throws Exception {
+        Instant createdAt = Instant.parse("2025-01-15T08:00:00Z");
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", 1L);
+        StoreManagerResponseDTO created = new StoreManagerResponseDTO(
+            15L,
+            "Pham Van D",
+            "d@company.com",
+            AccountStatus.ACTIVE,
+            createdAt,
+            new StoreSummaryDTO(1L, "Store ABC")
+        );
+        when(storeManagerService.createStoreManager(any(CreateStoreManagerRequestDTO.class))).thenReturn(created);
+
+        mockMvc
+            .perform(post("/api/store-managers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(15))
+            .andExpect(jsonPath("$.store.id").value(1))
+            .andExpect(jsonPath("$.store.name").value("Store ABC"));
+
+        verify(storeManagerService).createStoreManager(request);
+    }
+
+    @Test
+    void createStoreManager_InvalidFields_Returns400ValidationError() throws Exception {
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("A", "not-an-email", "short", null);
+
+        mockMvc
+            .perform(
+                post("/api/v1/store-managers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+
+        verifyNoInteractions(storeManagerService);
+    }
+
+    @Test
+    void createStoreManager_EmailExists_Returns409EmailExists() throws Exception {
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", null);
+        when(storeManagerService.createStoreManager(any(CreateStoreManagerRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.EMAIL_EXISTS)
+        );
+
+        mockMvc
+            .perform(
+                post("/api/v1/store-managers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.EMAIL_EXISTS));
+    }
+
+    @Test
+    void createStoreManager_StoreNotFound_Returns404StoreNotFound() throws Exception {
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", 99L);
+        when(storeManagerService.createStoreManager(any(CreateStoreManagerRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.STORE_NOT_FOUND)
+        );
+
+        mockMvc
+            .perform(
+                post("/api/v1/store-managers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.STORE_NOT_FOUND));
+    }
+
+    @Test
+    void createStoreManager_StoreAlreadyHasManager_Returns409StoreAlreadyHasManager() throws Exception {
+        CreateStoreManagerRequestDTO request = new CreateStoreManagerRequestDTO("Pham Van D", "d@company.com", "tempPass123", 1L);
+        when(storeManagerService.createStoreManager(any(CreateStoreManagerRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.STORE_ALREADY_HAS_MANAGER)
+        );
+
+        mockMvc
+            .perform(
+                post("/api/v1/store-managers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.STORE_ALREADY_HAS_MANAGER));
     }
 }

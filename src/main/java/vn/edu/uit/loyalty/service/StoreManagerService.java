@@ -2,25 +2,31 @@ package vn.edu.uit.loyalty.service;
 
 import jakarta.annotation.Nullable;
 import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.Store;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.domain.enumeration.Role;
+import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
@@ -35,6 +41,15 @@ public class StoreManagerService {
 
     @Autowired
     private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private StoreRepository storeRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private MailService mailService;
 
     @Transactional(readOnly = true)
     public PageResponseDTO<StoreManagerResponseDTO> getStoreManagers(
@@ -77,9 +92,66 @@ public class StoreManagerService {
         return StoreManagerResponseDTO.fromEntity(manager);
     }
 
+    public StoreManagerResponseDTO createStoreManager(CreateStoreManagerRequestDTO request) {
+        LOG.debug("Request to create StoreManager : {}", request.email());
+
+        if (userAccountRepository.existsByEmailIgnoreCase(request.email())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.EMAIL_EXISTS);
+        }
+
+        Store store = resolveStoreAssignment(request.storeId());
+
+        UserAccount manager = UserAccount.builder()
+            .name(request.name())
+            .email(request.email())
+            .passwordHash(passwordEncoder.encode(request.password()))
+            .role(Role.STORE_MANAGER)
+            .status(AccountStatus.ACTIVE)
+            .emailVerified(Boolean.TRUE)
+            .createdAt(Instant.now())
+            .store(store)
+            .build();
+
+        UserAccount savedManager = saveStoreManager(manager);
+
+        mailService.sendStaffCredentialsEmail(savedManager.getEmail(), savedManager.getName(), "Store Manager", request.password());
+
+        return StoreManagerResponseDTO.fromEntity(savedManager);
+    }
+
     // ──────────────────────────────────────────────────────────────
     // HELPER METHODS
     // ──────────────────────────────────────────────────────────────
+
+    @Nullable
+    private Store resolveStoreAssignment(@Nullable Long storeId) {
+        if (storeId == null) {
+            return null;
+        }
+        Store store = storeRepository
+            .findById(storeId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.STORE_NOT_FOUND));
+        if (userAccountRepository.existsByStoreIdAndRoleAndStatus(store.getId(), Role.STORE_MANAGER, AccountStatus.ACTIVE)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+        }
+        return store;
+    }
+
+    private UserAccount saveStoreManager(UserAccount manager) {
+        try {
+            return userAccountRepository.saveAndFlush(manager);
+        } catch (DataIntegrityViolationException e) {
+            String message = e.getMostSpecificCause().getMessage();
+            String lowerMessage = message != null ? message.toLowerCase(Locale.ROOT) : "";
+            if (
+                lowerMessage.contains("ux_user_account__active_store_manager") ||
+                (manager.getStore() != null && lowerMessage.contains("store_id"))
+            ) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+            }
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.EMAIL_EXISTS);
+        }
+    }
 
     @Nullable
     private AccountStatus parseStatus(@Nullable String status) {

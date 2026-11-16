@@ -4,8 +4,5 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.Store;
 
-/**
- * Spring Data JPA repository for the Store entity.
- */
 @Repository
 public interface StoreRepository extends JpaRepository<Store, Long>, JpaSpecificationExecutor<Store> {}

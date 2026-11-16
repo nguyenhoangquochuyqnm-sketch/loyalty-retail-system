@@ -1,0 +1,308 @@
+package vn.edu.uit.loyalty.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.Store;
+import vn.edu.uit.loyalty.domain.UserAccount;
+import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
+import vn.edu.uit.loyalty.domain.enumeration.Role;
+import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
+import vn.edu.uit.loyalty.repository.StoreRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+
+@ExtendWith(MockitoExtension.class)
+class StoreServiceTest {
+
+    @Mock
+    private StoreRepository storeRepository;
+
+    @Mock
+    private UserAccountRepository userAccountRepository;
+
+    @InjectMocks
+    private StoreService storeService;
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void getStores_NoFilters_ReturnsMappedStoresWithActiveManagerAndCashierCount() {
+        Instant created1 = Instant.parse("2026-01-10T08:00:00Z");
+        Instant created2 = Instant.parse("2026-01-11T09:00:00Z");
+        Instant created3 = Instant.parse("2026-01-12T10:00:00Z");
+
+        Store store1 = createStore(1L, "District 1 Flagship", "123 Le Loi", "0901234567", StoreStatus.ACTIVE, created1);
+        Store store2 = createStore(2L, "District 3 Branch", null, null, StoreStatus.INACTIVE, created2);
+        Store store3 = createStore(3L, "Thu Duc Hub", "45 Vo Van Ngan", "0907654321", StoreStatus.ACTIVE, created3);
+
+        Pageable expectedPageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Store> storePage = new PageImpl<>(List.of(store1, store2, store3), expectedPageable, 3);
+        when(storeRepository.findAll(any(Specification.class), eq(expectedPageable))).thenReturn(storePage);
+
+        UserAccount lockedManagerStore1 = createStaff(10L, "Old Manager", "old@store.vn", Role.STORE_MANAGER, AccountStatus.LOCKED, store1);
+        UserAccount activeManagerStore1 = createStaff(
+            11L,
+            "Active Manager",
+            "manager1@store.vn",
+            Role.STORE_MANAGER,
+            AccountStatus.ACTIVE,
+            store1
+        );
+        UserAccount cashier1Store1 = createStaff(12L, "Cashier A", "c1@store.vn", Role.CASHIER, AccountStatus.ACTIVE, store1);
+        UserAccount cashier2Store1 = createStaff(13L, "Cashier B", "c2@store.vn", Role.CASHIER, AccountStatus.LOCKED, store1);
+        UserAccount lockedManagerStore3 = createStaff(
+            14L,
+            "Locked Manager 3",
+            "locked3@store.vn",
+            Role.STORE_MANAGER,
+            AccountStatus.LOCKED,
+            store3
+        );
+        UserAccount cashier1Store3 = createStaff(15L, "Cashier C", "c3@store.vn", Role.CASHIER, AccountStatus.ACTIVE, store3);
+        UserAccount unattachedStaff = createStaff(16L, "Unassigned", "none@store.vn", Role.CASHIER, AccountStatus.ACTIVE, null);
+
+        when(userAccountRepository.findByStoreIdInAndRoleIn(List.of(1L, 2L, 3L), List.of(Role.STORE_MANAGER, Role.CASHIER))).thenReturn(
+            List.of(
+                lockedManagerStore1,
+                activeManagerStore1,
+                cashier1Store1,
+                cashier2Store1,
+                lockedManagerStore3,
+                cashier1Store3,
+                unattachedStaff
+            )
+        );
+
+        PageResponseDTO<StoreListItemResponseDTO> result = storeService.getStores(null, null, 1, 20);
+
+        assertThat(result.pagination().page()).isEqualTo(1);
+        assertThat(result.pagination().size()).isEqualTo(20);
+        assertThat(result.pagination().totalElements()).isEqualTo(3);
+        assertThat(result.pagination().totalPages()).isEqualTo(1);
+        assertThat(result.data()).hasSize(3);
+
+        StoreListItemResponseDTO first = result.data().get(0);
+        assertThat(first.id()).isEqualTo(1L);
+        assertThat(first.name()).isEqualTo("District 1 Flagship");
+        assertThat(first.address()).isEqualTo("123 Le Loi");
+        assertThat(first.phone()).isEqualTo("0901234567");
+        assertThat(first.status()).isEqualTo(StoreStatus.ACTIVE);
+        assertThat(first.manager()).isNotNull();
+        assertThat(first.manager().id()).isEqualTo(11L);
+        assertThat(first.manager().name()).isEqualTo("Active Manager");
+        assertThat(first.manager().email()).isEqualTo("manager1@store.vn");
+        assertThat(first.cashierCount()).isEqualTo(2L);
+        assertThat(first.createdAt()).isEqualTo(created1);
+
+        StoreListItemResponseDTO second = result.data().get(1);
+        assertThat(second.id()).isEqualTo(2L);
+        assertThat(second.address()).isNull();
+        assertThat(second.phone()).isNull();
+        assertThat(second.status()).isEqualTo(StoreStatus.INACTIVE);
+        assertThat(second.manager()).isNull();
+        assertThat(second.cashierCount()).isZero();
+
+        StoreListItemResponseDTO third = result.data().get(2);
+        assertThat(third.id()).isEqualTo(3L);
+        assertThat(third.manager()).isNull();
+        assertThat(third.cashierCount()).isEqualTo(1L);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void getStores_EmptyPage_SkipsBatchStaffLookup() {
+        Pageable expectedPageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "id"));
+        when(storeRepository.findAll(any(Specification.class), eq(expectedPageable))).thenReturn(Page.empty(expectedPageable));
+
+        PageResponseDTO<StoreListItemResponseDTO> result = storeService.getStores(null, "  ", 1, 20);
+
+        assertThat(result.data()).isEmpty();
+        assertThat(result.pagination().page()).isEqualTo(1);
+        assertThat(result.pagination().size()).isEqualTo(20);
+        assertThat(result.pagination().totalElements()).isZero();
+        assertThat(result.pagination().totalPages()).isZero();
+        verifyNoInteractions(userAccountRepository);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void getStores_PaginationBounds_ClampsPageAndSize() {
+        Pageable minPageable = PageRequest.of(0, 1, Sort.by(Sort.Direction.ASC, "id"));
+        when(storeRepository.findAll(any(Specification.class), eq(minPageable))).thenReturn(Page.empty(minPageable));
+
+        PageResponseDTO<StoreListItemResponseDTO> minResult = storeService.getStores(null, null, 0, -5);
+        assertThat(minResult.pagination().page()).isEqualTo(1);
+        assertThat(minResult.pagination().size()).isEqualTo(1);
+
+        Pageable maxPageable = PageRequest.of(1, 100, Sort.by(Sort.Direction.ASC, "id"));
+        when(storeRepository.findAll(any(Specification.class), eq(maxPageable))).thenReturn(Page.empty(maxPageable));
+
+        PageResponseDTO<StoreListItemResponseDTO> maxResult = storeService.getStores(null, null, 2, 500);
+        assertThat(maxResult.pagination().page()).isEqualTo(2);
+        assertThat(maxResult.pagination().size()).isEqualTo(100);
+    }
+
+    @Test
+    void getStores_InvalidStatus_ThrowsBadRequestInvalidStatus() {
+        assertThatThrownBy(() -> storeService.getStores(null, "INVALID_VALUE", 1, 20))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.INVALID_STATUS);
+            });
+
+        verifyNoInteractions(storeRepository, userAccountRepository);
+    }
+
+    @Test
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    void getStores_HasManagerTrueAndStatusFilter_BuildsStatusAndExistsSubqueryPredicates() {
+        ArgumentCaptor<Specification<Store>> specCaptor = ArgumentCaptor.forClass(Specification.class);
+        when(storeRepository.findAll(specCaptor.capture(), any(Pageable.class))).thenReturn(Page.empty());
+
+        storeService.getStores(true, " active ", 1, 20);
+
+        Root<Store> root = mock(Root.class);
+        CriteriaQuery<?> query = mock(CriteriaQuery.class);
+        CriteriaBuilder cb = mock(CriteriaBuilder.class);
+        Path storeStatusPath = mock(Path.class);
+        Subquery<Long> subquery = mock(Subquery.class);
+        Root<UserAccount> userRoot = mock(Root.class);
+        Path userStorePath = mock(Path.class);
+        Path userRolePath = mock(Path.class);
+        Path userStatusPath = mock(Path.class);
+        Expression<Long> literalOne = mock(Expression.class);
+
+        Predicate statusPredicate = mock(Predicate.class);
+        Predicate equalStorePredicate = mock(Predicate.class);
+        Predicate equalRolePredicate = mock(Predicate.class);
+        Predicate equalUserStatusPredicate = mock(Predicate.class);
+        Predicate existsPredicate = mock(Predicate.class);
+        Predicate combinedPredicate = mock(Predicate.class);
+
+        when(root.get("status")).thenReturn(storeStatusPath);
+        when(cb.equal(storeStatusPath, StoreStatus.ACTIVE)).thenReturn(statusPredicate);
+
+        when(query.subquery(Long.class)).thenReturn(subquery);
+        when(subquery.from(UserAccount.class)).thenReturn(userRoot);
+        when(userRoot.get("store")).thenReturn(userStorePath);
+        when(userRoot.get("role")).thenReturn(userRolePath);
+        when(userRoot.get("status")).thenReturn(userStatusPath);
+        when(cb.literal(1L)).thenReturn(literalOne);
+        when(cb.equal(userStorePath, root)).thenReturn(equalStorePredicate);
+        when(cb.equal(userRolePath, Role.STORE_MANAGER)).thenReturn(equalRolePredicate);
+        when(cb.equal(userStatusPath, AccountStatus.ACTIVE)).thenReturn(equalUserStatusPredicate);
+        when(subquery.select(literalOne)).thenReturn(subquery);
+        when(subquery.where(equalStorePredicate, equalRolePredicate, equalUserStatusPredicate)).thenReturn(subquery);
+        when(cb.exists(subquery)).thenReturn(existsPredicate);
+        when(cb.and(any(Predicate[].class))).thenReturn(combinedPredicate);
+
+        Predicate result = specCaptor.getValue().toPredicate(root, query, cb);
+
+        assertThat(result).isSameAs(combinedPredicate);
+        verify(cb).equal(storeStatusPath, StoreStatus.ACTIVE);
+        verify(cb).exists(subquery);
+        verify(cb).and(new Predicate[] { statusPredicate, existsPredicate });
+    }
+
+    @Test
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    void getStores_HasManagerFalse_BuildsNotExistsSubqueryPredicate() {
+        ArgumentCaptor<Specification<Store>> specCaptor = ArgumentCaptor.forClass(Specification.class);
+        when(storeRepository.findAll(specCaptor.capture(), any(Pageable.class))).thenReturn(Page.empty());
+
+        storeService.getStores(false, null, 1, 20);
+
+        Root<Store> root = mock(Root.class);
+        CriteriaQuery<?> query = mock(CriteriaQuery.class);
+        CriteriaBuilder cb = mock(CriteriaBuilder.class);
+        Subquery<Long> subquery = mock(Subquery.class);
+        Root<UserAccount> userRoot = mock(Root.class);
+        Path userStorePath = mock(Path.class);
+        Path userRolePath = mock(Path.class);
+        Path userStatusPath = mock(Path.class);
+        Expression<Long> literalOne = mock(Expression.class);
+
+        Predicate equalStorePredicate = mock(Predicate.class);
+        Predicate equalRolePredicate = mock(Predicate.class);
+        Predicate equalUserStatusPredicate = mock(Predicate.class);
+        Predicate existsPredicate = mock(Predicate.class);
+        Predicate notExistsPredicate = mock(Predicate.class);
+        Predicate combinedPredicate = mock(Predicate.class);
+
+        when(query.subquery(Long.class)).thenReturn(subquery);
+        when(subquery.from(UserAccount.class)).thenReturn(userRoot);
+        when(userRoot.get("store")).thenReturn(userStorePath);
+        when(userRoot.get("role")).thenReturn(userRolePath);
+        when(userRoot.get("status")).thenReturn(userStatusPath);
+        when(cb.literal(1L)).thenReturn(literalOne);
+        when(cb.equal(userStorePath, root)).thenReturn(equalStorePredicate);
+        when(cb.equal(userRolePath, Role.STORE_MANAGER)).thenReturn(equalRolePredicate);
+        when(cb.equal(userStatusPath, AccountStatus.ACTIVE)).thenReturn(equalUserStatusPredicate);
+        when(subquery.select(literalOne)).thenReturn(subquery);
+        when(subquery.where(equalStorePredicate, equalRolePredicate, equalUserStatusPredicate)).thenReturn(subquery);
+        when(cb.exists(subquery)).thenReturn(existsPredicate);
+        when(cb.not(existsPredicate)).thenReturn(notExistsPredicate);
+        when(cb.and(any(Predicate[].class))).thenReturn(combinedPredicate);
+
+        Predicate result = specCaptor.getValue().toPredicate(root, query, cb);
+
+        assertThat(result).isSameAs(combinedPredicate);
+        verify(cb).not(existsPredicate);
+        verify(cb).and(notExistsPredicate);
+    }
+
+    private Store createStore(Long id, String name, String address, String phone, StoreStatus status, Instant createdAt) {
+        Store store = new Store();
+        store.setId(id);
+        store.setName(name);
+        store.setAddress(address);
+        store.setPhone(phone);
+        store.setStatus(status);
+        store.setCreatedAt(createdAt);
+        return store;
+    }
+
+    private UserAccount createStaff(Long id, String name, String email, Role role, AccountStatus status, Store store) {
+        UserAccount user = new UserAccount();
+        user.setId(id);
+        user.setName(name);
+        user.setEmail(email);
+        user.setRole(role);
+        user.setStatus(status);
+        user.setStore(store);
+        return user;
+    }
+}

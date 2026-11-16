@@ -1077,7 +1077,7 @@ sequenceDiagram
         A->>UI: Click "Edit" on a tier
         A->>UI: Modify threshold, multiplier, benefits
         A->>UI: Click "Save"
-        UI->>API: PUT /membership-tiers/{id} {threshold, pointMultiplier, benefits}
+        UI->>API: PUT /membership-tiers/{id} {threshold, pointMultiplier, benefits, version}
         API->>API: Validate tier structure
         Note over API: Silver threshold = 0, thresholds strictly increasing, multipliers > 0 and non-decreasing
         alt Invalid threshold order or multiplier
@@ -1086,21 +1086,33 @@ sequenceDiagram
         else Valid
             API->>DB: Count members affected by new thresholds
             DB-->>API: Impact count
-            API-->>UI: 200 {impactSummary: "12 customers affected"}
-            UI-->>A: Display impact summary, ask confirmation
-            alt Admin cancels
-                A->>UI: Cancel
-                UI-->>A: No changes saved
-            else Admin confirms
-                A->>UI: Confirm
-                UI->>API: PUT /membership-tiers/{id}?confirm=true
+            alt Members affected and confirm is not true
+                API-->>UI: 409 CONFIRMATION_REQUIRED {details: {affectedCount: 12}}
+                UI-->>A: Display impact summary, ask confirmation
+                alt Admin cancels
+                    A->>UI: Cancel
+                    UI-->>A: No changes saved
+                else Admin confirms
+                    A->>UI: Confirm
+                    UI->>API: PUT /membership-tiers/{id} {threshold, pointMultiplier, benefits, version, confirm: true}
+                    API->>DB: UPDATE membership_tier (optimistic lock: version)
+                    alt Concurrent edit conflict
+                        API-->>UI: 409 VERSION_CONFLICT
+                        UI-->>A: Prompt reload
+                    else Success
+                        API->>DB: INSERT audit_log (old_value, new_value, admin_id, timestamp)
+                        API-->>UI: 200 Updated tier
+                        UI-->>A: Success message
+                    end
+                end
+            else No members affected
                 API->>DB: UPDATE membership_tier (optimistic lock: version)
                 alt Concurrent edit conflict
-                    API-->>UI: 409 "Conflict, please reload"
+                    API-->>UI: 409 VERSION_CONFLICT
                     UI-->>A: Prompt reload
                 else Success
                     API->>DB: INSERT audit_log (old_value, new_value, admin_id, timestamp)
-                    API-->>UI: 200 Saved
+                    API-->>UI: 200 Updated tier
                     UI-->>A: Success message
                 end
             end

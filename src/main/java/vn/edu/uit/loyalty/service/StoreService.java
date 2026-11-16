@@ -30,11 +30,13 @@ import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO.ManagerSummaryDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -128,6 +130,22 @@ public class StoreService {
         }
 
         return StoreResponseDTO.fromEntity(savedStore);
+    }
+
+    public StoreResponseDTO updateStore(Long id, UpdateStoreRequestDTO request) {
+        LOG.debug("Request to update Store : {}, {}", id, request);
+
+        Store store = storeRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Store", id));
+
+        if (storeRepository.existsByNameIgnoreCaseAndIdNot(request.name(), id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME);
+        }
+
+        store.setName(request.name());
+        store.setAddress(request.address());
+        store.setPhone(request.phone());
+
+        return StoreResponseDTO.fromEntity(saveStore(store));
     }
 
     // ──────────────────────────────────────────────────────────────

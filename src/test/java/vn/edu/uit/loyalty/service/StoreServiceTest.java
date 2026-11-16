@@ -43,10 +43,12 @@ import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class StoreServiceTest {
@@ -441,6 +443,81 @@ class StoreServiceTest {
 
         verify(storeRepository, never()).saveAndFlush(any(Store.class));
         verify(userAccountRepository, never()).save(any(UserAccount.class));
+    }
+
+    @Test
+    void updateStore_ValidRequest_UpdatesFieldsAndPreservesStatusAndCreatedAt() {
+        Instant createdAt = Instant.parse("2026-01-15T08:00:00Z");
+        Store existing = createStore(5L, "Old Name", "Old Address", "028-0000-0000", StoreStatus.ACTIVE, createdAt);
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("  Store XYZ  ", "  456 Nguyen Hue, Q1  ", " 028-9999-8888 ");
+
+        when(storeRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(storeRepository.existsByNameIgnoreCaseAndIdNot("Store XYZ", 5L)).thenReturn(false);
+        when(storeRepository.saveAndFlush(existing)).thenReturn(existing);
+
+        StoreResponseDTO response = storeService.updateStore(5L, request);
+
+        assertThat(existing.getName()).isEqualTo("Store XYZ");
+        assertThat(existing.getAddress()).isEqualTo("456 Nguyen Hue, Q1");
+        assertThat(existing.getPhone()).isEqualTo("028-9999-8888");
+        assertThat(existing.getStatus()).isEqualTo(StoreStatus.ACTIVE);
+        assertThat(existing.getCreatedAt()).isEqualTo(createdAt);
+
+        assertThat(response.id()).isEqualTo(5L);
+        assertThat(response.name()).isEqualTo("Store XYZ");
+        assertThat(response.address()).isEqualTo("456 Nguyen Hue, Q1");
+        assertThat(response.phone()).isEqualTo("028-9999-8888");
+        assertThat(response.status()).isEqualTo(StoreStatus.ACTIVE);
+        assertThat(response.createdAt()).isEqualTo(createdAt);
+        verify(storeRepository).saveAndFlush(existing);
+    }
+
+    @Test
+    void updateStore_StoreNotFound_ThrowsResourceNotFoundException() {
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("Store XYZ", "456 Nguyen Hue", "028-9999-8888");
+        when(storeRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> storeService.updateStore(99L, request)).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(storeRepository, never()).existsByNameIgnoreCaseAndIdNot(any(), any());
+        verify(storeRepository, never()).saveAndFlush(any(Store.class));
+    }
+
+    @Test
+    void updateStore_DuplicateName_ThrowsConflictDuplicateName() {
+        Store existing = createStore(5L, "Old Name", "Old Address", "028-0000-0000", StoreStatus.ACTIVE, Instant.now());
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("Existing Store", "456 Nguyen Hue", "028-9999-8888");
+
+        when(storeRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(storeRepository.existsByNameIgnoreCaseAndIdNot("Existing Store", 5L)).thenReturn(true);
+
+        assertThatThrownBy(() -> storeService.updateStore(5L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
+            });
+
+        verify(storeRepository, never()).saveAndFlush(any(Store.class));
+    }
+
+    @Test
+    void updateStore_SaveThrowsDataIntegrityViolation_ThrowsConflictDuplicateName() {
+        Store existing = createStore(5L, "Old Name", "Old Address", "028-0000-0000", StoreStatus.ACTIVE, Instant.now());
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("Existing Store", "456 Nguyen Hue", "028-9999-8888");
+
+        when(storeRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(storeRepository.existsByNameIgnoreCaseAndIdNot("Existing Store", 5L)).thenReturn(false);
+        when(storeRepository.saveAndFlush(existing)).thenThrow(new DataIntegrityViolationException("ux_store__name"));
+
+        assertThatThrownBy(() -> storeService.updateStore(5L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
+            });
     }
 
     private Store createStore(Long id, String name, String address, String phone, StoreStatus status, Instant createdAt) {

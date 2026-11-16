@@ -3,11 +3,13 @@ package vn.edu.uit.loyalty.web.rest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,12 +33,14 @@ import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.StoreService;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO.ManagerSummaryDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class StoreControllerTest {
@@ -265,5 +269,102 @@ class StoreControllerTest {
             .perform(post("/api/v1/stores").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.MANAGER_ALREADY_ASSIGNED));
+    }
+
+    @Test
+    void updateStore_ValidOnV1Endpoint_Returns200() throws Exception {
+        Instant createdAt = Instant.parse("2026-10-06T09:18:00Z");
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("  Store XYZ Updated  ", "  456 Nguyen Hue  ", " 028-9999-8888 ");
+        StoreResponseDTO updated = new StoreResponseDTO(
+            5L,
+            "Store XYZ Updated",
+            "456 Nguyen Hue",
+            "028-9999-8888",
+            StoreStatus.ACTIVE,
+            createdAt
+        );
+        when(storeService.updateStore(eq(5L), any(UpdateStoreRequestDTO.class))).thenReturn(updated);
+
+        mockMvc
+            .perform(put("/api/v1/stores/5").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(5))
+            .andExpect(jsonPath("$.name").value("Store XYZ Updated"))
+            .andExpect(jsonPath("$.address").value("456 Nguyen Hue"))
+            .andExpect(jsonPath("$.phone").value("028-9999-8888"))
+            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.createdAt").value("2026-10-06T09:18:00Z"));
+
+        verify(storeService).updateStore(5L, new UpdateStoreRequestDTO("Store XYZ Updated", "456 Nguyen Hue", "028-9999-8888"));
+    }
+
+    @Test
+    void updateStore_ValidOnAliasPath_Returns200() throws Exception {
+        Instant createdAt = Instant.parse("2026-10-06T09:18:00Z");
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("Store XYZ Updated", "456 Nguyen Hue", "028-9999-8888");
+        StoreResponseDTO updated = new StoreResponseDTO(
+            5L,
+            "Store XYZ Updated",
+            "456 Nguyen Hue",
+            "028-9999-8888",
+            StoreStatus.ACTIVE,
+            createdAt
+        );
+        when(storeService.updateStore(eq(5L), any(UpdateStoreRequestDTO.class))).thenReturn(updated);
+
+        mockMvc
+            .perform(put("/api/stores/5").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(5));
+
+        verify(storeService).updateStore(5L, request);
+    }
+
+    @Test
+    void updateStore_BlankRequiredFields_Returns400ValidationError() throws Exception {
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("   ", "", null);
+
+        mockMvc
+            .perform(put("/api/v1/stores/5").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+
+        verifyNoInteractions(storeService);
+    }
+
+    @Test
+    void updateStore_PhoneExceedsMaxLength_Returns400ValidationError() throws Exception {
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("Store XYZ", "456 Nguyen Hue", "0".repeat(51));
+
+        mockMvc
+            .perform(put("/api/v1/stores/5").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+
+        verifyNoInteractions(storeService);
+    }
+
+    @Test
+    void updateStore_StoreNotFound_Returns404NotFound() throws Exception {
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("Store XYZ", "456 Nguyen Hue", "028-9999-8888");
+        when(storeService.updateStore(eq(99L), any(UpdateStoreRequestDTO.class))).thenThrow(new ResourceNotFoundException("Store", 99L));
+
+        mockMvc
+            .perform(put("/api/v1/stores/99").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void updateStore_DuplicateName_Returns409DuplicateName() throws Exception {
+        UpdateStoreRequestDTO request = new UpdateStoreRequestDTO("Existing Store", "456 Nguyen Hue", "028-9999-8888");
+        when(storeService.updateStore(eq(5L), any(UpdateStoreRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME)
+        );
+
+        mockMvc
+            .perform(put("/api/v1/stores/5").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.DUPLICATE_NAME));
     }
 }

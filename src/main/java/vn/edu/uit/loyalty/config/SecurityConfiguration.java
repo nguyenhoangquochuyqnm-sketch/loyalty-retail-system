@@ -19,10 +19,12 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import tech.jhipster.config.JHipsterProperties;
+import tools.jackson.databind.json.JsonMapper;
 import vn.edu.uit.loyalty.security.*;
 import vn.edu.uit.loyalty.web.filter.SpaWebFilter;
 
@@ -32,8 +34,14 @@ public class SecurityConfiguration {
 
     private final JHipsterProperties jHipsterProperties;
 
-    public SecurityConfiguration(JHipsterProperties jHipsterProperties) {
+    private final AccountStatusChecker accountStatusChecker;
+
+    private final JsonMapper jsonMapper;
+
+    public SecurityConfiguration(JHipsterProperties jHipsterProperties, AccountStatusChecker accountStatusChecker, JsonMapper jsonMapper) {
         this.jHipsterProperties = jHipsterProperties;
+        this.accountStatusChecker = accountStatusChecker;
+        this.jsonMapper = jsonMapper;
     }
 
     @Bean
@@ -69,6 +77,8 @@ public class SecurityConfiguration {
         http.cors(withDefaults())
             .csrf(csrf -> csrf.disable())
             .addFilterAfter(new SpaWebFilter(), BasicAuthenticationFilter.class)
+            // Per-request account/store status check (API spec, "Per-request checks"): runs once the JWT is authenticated
+            .addFilterAfter(new AccountStatusFilter(accountStatusChecker, jsonMapper), BearerTokenAuthenticationFilter.class)
             .headers(headers ->
                 headers
                     .contentSecurityPolicy(csp -> csp.policyDirectives(jHipsterProperties.getSecurity().getContentSecurityPolicy()))

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -35,18 +37,23 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Store;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.domain.enumeration.Role;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateStoreRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateStoreStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.StoreStatusResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -58,6 +65,9 @@ class StoreServiceTest {
 
     @Mock
     private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private AuditLogRepository auditLogRepository;
 
     @InjectMocks
     private StoreService storeService;
@@ -518,6 +528,149 @@ class StoreServiceTest {
                 assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
                 assertThat(rse.getReason()).isEqualTo(ErrorConstants.DUPLICATE_NAME);
             });
+    }
+
+    @Test
+    void updateStoreStatus_DeactivateWithoutActiveStaff_UpdatesStatusAndWritesAuditLog() {
+        Store existing = createStore(5L, "Store XYZ", "123 Le Loi", "028-1234-5678", StoreStatus.ACTIVE, Instant.now());
+        UserAccount actor = createStaff(99L, "Admin", "admin@loyalty.vn", Role.ADMIN, AccountStatus.ACTIVE, null);
+
+        when(storeRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(userAccountRepository.countByStoreIdAndRoleAndStatus(5L, Role.STORE_MANAGER, AccountStatus.ACTIVE)).thenReturn(0L);
+        when(userAccountRepository.countByStoreIdAndRoleAndStatus(5L, Role.CASHIER, AccountStatus.ACTIVE)).thenReturn(0L);
+        when(storeRepository.saveAndFlush(existing)).thenReturn(existing);
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
+
+            StoreStatusResponseDTO response = storeService.updateStoreStatus(
+                5L,
+                new UpdateStoreStatusRequestDTO(StoreStatus.INACTIVE, false)
+            );
+
+            assertThat(response).isEqualTo(new StoreStatusResponseDTO(5L, StoreStatus.INACTIVE));
+            assertThat(existing.getStatus()).isEqualTo(StoreStatus.INACTIVE);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog log = logCaptor.getValue();
+            assertThat(log.getAction()).isEqualTo("STORE_STATUS_UPDATED");
+            assertThat(log.getEntityType()).isEqualTo("STORE");
+            assertThat(log.getEntityId()).isEqualTo(5L);
+            assertThat(log.getOldValue()).isEqualTo("ACTIVE");
+            assertThat(log.getNewValue()).isEqualTo("INACTIVE");
+            assertThat(log.getCreatedAt()).isNotNull();
+            assertThat(log.getActor()).isEqualTo(actor);
+        }
+    }
+
+    @Test
+    void updateStoreStatus_DeactivateWithActiveManagersUnconfirmed_ThrowsConfirmationRequired() {
+        Store existing = createStore(5L, "Store XYZ", "123 Le Loi", "028-1234-5678", StoreStatus.ACTIVE, Instant.now());
+        when(storeRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(userAccountRepository.countByStoreIdAndRoleAndStatus(5L, Role.STORE_MANAGER, AccountStatus.ACTIVE)).thenReturn(1L);
+        when(userAccountRepository.countByStoreIdAndRoleAndStatus(5L, Role.CASHIER, AccountStatus.ACTIVE)).thenReturn(5L);
+
+        assertThatThrownBy(() -> storeService.updateStoreStatus(5L, new UpdateStoreStatusRequestDTO(StoreStatus.INACTIVE, null)))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.CONFIRMATION_REQUIRED);
+                assertThat(rse.getBody().getProperties()).containsEntry("activeManagers", 1L).containsEntry("activeCashiers", 5L);
+            });
+
+        assertThat(existing.getStatus()).isEqualTo(StoreStatus.ACTIVE);
+        verify(storeRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateStoreStatus_DeactivateWithActiveCashiersOnlyUnconfirmed_ThrowsConfirmationRequired() {
+        Store existing = createStore(5L, "Store XYZ", "123 Le Loi", "028-1234-5678", StoreStatus.ACTIVE, Instant.now());
+        when(storeRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(userAccountRepository.countByStoreIdAndRoleAndStatus(5L, Role.STORE_MANAGER, AccountStatus.ACTIVE)).thenReturn(0L);
+        when(userAccountRepository.countByStoreIdAndRoleAndStatus(5L, Role.CASHIER, AccountStatus.ACTIVE)).thenReturn(3L);
+
+        assertThatThrownBy(() -> storeService.updateStoreStatus(5L, new UpdateStoreStatusRequestDTO(StoreStatus.INACTIVE, false)))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.CONFIRMATION_REQUIRED);
+                assertThat(rse.getBody().getProperties()).containsEntry("activeManagers", 0L).containsEntry("activeCashiers", 3L);
+            });
+
+        verify(storeRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void updateStoreStatus_DeactivateConfirmed_SkipsStaffCountsUpdatesStatusAndWritesAuditLog() {
+        Store existing = createStore(5L, "Store XYZ", "123 Le Loi", "028-1234-5678", StoreStatus.ACTIVE, Instant.now());
+        UserAccount actor = createStaff(99L, "Admin", "admin@loyalty.vn", Role.ADMIN, AccountStatus.ACTIVE, null);
+
+        when(storeRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(storeRepository.saveAndFlush(existing)).thenReturn(existing);
+        when(userAccountRepository.findOneByEmailIgnoreCase("admin@loyalty.vn")).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.of("admin@loyalty.vn"));
+
+            StoreStatusResponseDTO response = storeService.updateStoreStatus(
+                5L,
+                new UpdateStoreStatusRequestDTO(StoreStatus.INACTIVE, true)
+            );
+
+            assertThat(response).isEqualTo(new StoreStatusResponseDTO(5L, StoreStatus.INACTIVE));
+            verify(userAccountRepository, never()).countByStoreIdAndRoleAndStatus(any(), any(), any());
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            assertThat(logCaptor.getValue().getOldValue()).isEqualTo("ACTIVE");
+            assertThat(logCaptor.getValue().getNewValue()).isEqualTo("INACTIVE");
+            assertThat(logCaptor.getValue().getActor()).isEqualTo(actor);
+        }
+    }
+
+    @Test
+    void updateStoreStatus_Activate_SkipsStaffCountsUpdatesStatusAndWritesAuditLog() {
+        Store existing = createStore(5L, "Store XYZ", "123 Le Loi", "028-1234-5678", StoreStatus.INACTIVE, Instant.now());
+
+        when(storeRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(storeRepository.saveAndFlush(existing)).thenReturn(existing);
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.empty());
+
+            StoreStatusResponseDTO response = storeService.updateStoreStatus(5L, new UpdateStoreStatusRequestDTO(StoreStatus.ACTIVE, null));
+
+            assertThat(response).isEqualTo(new StoreStatusResponseDTO(5L, StoreStatus.ACTIVE));
+            verify(userAccountRepository, never()).countByStoreIdAndRoleAndStatus(any(), any(), any());
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog log = logCaptor.getValue();
+            assertThat(log.getAction()).isEqualTo("STORE_STATUS_UPDATED");
+            assertThat(log.getOldValue()).isEqualTo("INACTIVE");
+            assertThat(log.getNewValue()).isEqualTo("ACTIVE");
+            assertThat(log.getActor()).isNull();
+        }
+    }
+
+    @Test
+    void updateStoreStatus_StoreNotFound_ThrowsResourceNotFoundException() {
+        when(storeRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() ->
+            storeService.updateStoreStatus(99L, new UpdateStoreStatusRequestDTO(StoreStatus.INACTIVE, false))
+        ).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(storeRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(userAccountRepository, auditLogRepository);
     }
 
     private Store createStore(Long id, String name, String address, String phone, StoreStatus status, Instant createdAt) {

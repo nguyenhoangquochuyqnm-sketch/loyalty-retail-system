@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,10 +35,12 @@ import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.StoreService;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateStoreRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateStoreStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO.ManagerSummaryDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.StoreStatusResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
@@ -366,5 +369,98 @@ class StoreControllerTest {
             .perform(put("/api/v1/stores/5").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.DUPLICATE_NAME));
+    }
+
+    @Test
+    void updateStoreStatus_ValidOnV1Endpoint_Returns200() throws Exception {
+        UpdateStoreStatusRequestDTO request = new UpdateStoreStatusRequestDTO(StoreStatus.INACTIVE, true);
+        when(storeService.updateStoreStatus(eq(5L), any(UpdateStoreStatusRequestDTO.class))).thenReturn(
+            new StoreStatusResponseDTO(5L, StoreStatus.INACTIVE)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/stores/5/status").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(5))
+            .andExpect(jsonPath("$.status").value("INACTIVE"));
+
+        verify(storeService).updateStoreStatus(5L, request);
+    }
+
+    @Test
+    void updateStoreStatus_ValidOnAliasPath_Returns200() throws Exception {
+        UpdateStoreStatusRequestDTO request = new UpdateStoreStatusRequestDTO(StoreStatus.ACTIVE, null);
+        when(storeService.updateStoreStatus(eq(5L), any(UpdateStoreStatusRequestDTO.class))).thenReturn(
+            new StoreStatusResponseDTO(5L, StoreStatus.ACTIVE)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/stores/5/status").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(5))
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        verify(storeService).updateStoreStatus(5L, request);
+    }
+
+    @Test
+    void updateStoreStatus_MissingStatus_Returns400ValidationError() throws Exception {
+        UpdateStoreStatusRequestDTO request = new UpdateStoreStatusRequestDTO(null, false);
+
+        mockMvc
+            .perform(
+                patch("/api/v1/stores/5/status").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+
+        verifyNoInteractions(storeService);
+    }
+
+    @Test
+    void updateStoreStatus_InvalidEnumStatus_Returns400() throws Exception {
+        mockMvc
+            .perform(patch("/api/v1/stores/5/status").contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"BOGUS\"}"))
+            .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(storeService);
+    }
+
+    @Test
+    void updateStoreStatus_StoreNotFound_Returns404NotFound() throws Exception {
+        UpdateStoreStatusRequestDTO request = new UpdateStoreStatusRequestDTO(StoreStatus.INACTIVE, false);
+        when(storeService.updateStoreStatus(eq(99L), any(UpdateStoreStatusRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("Store", 99L)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/stores/99/status").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void updateStoreStatus_ConfirmationRequired_Returns409WithActiveStaffCounts() throws Exception {
+        UpdateStoreStatusRequestDTO request = new UpdateStoreStatusRequestDTO(StoreStatus.INACTIVE, false);
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.CONFIRMATION_REQUIRED);
+        ex.getBody().setProperty("activeManagers", 1L);
+        ex.getBody().setProperty("activeCashiers", 5L);
+
+        when(storeService.updateStoreStatus(eq(1L), any(UpdateStoreStatusRequestDTO.class))).thenThrow(ex);
+
+        mockMvc
+            .perform(
+                patch("/api/v1/stores/1/status").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.CONFIRMATION_REQUIRED))
+            .andExpect(jsonPath("$.error.details[0].activeManagers").value(1))
+            .andExpect(jsonPath("$.error.details[0].activeCashiers").value(5));
     }
 }

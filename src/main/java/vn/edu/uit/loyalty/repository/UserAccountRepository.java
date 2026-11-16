@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.UserAccount;
+import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.domain.enumeration.Role;
 
 @Repository
@@ -18,4 +19,6 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
 
     @EntityGraph(attributePaths = { "store" })
     Optional<UserAccount> findWithStoreByIdAndRole(Long id, Role role);
+
+    long countByStoreIdAndRoleAndStatus(Long storeId, Role role, AccountStatus status);
 }

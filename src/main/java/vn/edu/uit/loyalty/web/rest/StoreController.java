@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -20,9 +21,11 @@ import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.StoreService;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateStoreRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateStoreStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.StoreStatusResponseDTO;
 
 @RestController
 @RequestMapping({ "/api/v1/stores", "/api/stores" })
@@ -55,5 +58,14 @@ public class StoreController {
     public ResponseEntity<StoreResponseDTO> updateStore(@PathVariable("id") Long id, @Valid @RequestBody UpdateStoreRequestDTO request) {
         LOG.debug("REST request to update Store : {}, {}", id, request);
         return ResponseEntity.ok(storeService.updateStore(id, request));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<StoreStatusResponseDTO> updateStoreStatus(
+        @PathVariable("id") Long id,
+        @Valid @RequestBody UpdateStoreStatusRequestDTO request
+    ) {
+        LOG.debug("REST request to update Store status : {}, {}", id, request);
+        return ResponseEntity.ok(storeService.updateStoreStatus(id, request));
     }
 }

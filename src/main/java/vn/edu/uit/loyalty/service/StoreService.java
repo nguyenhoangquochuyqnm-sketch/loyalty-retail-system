@@ -22,19 +22,24 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Store;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.domain.enumeration.Role;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateStoreRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateStoreStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreListItemResponseDTO.ManagerSummaryDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.StoreStatusResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
@@ -50,6 +55,9 @@ public class StoreService {
 
     @Autowired
     private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     @Transactional(readOnly = true)
     public PageResponseDTO<StoreListItemResponseDTO> getStores(@Nullable Boolean hasManager, @Nullable String status, int page, int size) {
@@ -148,9 +156,52 @@ public class StoreService {
         return StoreResponseDTO.fromEntity(saveStore(store));
     }
 
+    public StoreStatusResponseDTO updateStoreStatus(Long id, UpdateStoreStatusRequestDTO request) {
+        LOG.debug("Request to update Store status : {}, {}", id, request);
+
+        Store store = storeRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Store", id));
+
+        if (request.status() == StoreStatus.INACTIVE && !Boolean.TRUE.equals(request.confirm())) {
+            long activeManagers = userAccountRepository.countByStoreIdAndRoleAndStatus(id, Role.STORE_MANAGER, AccountStatus.ACTIVE);
+            long activeCashiers = userAccountRepository.countByStoreIdAndRoleAndStatus(id, Role.CASHIER, AccountStatus.ACTIVE);
+            if (activeManagers > 0 || activeCashiers > 0) {
+                ResponseStatusException ex = new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.CONFIRMATION_REQUIRED);
+                ex.getBody().setProperty("activeManagers", activeManagers);
+                ex.getBody().setProperty("activeCashiers", activeCashiers);
+                throw ex;
+            }
+        }
+
+        StoreStatus previousStatus = store.getStatus();
+        store.setStatus(request.status());
+        Store savedStore = storeRepository.saveAndFlush(store);
+
+        auditLogRepository.save(
+            AuditLog.builder()
+                .action("STORE_STATUS_UPDATED")
+                .entityType("STORE")
+                .entityId(savedStore.getId())
+                .oldValue(previousStatus.name())
+                .newValue(savedStore.getStatus().name())
+                .createdAt(Instant.now())
+                .actor(resolveCurrentActor())
+                .build()
+        );
+
+        return new StoreStatusResponseDTO(savedStore.getId(), savedStore.getStatus());
+    }
+
     // ──────────────────────────────────────────────────────────────
     // HELPER METHODS
     // ──────────────────────────────────────────────────────────────
+
+    @Nullable
+    private UserAccount resolveCurrentActor() {
+        return SecurityUtils.getCurrentUserId()
+            .flatMap(userAccountRepository::findById)
+            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(userAccountRepository::findOneByEmailIgnoreCase))
+            .orElse(null);
+    }
 
     @Nullable
     private UserAccount resolveAssignableManager(@Nullable Long managerId) {

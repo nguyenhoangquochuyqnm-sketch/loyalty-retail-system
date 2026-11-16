@@ -16,7 +16,6 @@ export interface IVoucher {
   status?: keyof typeof VoucherStatus;
   issuedAt?: dayjs.Dayjs;
   expiryDate?: dayjs.Dayjs;
-  idempotencyKey?: string | null;
   lockedAt?: dayjs.Dayjs | null;
   lockExpiresAt?: dayjs.Dayjs | null;
   usedAt?: dayjs.Dayjs | null;

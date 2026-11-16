@@ -42,10 +42,6 @@
       "fieldValidateRules": ["required"]
     },
     {
-      "fieldName": "idempotencyKey",
-      "fieldType": "String"
-    },
-    {
       "fieldName": "lockedAt",
       "fieldType": "Instant"
     },

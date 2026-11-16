@@ -76,12 +76,6 @@ export const VoucherDetail = () => {
           </dt>
           <dd>{voucherEntity.expiryDate ? <TextFormat value={voucherEntity.expiryDate} type="date" format={APP_DATE_FORMAT} /> : null}</dd>
           <dt>
-            <span id="idempotencyKey">
-              <Translate contentKey="loyaltySystemApp.voucher.idempotencyKey">Idempotency Key</Translate>
-            </span>
-          </dt>
-          <dd>{voucherEntity.idempotencyKey}</dd>
-          <dt>
             <span id="lockedAt">
               <Translate contentKey="loyaltySystemApp.voucher.lockedAt">Locked At</Translate>
             </span>

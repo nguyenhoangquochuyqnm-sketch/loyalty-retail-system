@@ -25,7 +25,6 @@
       "status": "Status",
       "issuedAt": "Issued At",
       "expiryDate": "Expiry Date",
-      "idempotencyKey": "Idempotency Key",
       "lockedAt": "Locked At",
       "lockExpiresAt": "Lock Expires At",
       "usedAt": "Used At",

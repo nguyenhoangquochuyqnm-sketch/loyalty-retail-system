@@ -167,7 +167,6 @@ public class RewardService {
             .status(VoucherStatus.ACTIVE)
             .issuedAt(now)
             .expiryDate(expiryDate)
-            .idempotencyKey(idempotencyKey)
             .build();
         voucher = this.voucherRepository.save(voucher);
 

@@ -216,13 +216,6 @@ export const VoucherUpdate = () => {
                 }}
               />
               <ValidatedField
-                label={translate('loyaltySystemApp.voucher.idempotencyKey')}
-                id="voucher-idempotencyKey"
-                name="idempotencyKey"
-                data-cy="idempotencyKey"
-                type="text"
-              />
-              <ValidatedField
                 label={translate('loyaltySystemApp.voucher.lockedAt')}
                 id="voucher-lockedAt"
                 name="lockedAt"

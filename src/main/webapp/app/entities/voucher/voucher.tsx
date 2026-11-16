@@ -143,10 +143,6 @@ export const Voucher = () => {
                   <Translate contentKey="loyaltySystemApp.voucher.expiryDate">Expiry Date</Translate>{' '}
                   <FontAwesomeIcon icon={getSortIconByFieldName('expiryDate')} />
                 </th>
-                <th className="hand" onClick={sort('idempotencyKey')}>
-                  <Translate contentKey="loyaltySystemApp.voucher.idempotencyKey">Idempotency Key</Translate>{' '}
-                  <FontAwesomeIcon icon={getSortIconByFieldName('idempotencyKey')} />
-                </th>
                 <th className="hand" onClick={sort('lockedAt')}>
                   <Translate contentKey="loyaltySystemApp.voucher.lockedAt">Locked At</Translate>{' '}
                   <FontAwesomeIcon icon={getSortIconByFieldName('lockedAt')} />
@@ -193,7 +189,6 @@ export const Voucher = () => {
                   </td>
                   <td>{voucher.issuedAt ? <TextFormat type="date" value={voucher.issuedAt} format={APP_DATE_FORMAT} /> : null}</td>
                   <td>{voucher.expiryDate ? <TextFormat type="date" value={voucher.expiryDate} format={APP_DATE_FORMAT} /> : null}</td>
-                  <td>{voucher.idempotencyKey}</td>
                   <td>{voucher.lockedAt ? <TextFormat type="date" value={voucher.lockedAt} format={APP_DATE_FORMAT} /> : null}</td>
                   <td>
                     {voucher.lockExpiresAt ? <TextFormat type="date" value={voucher.lockExpiresAt} format={APP_DATE_FORMAT} /> : null}

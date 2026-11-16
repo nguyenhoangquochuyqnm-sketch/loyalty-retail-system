@@ -24,6 +24,7 @@ import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -63,6 +64,17 @@ public class StoreManagerService {
         List<StoreManagerResponseDTO> items = managerPage.getContent().stream().map(StoreManagerResponseDTO::fromEntity).toList();
 
         return PageResponseDTO.of(items, pageNumber, pageSize, managerPage.getTotalElements(), managerPage.getTotalPages());
+    }
+
+    @Transactional(readOnly = true)
+    public StoreManagerResponseDTO getStoreManager(Long id) {
+        LOG.debug("Request to get StoreManager : {}", id);
+
+        UserAccount manager = userAccountRepository
+            .findWithStoreByIdAndRole(id, Role.STORE_MANAGER)
+            .orElseThrow(() -> new ResourceNotFoundException("StoreManager", id));
+
+        return StoreManagerResponseDTO.fromEntity(manager);
     }
 
     // ──────────────────────────────────────────────────────────────

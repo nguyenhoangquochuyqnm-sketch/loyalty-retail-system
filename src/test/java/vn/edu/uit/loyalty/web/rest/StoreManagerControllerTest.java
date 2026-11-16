@@ -30,6 +30,7 @@ import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO.StoreSummaryDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 import vn.edu.uit.loyalty.web.rest.errors.ExceptionTranslator;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class StoreManagerControllerTest {
@@ -148,5 +149,65 @@ class StoreManagerControllerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.INVALID_STATUS))
             .andExpect(jsonPath("$.error.message").value("Invalid status value"));
+    }
+
+    @Test
+    void getStoreManager_AssignedOnV1Endpoint_Returns200() throws Exception {
+        Instant createdAt = Instant.parse("2025-01-15T08:00:00Z");
+        StoreManagerResponseDTO manager = new StoreManagerResponseDTO(
+            15L,
+            "Pham Van D",
+            "d@company.com",
+            AccountStatus.ACTIVE,
+            createdAt,
+            new StoreSummaryDTO(1L, "Store ABC")
+        );
+        when(storeManagerService.getStoreManager(15L)).thenReturn(manager);
+
+        mockMvc
+            .perform(get("/api/v1/store-managers/15"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(15))
+            .andExpect(jsonPath("$.name").value("Pham Van D"))
+            .andExpect(jsonPath("$.email").value("d@company.com"))
+            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.createdAt").value("2025-01-15T08:00:00Z"))
+            .andExpect(jsonPath("$.store.id").value(1))
+            .andExpect(jsonPath("$.store.name").value("Store ABC"));
+
+        verify(storeManagerService).getStoreManager(15L);
+    }
+
+    @Test
+    void getStoreManager_UnassignedOnAliasPath_Returns200WithNullStore() throws Exception {
+        Instant createdAt = Instant.parse("2025-02-20T09:30:00Z");
+        StoreManagerResponseDTO manager = new StoreManagerResponseDTO(
+            16L,
+            "Nguyen Thi E",
+            "e@company.com",
+            AccountStatus.LOCKED,
+            createdAt,
+            null
+        );
+        when(storeManagerService.getStoreManager(16L)).thenReturn(manager);
+
+        mockMvc
+            .perform(get("/api/store-managers/16"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(16))
+            .andExpect(jsonPath("$.status").value("LOCKED"))
+            .andExpect(jsonPath("$.store").value(nullValue()));
+
+        verify(storeManagerService).getStoreManager(16L);
+    }
+
+    @Test
+    void getStoreManager_NotFound_Returns404NotFound() throws Exception {
+        when(storeManagerService.getStoreManager(99L)).thenThrow(new ResourceNotFoundException("StoreManager", 99L));
+
+        mockMvc
+            .perform(get("/api/v1/store-managers/99"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
     }
 }

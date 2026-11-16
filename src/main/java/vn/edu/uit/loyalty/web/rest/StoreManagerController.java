@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,5 +43,11 @@ public class StoreManagerController {
             size
         );
         return ResponseEntity.ok(storeManagerService.getStoreManagers(q, unassigned, status, page, size));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<StoreManagerResponseDTO> getStoreManager(@PathVariable("id") Long id) {
+        LOG.debug("REST request to get StoreManager : {}", id);
+        return ResponseEntity.ok(storeManagerService.getStoreManager(id));
     }
 }

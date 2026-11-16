@@ -17,6 +17,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -40,6 +41,7 @@ import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class StoreManagerServiceTest {
@@ -256,6 +258,55 @@ class StoreManagerServiceTest {
         verify(cb).isNotNull(storePath);
         verify(cb).equal(statusPath, AccountStatus.LOCKED);
         verify(cb).and(new Predicate[] { rolePredicate, storeNotNullPredicate, statusPredicate });
+    }
+
+    @Test
+    void getStoreManager_FoundWithStore_ReturnsMappedDto() {
+        Instant createdAt = Instant.parse("2025-01-15T08:00:00Z");
+        Store store = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.ACTIVE, createdAt, store);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+
+        StoreManagerResponseDTO result = storeManagerService.getStoreManager(15L);
+
+        assertThat(result.id()).isEqualTo(15L);
+        assertThat(result.name()).isEqualTo("Pham Van D");
+        assertThat(result.email()).isEqualTo("d@company.com");
+        assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(result.createdAt()).isEqualTo(createdAt);
+        assertThat(result.store()).isNotNull();
+        assertThat(result.store().id()).isEqualTo(1L);
+        assertThat(result.store().name()).isEqualTo("Store ABC");
+    }
+
+    @Test
+    void getStoreManager_FoundWithoutStore_ReturnsDtoWithNullStore() {
+        Instant createdAt = Instant.parse("2025-02-20T09:30:00Z");
+        UserAccount manager = createManager(16L, "Nguyen Thi E", "e@company.com", AccountStatus.LOCKED, createdAt, null);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(16L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+
+        StoreManagerResponseDTO result = storeManagerService.getStoreManager(16L);
+
+        assertThat(result.id()).isEqualTo(16L);
+        assertThat(result.name()).isEqualTo("Nguyen Thi E");
+        assertThat(result.email()).isEqualTo("e@company.com");
+        assertThat(result.status()).isEqualTo(AccountStatus.LOCKED);
+        assertThat(result.createdAt()).isEqualTo(createdAt);
+        assertThat(result.store()).isNull();
+    }
+
+    @Test
+    void getStoreManager_NotFound_ThrowsResourceNotFoundException() {
+        when(userAccountRepository.findWithStoreByIdAndRole(99L, Role.STORE_MANAGER)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> storeManagerService.getStoreManager(99L)).isInstanceOf(ResourceNotFoundException.class);
     }
 
     private UserAccount createManager(Long id, String name, String email, AccountStatus status, Instant createdAt, Store store) {

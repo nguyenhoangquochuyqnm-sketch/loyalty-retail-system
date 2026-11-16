@@ -74,7 +74,7 @@ sequenceDiagram
             API-->>UI: 400 Validation errors
             UI-->>C: Highlight fields with errors
         else Valid input
-            API->>DB: Store OTP record (otp_hash, expires_at)
+            API->>DB: Store OTP record (name, password_hash, otp_hash, expires_at)
             API->>Email: Send OTP to customer email
             Email-->>C: OTP email delivered
             API-->>UI: OTP sent, show verification form
@@ -109,7 +109,7 @@ sequenceDiagram
     participant DB as Database
 
     C->>UI: Click points balance widget
-    UI->>API: GET /wallet/balance (JWT: member_id)
+    UI->>API: GET /me/wallet (JWT: memberId)
     API->>DB: SELECT wallet WHERE member_id = ?
     DB-->>API: Wallet record (balance_cache)
     API->>DB: SELECT ledger summary (EARN, REDEEM, EXPIRE totals)
@@ -130,7 +130,7 @@ sequenceDiagram
     participant DB as Database
 
     C->>UI: Navigate to "Membership Tier"
-    UI->>API: GET /membership/tier (JWT: member_id)
+    UI->>API: GET /me/tier (JWT: memberId)
     API->>DB: SELECT member current tier and tier_history
     DB-->>API: Current tier info
     API->>DB: SELECT membership_tier rules (all tiers, thresholds, benefits)
@@ -160,14 +160,14 @@ sequenceDiagram
     participant DB as Database
 
     C->>UI: Navigate to "View History"
-    UI->>API: GET /ledger?page=1&size=20 (JWT: member_id)
+    UI->>API: GET /me/ledger?page=1&size=20 (JWT: memberId)
     API->>DB: SELECT ledger WHERE wallet.member_id = ? ORDER BY created_at DESC
     DB-->>API: Ledger records (EARN, REDEEM, EXPIRE)
     API-->>UI: 200 {records[], pagination}
     UI-->>C: Display chronological point transactions
     opt Apply filters
         C->>UI: Select filter (type, date range)
-        UI->>API: GET /ledger?type=EARN&from=...&to=...
+        UI->>API: GET /me/ledger?type=EARN&from=...&to=...
         API->>DB: Filtered query
         DB-->>API: Filtered records
         API-->>UI: 200 {filteredRecords[], pagination}
@@ -244,7 +244,7 @@ sequenceDiagram
                         else Stock available
                             API->>DB: UPDATE wallet: deduct points (balance_cache)
                             API->>DB: UPDATE reward: stock -= 1
-                            API->>DB: INSERT voucher (random unique code, status ACTIVE, expiry = now + validityDays, snapshots of discount type, value and min amount, idempotency_key)
+                            API->>DB: INSERT voucher (random unique code, status ACTIVE, expiry = now + validityDays, snapshots of discount type, value and min amount)
                             API->>DB: INSERT ledger (type REDEEM, points_delta -N, voucher_id)
                             API->>DB: INSERT ledger_allocation (earliest-expiring EARN lots first)
                             API->>DB: INSERT idempotency_key (id_key, member_id, response_snapshot, expires_at = now + 24h)
@@ -1197,7 +1197,7 @@ sequenceDiagram
     participant DB as Database
 
     C->>UI: Open "My Vouchers"
-    UI->>API: GET /my/vouchers (JWT: member_id)
+    UI->>API: GET /me/vouchers (JWT: memberId)
     API->>API: Extract member_id from JWT (not client params)
     API->>DB: SELECT vouchers WHERE member_id = ? JOIN reward details ORDER BY issued_at DESC
     DB-->>API: Voucher list
@@ -1242,7 +1242,7 @@ sequenceDiagram
     participant DB as Database
 
     C->>UI: Open "Purchase History"
-    UI->>API: GET /my/invoices?page=1&size=20 (JWT: member_id)
+    UI->>API: GET /me/invoices?page=1&size=20 (JWT: memberId)
     API->>API: Extract member_id from JWT
     API->>DB: SELECT invoices WHERE member_id = ? AND status = PAID ORDER BY created_at DESC (paginated)
     DB-->>API: Invoice list
@@ -1253,7 +1253,7 @@ sequenceDiagram
 
     opt Filter by date range
         C->>UI: Set date range filter
-        UI->>API: GET /my/invoices?from=...&to=...
+        UI->>API: GET /me/invoices?from=...&to=...
         alt Invalid date range
             API-->>UI: 400 "Invalid date range"
             UI-->>C: Highlight date fields
@@ -1266,7 +1266,7 @@ sequenceDiagram
 
     opt View invoice details
         C->>UI: Click an invoice
-        UI->>API: GET /my/invoices/{id}
+        UI->>API: GET /me/invoices/{id}
         API->>API: Verify invoice.member_id = JWT member_id
         alt Ownership mismatch (URL injection)
             API-->>UI: 403 Forbidden
@@ -1297,7 +1297,7 @@ sequenceDiagram
     participant DB as Database
 
     U->>UI: Click "Log out"
-    UI->>API: POST /auth/logout {refreshToken, all?} (Bearer access token if available)
+    UI->>API: POST /auth/logout {refreshToken, allDevices?} (Bearer access token if available)
     API->>DB: SELECT refresh_token WHERE token_hash = hash(refreshToken)
 
     alt Refresh token not found, expired or already revoked

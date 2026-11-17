@@ -50,6 +50,7 @@ import vn.edu.uit.loyalty.repository.SystemConfigRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.security.UserNotActivatedException;
 import vn.edu.uit.loyalty.service.dto.request.DraftInvoiceRequestDTO;
@@ -659,7 +660,7 @@ public class InvoiceService {
             .orElseThrow(() -> new ResourceNotFoundException("Invoice", id));
 
         if (!invoice.getMember().getId().equals(memberId)) {
-            UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+            UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
             AuditLog auditLog = AuditLog.builder()
                 .action("SECURITY_VIOLATION")
                 .entityType("INVOICE")

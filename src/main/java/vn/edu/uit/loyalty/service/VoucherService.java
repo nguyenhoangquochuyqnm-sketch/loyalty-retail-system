@@ -33,6 +33,7 @@ import vn.edu.uit.loyalty.repository.InvoiceRepository;
 import vn.edu.uit.loyalty.repository.SystemConfigRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ApplyVoucherRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.CancelVoucherRequestDTO;
@@ -467,7 +468,7 @@ public class VoucherService {
         VoucherStatus previousStatus = voucher.getStatus();
         voucher.setStatus(VoucherStatus.CANCELLED);
 
-        UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
         voucher.setCancelledBy(actor);
 
         Voucher saved = this.voucherRepository.saveAndFlush(voucher);

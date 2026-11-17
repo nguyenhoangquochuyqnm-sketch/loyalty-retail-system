@@ -31,7 +31,7 @@ import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
-import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateStoreRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateStoreStatusRequestDTO;
@@ -184,7 +184,7 @@ public class StoreService {
                 .oldValue(previousStatus.name())
                 .newValue(savedStore.getStatus().name())
                 .createdAt(Instant.now())
-                .actor(resolveCurrentActor())
+                .actor(SecurityActorUtils.resolveCurrentActor(userAccountRepository))
                 .build()
         );
 
@@ -194,14 +194,6 @@ public class StoreService {
     // ──────────────────────────────────────────────────────────────
     // HELPER METHODS
     // ──────────────────────────────────────────────────────────────
-
-    @Nullable
-    private UserAccount resolveCurrentActor() {
-        return SecurityUtils.getCurrentUserId()
-            .flatMap(userAccountRepository::findById)
-            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(userAccountRepository::findOneByEmailIgnoreCase))
-            .orElse(null);
-    }
 
     @Nullable
     private UserAccount resolveAssignableManager(@Nullable Long managerId) {

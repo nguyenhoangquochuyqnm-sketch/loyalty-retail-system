@@ -373,15 +373,16 @@ public class VoucherService {
         return v.getStatus() == VoucherStatus.EXPIRED || (v.getExpiryDate() != null && !v.getExpiryDate().isAfter(now));
     }
 
-    private int getVoucherLockTtlMinutes() {
+    int getVoucherLockTtlMinutes() {
         return this.systemConfigRepository
-            .findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")
+            .findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")
+            .or(() -> this.systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes"))
             .map(config -> {
                 try {
                     return Integer.parseInt(config.getConfigValue());
                 } catch (NumberFormatException e) {
                     LOG.warn(
-                        "Invalid voucher_lock_ttl_minutes config value: '{}', using default {}",
+                        "Invalid voucher.lockTtlMinutes config value: '{}', using default {}",
                         config.getConfigValue(),
                         DEFAULT_VOUCHER_LOCK_TTL_MINUTES
                     );

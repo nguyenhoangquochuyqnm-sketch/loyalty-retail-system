@@ -616,6 +616,7 @@ class InvoiceServiceTest {
                 new PointEvaluationResult(50, BigDecimal.ONE)
             );
             when(walletRepository.findByMemberId(memberId)).thenReturn(Optional.of(wallet));
+            when(systemConfigRepository.findByConfigKeyIgnoreCase("points.expiryMonths")).thenReturn(Optional.empty());
             when(systemConfigRepository.findByConfigKeyIgnoreCase("point_expiry_months")).thenReturn(Optional.empty());
             when(membershipTierService.evaluateTierUpgrade(eq(member), eq(bronzeTier), any(Instant.class))).thenReturn("Silver");
 
@@ -1333,6 +1334,37 @@ class InvoiceServiceTest {
 
         int ttl = invoiceService.getDraftTtlMinutes();
         assertThat(ttl).isEqualTo(30);
+    }
+
+    @Test
+    void getPointExpiryMonths_canonicalKey_success() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("points.expiryMonths")).thenReturn(
+            Optional.of(new SystemConfig().configValue("18"))
+        );
+
+        int months = invoiceService.getPointExpiryMonths();
+        assertThat(months).isEqualTo(18);
+    }
+
+    @Test
+    void getPointExpiryMonths_fallbackToUnderscoreKey() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("points.expiryMonths")).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("point_expiry_months")).thenReturn(
+            Optional.of(new SystemConfig().configValue("24"))
+        );
+
+        int months = invoiceService.getPointExpiryMonths();
+        assertThat(months).isEqualTo(24);
+    }
+
+    @Test
+    void getPointExpiryMonths_invalidConfigValue_usesDefault() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("points.expiryMonths")).thenReturn(
+            Optional.of(new SystemConfig().configValue("not-a-number"))
+        );
+
+        int months = invoiceService.getPointExpiryMonths();
+        assertThat(months).isEqualTo(12);
     }
 
     @Test

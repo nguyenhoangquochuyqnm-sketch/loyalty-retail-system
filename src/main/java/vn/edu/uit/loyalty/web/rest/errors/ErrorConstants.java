@@ -79,5 +79,11 @@ public final class ErrorConstants {
     public static final String STORE_ALREADY_HAS_MANAGER = "STORE_ALREADY_HAS_MANAGER";
     public static final String HAS_TRANSACTION_HISTORY = "HAS_TRANSACTION_HISTORY";
 
+    // ── Reports ───────────────────────────────────────────────────
+    public static final String NO_STORE_ASSIGNED = "NO_STORE_ASSIGNED";
+    public static final String INVALID_REPORT_TYPE = "INVALID_REPORT_TYPE";
+    public static final String REPORT_NOT_ALLOWED = "REPORT_NOT_ALLOWED";
+    public static final String SCOPE_VIOLATION = "SCOPE_VIOLATION";
+
     private ErrorConstants() {}
 }

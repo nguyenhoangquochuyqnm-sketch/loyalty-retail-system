@@ -231,6 +231,10 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.STORE_NOT_FOUND -> "Store not found";
                 case ErrorConstants.STORE_ALREADY_HAS_MANAGER -> "Store already has an active manager";
                 case ErrorConstants.HAS_TRANSACTION_HISTORY -> "Cannot delete cashier with transaction history. Lock the account instead";
+                case ErrorConstants.NO_STORE_ASSIGNED -> "No store assigned. Please contact Admin";
+                case ErrorConstants.INVALID_REPORT_TYPE -> "Invalid report type";
+                case ErrorConstants.REPORT_NOT_ALLOWED -> "Current role is not allowed to view this report type";
+                case ErrorConstants.SCOPE_VIOLATION -> "Cannot access report data outside your assigned store scope";
                 default -> rse.getReason();
             };
         }

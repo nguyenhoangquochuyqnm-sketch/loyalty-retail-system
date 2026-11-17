@@ -30,9 +30,11 @@ import vn.edu.uit.loyalty.repository.RefreshTokenRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.SecurityActorUtils;
+import vn.edu.uit.loyalty.service.dto.request.AssignStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateAccountStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.AccountStatusResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.AssignStoreManagerResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
@@ -111,7 +113,7 @@ public class StoreManagerService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.EMAIL_EXISTS);
         }
 
-        Store store = resolveStoreAssignment(request.storeId());
+        Store store = resolveStoreAssignment(request.storeId(), null);
 
         UserAccount manager = UserAccount.builder()
             .name(request.name())
@@ -160,34 +162,74 @@ public class StoreManagerService {
             refreshTokenRepository.revokeAllByUserId(savedManager.getId(), Instant.now());
         }
 
-        auditLogRepository.save(
-            AuditLog.builder()
-                .action("STORE_MANAGER_STATUS_UPDATED")
-                .entityType("USER_ACCOUNT")
-                .entityId(savedManager.getId())
-                .oldValue(previousStatus.name())
-                .newValue(savedManager.getStatus().name())
-                .createdAt(Instant.now())
-                .actor(SecurityActorUtils.resolveCurrentActor(userAccountRepository))
-                .build()
-        );
+        recordAuditLog("STORE_MANAGER_STATUS_UPDATED", savedManager.getId(), previousStatus.name(), savedManager.getStatus().name());
 
         return new AccountStatusResponseDTO(savedManager.getId(), savedManager.getStatus());
+    }
+
+    public AssignStoreManagerResponseDTO assignStoreManager(Long id, AssignStoreManagerRequestDTO request) {
+        LOG.debug("Request to update StoreManager store assignment : {}, storeId: {}", id, request.storeId());
+
+        UserAccount manager = userAccountRepository
+            .findWithStoreByIdAndRole(id, Role.STORE_MANAGER)
+            .orElseThrow(() -> new ResourceNotFoundException("StoreManager", id));
+
+        Store previousStore = manager.getStore();
+        Long previousStoreId = previousStore != null ? previousStore.getId() : null;
+
+        Store newStore = resolveStoreAssignment(request.storeId(), id);
+        Long newStoreId = newStore != null ? newStore.getId() : null;
+
+        manager.setStore(newStore);
+        UserAccount savedManager = saveStoreManager(manager, ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+
+        recordAuditLog(
+            "STORE_MANAGER_STORE_UPDATED",
+            savedManager.getId(),
+            previousStoreId != null ? String.valueOf(previousStoreId) : null,
+            newStoreId != null ? String.valueOf(newStoreId) : null
+        );
+
+        String message = newStoreId != null ? "Manager assigned to store" : "Manager unassigned from store";
+        return new AssignStoreManagerResponseDTO(savedManager.getId(), newStoreId, message);
     }
 
     // ──────────────────────────────────────────────────────────────
     // HELPER METHODS
     // ──────────────────────────────────────────────────────────────
 
+    private void recordAuditLog(String action, Long entityId, @Nullable String oldValue, @Nullable String newValue) {
+        auditLogRepository.save(
+            AuditLog.builder()
+                .action(action)
+                .entityType("USER_ACCOUNT")
+                .entityId(entityId)
+                .oldValue(oldValue)
+                .newValue(newValue)
+                .createdAt(Instant.now())
+                .actor(SecurityActorUtils.resolveCurrentActor(userAccountRepository))
+                .build()
+        );
+    }
+
     @Nullable
-    private Store resolveStoreAssignment(@Nullable Long storeId) {
+    private Store resolveStoreAssignment(@Nullable Long storeId, @Nullable Long excludeManagerId) {
         if (storeId == null) {
             return null;
         }
         Store store = storeRepository
             .findById(storeId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.STORE_NOT_FOUND));
-        if (userAccountRepository.existsByStoreIdAndRoleAndStatus(store.getId(), Role.STORE_MANAGER, AccountStatus.ACTIVE)) {
+        boolean hasOtherActiveManager =
+            excludeManagerId != null
+                ? userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(
+                      store.getId(),
+                      Role.STORE_MANAGER,
+                      AccountStatus.ACTIVE,
+                      excludeManagerId
+                  )
+                : userAccountRepository.existsByStoreIdAndRoleAndStatus(store.getId(), Role.STORE_MANAGER, AccountStatus.ACTIVE);
+        if (hasOtherActiveManager) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.STORE_ALREADY_HAS_MANAGER);
         }
         return store;

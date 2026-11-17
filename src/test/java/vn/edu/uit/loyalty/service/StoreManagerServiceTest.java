@@ -48,9 +48,11 @@ import vn.edu.uit.loyalty.repository.RefreshTokenRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.service.dto.request.AssignStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateAccountStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.AccountStatusResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.AssignStoreManagerResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
@@ -700,6 +702,230 @@ class StoreManagerServiceTest {
 
         verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
         verifyNoInteractions(refreshTokenRepository, auditLogRepository);
+    }
+
+    @Test
+    void assignStoreManager_UnassignFromStore_ClearsStoreAndWritesAuditLog() {
+        Store previousStore = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.ACTIVE, Instant.now(), previousStore);
+        UserAccount actor = UserAccount.builder()
+            .id(99L)
+            .email("admin@loyalty.local")
+            .role(Role.ADMIN)
+            .status(AccountStatus.ACTIVE)
+            .build();
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(userAccountRepository.saveAndFlush(manager)).thenReturn(manager);
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
+
+            AssignStoreManagerResponseDTO result = storeManagerService.assignStoreManager(15L, new AssignStoreManagerRequestDTO(null));
+
+            assertThat(result).isEqualTo(new AssignStoreManagerResponseDTO(15L, null, "Manager unassigned from store"));
+            assertThat(manager.getStore()).isNull();
+            verifyNoInteractions(storeRepository);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog log = logCaptor.getValue();
+            assertThat(log.getAction()).isEqualTo("STORE_MANAGER_STORE_UPDATED");
+            assertThat(log.getEntityType()).isEqualTo("USER_ACCOUNT");
+            assertThat(log.getEntityId()).isEqualTo(15L);
+            assertThat(log.getOldValue()).isEqualTo("1");
+            assertThat(log.getNewValue()).isNull();
+            assertThat(log.getCreatedAt()).isNotNull();
+            assertThat(log.getActor()).isEqualTo(actor);
+        }
+    }
+
+    @Test
+    void assignStoreManager_AssignToFreeStoreFromUnassigned_UpdatesStoreAndWritesAuditLog() {
+        Store targetStore = Store.builder()
+            .id(3L)
+            .name("Thu Duc Branch")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.ACTIVE, Instant.now(), null);
+        UserAccount actor = UserAccount.builder()
+            .id(99L)
+            .email("admin@loyalty.local")
+            .role(Role.ADMIN)
+            .status(AccountStatus.ACTIVE)
+            .build();
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(storeRepository.findById(3L)).thenReturn(Optional.of(targetStore));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(3L, Role.STORE_MANAGER, AccountStatus.ACTIVE, 15L)).thenReturn(
+            false
+        );
+        when(userAccountRepository.saveAndFlush(manager)).thenReturn(manager);
+        when(userAccountRepository.findOneByEmailIgnoreCase("admin@loyalty.local")).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.of("admin@loyalty.local"));
+
+            AssignStoreManagerResponseDTO result = storeManagerService.assignStoreManager(15L, new AssignStoreManagerRequestDTO(3L));
+
+            assertThat(result).isEqualTo(new AssignStoreManagerResponseDTO(15L, 3L, "Manager assigned to store"));
+            assertThat(manager.getStore()).isSameAs(targetStore);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog log = logCaptor.getValue();
+            assertThat(log.getAction()).isEqualTo("STORE_MANAGER_STORE_UPDATED");
+            assertThat(log.getEntityType()).isEqualTo("USER_ACCOUNT");
+            assertThat(log.getEntityId()).isEqualTo(15L);
+            assertThat(log.getOldValue()).isNull();
+            assertThat(log.getNewValue()).isEqualTo("3");
+            assertThat(log.getActor()).isEqualTo(actor);
+        }
+    }
+
+    @Test
+    void assignStoreManager_ReassignBetweenStores_UpdatesStoreAndWritesOldAndNewStoreIdsToAuditLog() {
+        Store oldStore = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        Store newStore = Store.builder()
+            .id(3L)
+            .name("Thu Duc Branch")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.ACTIVE, Instant.now(), oldStore);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(storeRepository.findById(3L)).thenReturn(Optional.of(newStore));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(3L, Role.STORE_MANAGER, AccountStatus.ACTIVE, 15L)).thenReturn(
+            false
+        );
+        when(userAccountRepository.saveAndFlush(manager)).thenReturn(manager);
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.empty());
+
+            AssignStoreManagerResponseDTO result = storeManagerService.assignStoreManager(15L, new AssignStoreManagerRequestDTO(3L));
+
+            assertThat(result).isEqualTo(new AssignStoreManagerResponseDTO(15L, 3L, "Manager assigned to store"));
+            assertThat(manager.getStore()).isSameAs(newStore);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog log = logCaptor.getValue();
+            assertThat(log.getOldValue()).isEqualTo("1");
+            assertThat(log.getNewValue()).isEqualTo("3");
+            assertThat(log.getActor()).isNull();
+        }
+    }
+
+    @Test
+    void assignStoreManager_ManagerNotFound_ThrowsResourceNotFoundException() {
+        when(userAccountRepository.findWithStoreByIdAndRole(99L, Role.STORE_MANAGER)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> storeManagerService.assignStoreManager(99L, new AssignStoreManagerRequestDTO(3L))).isInstanceOf(
+            ResourceNotFoundException.class
+        );
+
+        verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
+        verifyNoInteractions(storeRepository, auditLogRepository);
+    }
+
+    @Test
+    void assignStoreManager_StoreNotFound_ThrowsNotFoundStoreNotFound() {
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.ACTIVE, Instant.now(), null);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(storeRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> storeManagerService.assignStoreManager(15L, new AssignStoreManagerRequestDTO(99L)))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.STORE_NOT_FOUND);
+            });
+
+        verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void assignStoreManager_TargetStoreAlreadyHasActiveManager_ThrowsConflictStoreAlreadyHasManager() {
+        Store oldStore = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        Store targetStore = Store.builder()
+            .id(3L)
+            .name("Thu Duc Branch")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.ACTIVE, Instant.now(), oldStore);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(storeRepository.findById(3L)).thenReturn(Optional.of(targetStore));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(3L, Role.STORE_MANAGER, AccountStatus.ACTIVE, 15L)).thenReturn(
+            true
+        );
+
+        assertThatThrownBy(() -> storeManagerService.assignStoreManager(15L, new AssignStoreManagerRequestDTO(3L)))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+            });
+
+        assertThat(manager.getStore()).isSameAs(oldStore);
+        verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
+        verifyNoInteractions(auditLogRepository);
+    }
+
+    @Test
+    void assignStoreManager_SaveThrowsDataIntegrityViolation_ThrowsConflictStoreAlreadyHasManager() {
+        Store targetStore = Store.builder()
+            .id(3L)
+            .name("Thu Duc Branch")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.ACTIVE, Instant.now(), null);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(storeRepository.findById(3L)).thenReturn(Optional.of(targetStore));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(3L, Role.STORE_MANAGER, AccountStatus.ACTIVE, 15L)).thenReturn(
+            false
+        );
+        when(userAccountRepository.saveAndFlush(manager)).thenThrow(
+            new DataIntegrityViolationException("duplicate key value violates unique constraint \"ux_user_account__active_store_manager\"")
+        );
+
+        assertThatThrownBy(() -> storeManagerService.assignStoreManager(15L, new AssignStoreManagerRequestDTO(3L)))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+            });
+
+        verifyNoInteractions(auditLogRepository);
     }
 
     private UserAccount createManager(Long id, String name, String email, AccountStatus status, Instant createdAt, Store store) {

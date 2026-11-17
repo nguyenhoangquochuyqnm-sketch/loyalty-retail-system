@@ -32,9 +32,11 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.StoreManagerService;
+import vn.edu.uit.loyalty.service.dto.request.AssignStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateAccountStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.AccountStatusResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.AssignStoreManagerResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO.StoreSummaryDTO;
@@ -432,6 +434,89 @@ class StoreManagerControllerTest {
                 patch("/api/v1/store-managers/15/status")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.STORE_ALREADY_HAS_MANAGER));
+    }
+
+    @Test
+    void assignStoreManager_AssignOnV1Endpoint_Returns200() throws Exception {
+        AssignStoreManagerRequestDTO request = new AssignStoreManagerRequestDTO(3L);
+        when(storeManagerService.assignStoreManager(eq(15L), any(AssignStoreManagerRequestDTO.class))).thenReturn(
+            new AssignStoreManagerResponseDTO(15L, 3L, "Manager assigned to store")
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/store-managers/15").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(15))
+            .andExpect(jsonPath("$.storeId").value(3))
+            .andExpect(jsonPath("$.message").value("Manager assigned to store"));
+
+        verify(storeManagerService).assignStoreManager(15L, request);
+    }
+
+    @Test
+    void assignStoreManager_UnassignOnAliasPath_Returns200WithNullStoreId() throws Exception {
+        AssignStoreManagerRequestDTO request = new AssignStoreManagerRequestDTO(null);
+        when(storeManagerService.assignStoreManager(eq(15L), any(AssignStoreManagerRequestDTO.class))).thenReturn(
+            new AssignStoreManagerResponseDTO(15L, null, "Manager unassigned from store")
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/store-managers/15").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(15))
+            .andExpect(jsonPath("$.storeId").value(nullValue()))
+            .andExpect(jsonPath("$.message").value("Manager unassigned from store"));
+
+        verify(storeManagerService).assignStoreManager(15L, request);
+    }
+
+    @Test
+    void assignStoreManager_ManagerNotFound_Returns404NotFound() throws Exception {
+        AssignStoreManagerRequestDTO request = new AssignStoreManagerRequestDTO(3L);
+        when(storeManagerService.assignStoreManager(eq(99L), any(AssignStoreManagerRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("StoreManager", 99L)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/store-managers/99").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void assignStoreManager_StoreNotFound_Returns404StoreNotFound() throws Exception {
+        AssignStoreManagerRequestDTO request = new AssignStoreManagerRequestDTO(99L);
+        when(storeManagerService.assignStoreManager(eq(15L), any(AssignStoreManagerRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.STORE_NOT_FOUND)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/store-managers/15").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.STORE_NOT_FOUND));
+    }
+
+    @Test
+    void assignStoreManager_StoreAlreadyHasManager_Returns409StoreAlreadyHasManager() throws Exception {
+        AssignStoreManagerRequestDTO request = new AssignStoreManagerRequestDTO(3L);
+        when(storeManagerService.assignStoreManager(eq(15L), any(AssignStoreManagerRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.STORE_ALREADY_HAS_MANAGER)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/store-managers/15").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
             )
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.STORE_ALREADY_HAS_MANAGER));

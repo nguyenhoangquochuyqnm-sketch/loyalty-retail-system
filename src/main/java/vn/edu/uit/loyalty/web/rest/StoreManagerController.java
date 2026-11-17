@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.StoreManagerService;
+import vn.edu.uit.loyalty.service.dto.request.AssignStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateAccountStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.AccountStatusResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.AssignStoreManagerResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 
@@ -72,5 +74,14 @@ public class StoreManagerController {
     ) {
         LOG.debug("REST request to update StoreManager status : {}, {}", id, request);
         return ResponseEntity.ok(storeManagerService.updateStoreManagerStatus(id, request));
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<AssignStoreManagerResponseDTO> assignStoreManager(
+        @PathVariable("id") Long id,
+        @Valid @RequestBody AssignStoreManagerRequestDTO request
+    ) {
+        LOG.debug("REST request to update StoreManager store assignment : {}, storeId: {}", id, request.storeId());
+        return ResponseEntity.ok(storeManagerService.assignStoreManager(id, request));
     }
 }

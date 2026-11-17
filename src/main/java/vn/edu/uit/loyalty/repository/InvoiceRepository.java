@@ -31,6 +31,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     long countByInvoiceNoStartingWith(String prefix);
 
+    boolean existsByCashierId(Long cashierId);
+
     @Query("select i from Invoice i where i.status = :status and i.createdAt < :cutoff")
     List<Invoice> findByStatusAndCreatedAtBefore(@Param("status") InvoiceStatus status, @Param("cutoff") Instant cutoff);
 

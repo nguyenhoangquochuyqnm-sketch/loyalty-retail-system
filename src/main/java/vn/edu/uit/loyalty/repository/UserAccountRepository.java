@@ -1,43 +1,39 @@
 package vn.edu.uit.loyalty.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.uit.loyalty.domain.UserAccount;
+import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
+import vn.edu.uit.loyalty.domain.enumeration.Role;
 
-/**
- * Spring Data JPA repository for the UserAccount entity.
- */
 @Repository
 public interface UserAccountRepository extends JpaRepository<UserAccount, Long>, JpaSpecificationExecutor<UserAccount> {
     @EntityGraph(attributePaths = { "store", "member" })
     Optional<UserAccount> findOneByEmailIgnoreCase(String email);
 
-    default Optional<UserAccount> findOneWithEagerRelationships(Long id) {
-        return this.findOneWithToOneRelationships(id);
-    }
+    @Override
+    @EntityGraph(attributePaths = { "store" })
+    Page<UserAccount> findAll(Specification<UserAccount> spec, Pageable pageable);
 
-    default List<UserAccount> findAllWithEagerRelationships() {
-        return this.findAllWithToOneRelationships();
-    }
+    @EntityGraph(attributePaths = { "store" })
+    List<UserAccount> findByStoreIdInAndRoleIn(Collection<Long> storeIds, Collection<Role> roles);
 
-    default Page<UserAccount> findAllWithEagerRelationships(Pageable pageable) {
-        return this.findAllWithToOneRelationships(pageable);
-    }
+    @EntityGraph(attributePaths = { "store" })
+    Optional<UserAccount> findWithStoreByIdAndRole(Long id, Role role);
 
-    @Query(
-        value = "select userAccount from UserAccount userAccount left join fetch userAccount.store",
-        countQuery = "select count(userAccount) from UserAccount userAccount"
-    )
-    Page<UserAccount> findAllWithToOneRelationships(Pageable pageable);
+    Page<UserAccount> findByRoleAndStoreId(Role role, Long storeId, Pageable pageable);
 
-    @Query("select userAccount from UserAccount userAccount left join fetch userAccount.store")
-    List<UserAccount> findAllWithToOneRelationships();
+    boolean existsByEmailIgnoreCase(String email);
 
-    @Query("select userAccount from UserAccount userAccount left join fetch userAccount.store where userAccount.id =:id")
-    Optional<UserAccount> findOneWithToOneRelationships(@Param("id") Long id);
+    boolean existsByStoreIdAndRoleAndStatus(Long storeId, Role role, AccountStatus status);
+
+    boolean existsByStoreIdAndRoleAndStatusAndIdNot(Long storeId, Role role, AccountStatus status, Long id);
+
+    long countByStoreIdAndRoleAndStatus(Long storeId, Role role, AccountStatus status);
 }

@@ -28,6 +28,7 @@ import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
 import vn.edu.uit.loyalty.repository.ProductRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.ProductRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateProductStatusRequestDTO;
@@ -164,10 +165,7 @@ public class ProductService {
         product.setStatus(request.status());
         Product saved = this.productRepository.saveAndFlush(product);
 
-        UserAccount actor = SecurityUtils.getCurrentUserId()
-            .flatMap(this.userAccountRepository::findById)
-            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
-            .orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("PRODUCT_STATUS_UPDATED")

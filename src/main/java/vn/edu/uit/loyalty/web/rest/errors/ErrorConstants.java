@@ -69,5 +69,15 @@ public final class ErrorConstants {
     public static final String HAS_HISTORY = "HAS_HISTORY";
     public static final String INVALID_STATUS = "INVALID_STATUS";
 
+    // ── Store & Staff Management ──────────────────────────────────
+    public static final String EMAIL_EXISTS = "EMAIL_EXISTS";
+    public static final String STORE_INACTIVE = "STORE_INACTIVE";
+    public static final String ACCOUNT_LOCKED = "ACCOUNT_LOCKED";
+    public static final String MANAGER_NOT_FOUND = "MANAGER_NOT_FOUND";
+    public static final String MANAGER_ALREADY_ASSIGNED = "MANAGER_ALREADY_ASSIGNED";
+    public static final String STORE_NOT_FOUND = "STORE_NOT_FOUND";
+    public static final String STORE_ALREADY_HAS_MANAGER = "STORE_ALREADY_HAS_MANAGER";
+    public static final String HAS_TRANSACTION_HISTORY = "HAS_TRANSACTION_HISTORY";
+
     private ErrorConstants() {}
 }

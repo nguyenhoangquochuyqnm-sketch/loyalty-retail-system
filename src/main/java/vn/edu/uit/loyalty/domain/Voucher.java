@@ -65,9 +65,6 @@ public class Voucher implements Serializable {
     @Column(name = "expiry_date", nullable = false)
     private Instant expiryDate;
 
-    @Column(name = "idempotency_key")
-    private String idempotencyKey;
-
     @Column(name = "locked_at")
     private Instant lockedAt;
 
@@ -123,7 +120,6 @@ public class Voucher implements Serializable {
                 ", status='" + getStatus() + "'" +
                 ", issuedAt='" + getIssuedAt() + "'" +
                 ", expiryDate='" + getExpiryDate() + "'" +
-                ", idempotencyKey='" + getIdempotencyKey() + "'" +
                 ", lockedAt='" + getLockedAt() + "'" +
                 ", lockExpiresAt='" + getLockExpiresAt() + "'" +
                 ", usedAt='" + getUsedAt() + "'" +

@@ -34,6 +34,7 @@ import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.VoucherRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateRewardRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateRewardRequestDTO;
@@ -167,7 +168,6 @@ public class RewardService {
             .status(VoucherStatus.ACTIVE)
             .issuedAt(now)
             .expiryDate(expiryDate)
-            .idempotencyKey(idempotencyKey)
             .build();
         voucher = this.voucherRepository.save(voucher);
 
@@ -277,7 +277,7 @@ public class RewardService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT);
         }
 
-        UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("REWARD_STOCK_UPDATED")
@@ -306,7 +306,7 @@ public class RewardService {
 
         Reward saved = this.rewardRepository.saveAndFlush(reward);
 
-        UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("REWARD_STATUS_UPDATED")
@@ -333,7 +333,7 @@ public class RewardService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_REDEMPTION_HISTORY);
         }
 
-        UserAccount actor = SecurityUtils.getCurrentUserId().flatMap(this.userAccountRepository::findById).orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("REWARD_DELETED")

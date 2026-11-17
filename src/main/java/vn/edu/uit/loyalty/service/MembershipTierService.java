@@ -29,6 +29,7 @@ import vn.edu.uit.loyalty.repository.MemberRepository;
 import vn.edu.uit.loyalty.repository.MembershipTierRepository;
 import vn.edu.uit.loyalty.repository.TierHistoryRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
 import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateMembershipTierRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateMembershipTierRequestDTO;
@@ -147,10 +148,7 @@ public class MembershipTierService {
 
         MembershipTier savedTier = this.membershipTierRepository.saveAndFlush(candidateTier);
 
-        UserAccount actor = SecurityUtils.getCurrentUserId()
-            .flatMap(this.userAccountRepository::findById)
-            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
-            .orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("TIER_CREATED")
@@ -232,10 +230,7 @@ public class MembershipTierService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT);
         }
 
-        UserAccount actor = SecurityUtils.getCurrentUserId()
-            .flatMap(this.userAccountRepository::findById)
-            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
-            .orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("TIER_UPDATED")
@@ -273,10 +268,7 @@ public class MembershipTierService {
 
         MembershipTier savedTier = this.membershipTierRepository.saveAndFlush(targetTier);
 
-        UserAccount actor = SecurityUtils.getCurrentUserId()
-            .flatMap(this.userAccountRepository::findById)
-            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
-            .orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("TIER_STATUS_UPDATED")
@@ -312,10 +304,7 @@ public class MembershipTierService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.HAS_MEMBERS);
         }
 
-        UserAccount actor = SecurityUtils.getCurrentUserId()
-            .flatMap(this.userAccountRepository::findById)
-            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
-            .orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("TIER_DELETED")

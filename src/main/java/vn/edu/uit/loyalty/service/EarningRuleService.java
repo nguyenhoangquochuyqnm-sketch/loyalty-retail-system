@@ -39,7 +39,7 @@ import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.InvoiceRuleHitRepository;
 import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
-import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateEarningRuleStatusRequestDTO;
@@ -363,18 +363,10 @@ public class EarningRuleService {
             .oldValue(oldValue)
             .newValue(newValue)
             .createdAt(Instant.now())
-            .actor(resolveCurrentActor())
+            .actor(SecurityActorUtils.resolveCurrentActor(this.userAccountRepository))
             .build();
 
         this.auditLogRepository.save(auditLog);
-    }
-
-    @Nullable
-    private UserAccount resolveCurrentActor() {
-        return SecurityUtils.getCurrentUserId()
-            .flatMap(this.userAccountRepository::findById)
-            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
-            .orElse(null);
     }
 
     private static String captureASnapshot(EarningRule rule) {

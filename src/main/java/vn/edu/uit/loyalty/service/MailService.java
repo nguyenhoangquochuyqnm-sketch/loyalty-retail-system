@@ -13,6 +13,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import tech.jhipster.config.JHipsterProperties;
@@ -103,6 +104,23 @@ public class MailService {
         <p>This code will expire in 5 minutes.</p>
         <p>If you did not request this code, please ignore this email.</p>
         """.formatted(name != null ? name : "Customer", otpCode);
+        sendEmail(to, subject, content, false, true);
+    }
+
+    @Async
+    public void sendStaffCredentialsEmail(String to, String name, String roleName, String rawPassword) {
+        LOG.debug("Sending staff credentials email to '{}'", to);
+        String safeName = name != null ? HtmlUtils.htmlEscape(name) : "Staff";
+        String safeRole = roleName != null ? HtmlUtils.htmlEscape(roleName) : "Staff";
+        String safeEmail = HtmlUtils.htmlEscape(to);
+        String safePassword = HtmlUtils.htmlEscape(rawPassword);
+        String subject = "Your Staff Account Credentials";
+        String content = """
+        <p>Dear %s,</p>
+        <p>Your %s account has been created.</p>
+        <p>Email: <strong>%s</strong><br/>Temporary Password: <strong>%s</strong></p>
+        <p>Please sign in and change your password as soon as possible.</p>
+        """.formatted(safeName, safeRole, safeEmail, safePassword);
         sendEmail(to, subject, content, false, true);
     }
 

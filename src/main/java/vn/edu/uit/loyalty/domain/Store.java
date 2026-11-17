@@ -5,21 +5,23 @@ import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 
-/**
- * A Store.
- */
 @Entity
 @Table(name = "store")
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Getter
 @Setter
-@SuppressWarnings("common-java:DuplicatedBlocks")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Store implements Serializable {
 
     @Serial
@@ -50,39 +52,12 @@ public class Store implements Serializable {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
-    public Store id(Long id) {
-        this.setId(id);
-        return this;
+    @PrePersist
+    public void prePersist() {
+        if (this.createdAt == null) {
+            this.createdAt = Instant.now();
+        }
     }
-
-    public Store name(String name) {
-        this.setName(name);
-        return this;
-    }
-
-    public Store address(String address) {
-        this.setAddress(address);
-        return this;
-    }
-
-    public Store phone(String phone) {
-        this.setPhone(phone);
-        return this;
-    }
-
-    public Store status(StoreStatus status) {
-        this.setStatus(status);
-        return this;
-    }
-
-    public Store createdAt(Instant createdAt) {
-        this.setCreatedAt(createdAt);
-        return this;
-    }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
 
     @Override
     public boolean equals(Object o) {
@@ -97,7 +72,6 @@ public class Store implements Serializable {
 
     @Override
     public int hashCode() {
-        // see https://vladmihalcea.com/how-to-implement-equals-and-hashcode-using-the-jpa-entity-identifier/
         return getClass().hashCode();
     }
 
@@ -105,12 +79,12 @@ public class Store implements Serializable {
     @Override
     public String toString() {
         return "Store{" +
-            "id=" + getId() +
-            ", name='" + getName() + "'" +
-            ", address='" + getAddress() + "'" +
-            ", phone='" + getPhone() + "'" +
-            ", status='" + getStatus() + "'" +
-            ", createdAt='" + getCreatedAt() + "'" +
-            "}";
+                "id=" + getId() +
+                ", name='" + getName() + "'" +
+                ", address='" + getAddress() + "'" +
+                ", phone='" + getPhone() + "'" +
+                ", status='" + getStatus() + "'" +
+                ", createdAt='" + getCreatedAt() + "'" +
+                "}";
     }
 }

@@ -28,7 +28,7 @@ The access token (lifetime 15–30 minutes) contains these claims:
 
 The refresh token is longer-lived (for example 7 days), stored hashed, and revoked on logout or account lock.
 
-**Per-request checks (auth filter).** On every secured request the server loads the account and rejects the call with `403 ACCOUNT_LOCKED` if `status = LOCKED`. For `CASHIER` and `STORE_MANAGER` it also rejects with `403 STORE_INACTIVE` if the store is `INACTIVE`. This is why a lock takes effect immediately without a token denylist.
+**Per-request checks (auth filter).** On every secured request the server loads the account and rejects the call with `403 ACCOUNT_LOCKED` if `status = LOCKED`. For `CASHIER` and `STORE_MANAGER` it also rejects with `403 STORE_INACTIVE` if the store is `INACTIVE`. This is why an account lock or store deactivation takes effect immediately on the next request without needing to denylist the token (`token_denylist` is used for explicit logout in 1.6).
 
 ### Content Type
 
@@ -206,7 +206,7 @@ Excess requests return `429 TOO_MANY_REQUESTS` with a `Retry-After` header. Limi
 
 **Business Rules:**
 
-- No `user_account` exists yet. The server stores a **pending registration** in `otp_verification`: `email`, `otp_hash`, `attempts = 0`, `expires_at` (5 minutes). A new request for the same email replaces the previous pending row.
+- No `user_account` exists yet. The server stores a **pending registration** in `otp_verification`: `email`, `name`, `password_hash`, `otp_hash`, `attempts = 0`, `expires_at` (5 minutes). A new request for the same email replaces the previous pending row.
 - The OTP is sent through the Email Service.
 
 ---
@@ -661,7 +661,7 @@ A replay with the same `Idempotency-Key` returns the same body with `200 OK`.
 2. Idempotency lookup, inside the lock and before any other check.
 3. Re-validate balance and stock inside the lock.
 4. Deduct points, decrement stock.
-5. Insert the voucher (random unique code, status ACTIVE, expiry = now + `validityDays`, with snapshots of discount type, value and minimum amount and) and record the `Idempotency-Key` with the response snapshot.
+5. Insert the voucher (random unique code, status ACTIVE, expiry = now + `validityDays`, with snapshots of discount type, value and minimum amount) and record the `Idempotency-Key` with the response snapshot.
 6. Insert a `REDEEM` ledger row (negative delta, linked to the voucher).
 7. Insert `ledger_allocation` rows consuming the **earliest-expiring** EARN lots first (BR-01).
 8. Any failure rolls everything back; points are never lost.
@@ -1815,30 +1815,3 @@ The audit log is append-only; there is no update or delete endpoint.
 ```
 
 > No partial changes are persisted: all write operations use database transactions.
-
----
-
-## Appendix A — Changes from v1.0
-
-| Area               | Change                                                                                                                                                                                                           |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Invoice flow       | Added draft lifecycle: create, add, change and remove items, read, confirm, cancel. `POST /invoices/confirm` replaced by `POST /invoices/{id}/confirm`                                                           |
-| Points             | Examples corrected to the gross total (BR-02). Rounding changed to a single final floor (FR-16)                                                                                                                  |
-| Optimistic locking | `version` exposed in reads and required in updates                                                                                                                                                               |
-| Identity           | `memberId` added as a JWT claim. Registration pending data stored in `otp_verification`                                                                                                                          |
-| New endpoints      | `/auth/resend-otp`, `/auth/refresh`, `/auth/logout`, `/me`, `/store-managers/{id}`, `PATCH /cashiers/{id}`, `DELETE /earning-rules/{id}`, `PATCH /membership-tiers/{id}/status`, `/audit-logs`, `/system-config` |
-| POS                | Role limited to Cashier. Store and cashier ownership checks. `identify` moved to POST with the QR in the body                                                                                                    |
-| Vouchers           | Atomic lock statement, lazy release of expired locks, specific failure reasons, one voucher per invoice, discount rounding and cap, cancel only when ACTIVE                                                      |
-| Redemption         | `Idempotency-Key` required. Lots consumed earliest-expiring first (BR-01)                                                                                                                                        |
-| Contract           | camelCase everywhere. Unified `CONFIRMATION_REQUIRED`. Enum codes instead of display text. Pagination on admin lists. Complete error tables. Timezone and date rules declared                                    |
-| Reports            | Revenue filters PAID, `byStore` and `excludedStores` added, role denial is 403, one empty shape                                                                                                                  |
-| Removed            | Ledger `ADJUST` filter (no requirement performs adjustments).                                                                                                                                                    |
-
-## Appendix B — Follow-ups needed in other documents
-
-- **ERD:** add `name` and `password_hash` to `otp_verification`; add a unique constraint on `ledger(reference_ledger_id, entry_type)` (BR-01) and on `ledger(invoice_id)`; remove `token_denylist`; add an idempotency-key table; enforce one active manager per store with a unique index.
-- **UC2:** state that the account is created only after OTP verification, so UC7 A5 is a defensive check.
-- **UC10 A2:** replace the denylist text with the per-request status check.
-- **UC15:** minimum invoice amount is optional; `description` has no column.
-- **BR-02:** the lock TTL cross-reference to FR-28 appears to be a typo, and the status name should be `ACTIVE`, not `AVAILABLE`.
-- **Sequence diagrams:** update UC8 and UC9 to the draft endpoints in section 4, and UC6 to include the `Idempotency-Key`.

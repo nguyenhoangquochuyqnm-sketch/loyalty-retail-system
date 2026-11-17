@@ -18,7 +18,7 @@ erDiagram
         varchar role "CUSTOMER CASHIER STORE_MANAGER ADMIN"
         varchar status "ACTIVE or LOCKED"
         boolean email_verified
-        bigint store_id FK "null for customer and admin"
+        bigint store_id FK "null for customer and admin, unique active STORE_MANAGER per store"
         timestamp created_at
     }
     refresh_token {
@@ -32,7 +32,7 @@ erDiagram
         bigint id PK
         varchar email
         varchar name
-        varchar passwordHash
+        varchar password_hash
         varchar otp_hash
         int attempts
         timestamp expires_at
@@ -40,11 +40,11 @@ erDiagram
     }
     idempotency_key {
         bigint id PK
-        varchar id_key UK
+        varchar id_key "unique (id_key, member_id)"
         text response_snapshot
         timestamp created_at
         timestamp expires_at
-        bigint member_id FK
+        bigint member_id FK "unique (id_key, member_id)"
     }
     member {
         bigint id PK
@@ -158,6 +158,7 @@ erDiagram
     reward {
         bigint id PK
         varchar name UK
+        varchar description
         varchar discount_type "PERCENT or FIXED"
         decimal discount_value
         decimal min_invoice_amount
@@ -184,9 +185,9 @@ erDiagram
         timestamp used_at
         bigint cancelled_by FK
     }
-    token_denylist{
+    token_denylist {
         bigint id PK
-        bigint jti UK
+        varchar jti UK
         timestamp expires_at
         timestamp created_at
     }

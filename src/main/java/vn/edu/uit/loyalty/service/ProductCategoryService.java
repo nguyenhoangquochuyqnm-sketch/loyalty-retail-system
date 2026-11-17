@@ -21,7 +21,7 @@ import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.EarningRuleRepository;
 import vn.edu.uit.loyalty.repository.ProductCategoryRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
-import vn.edu.uit.loyalty.security.SecurityUtils;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
 import vn.edu.uit.loyalty.service.dto.request.CategoryRequestDTO;
 import vn.edu.uit.loyalty.service.dto.request.UpdateCategoryStatusRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.CategoryResponseDTO;
@@ -117,10 +117,7 @@ public class ProductCategoryService {
         category.setStatus(request.status());
         ProductCategory saved = this.productCategoryRepository.saveAndFlush(category);
 
-        UserAccount actor = SecurityUtils.getCurrentUserId()
-            .flatMap(this.userAccountRepository::findById)
-            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(this.userAccountRepository::findOneByEmailIgnoreCase))
-            .orElse(null);
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(this.userAccountRepository);
 
         AuditLog auditLog = AuditLog.builder()
             .action("CATEGORY_STATUS_UPDATED")

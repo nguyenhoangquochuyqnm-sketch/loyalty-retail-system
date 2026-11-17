@@ -178,7 +178,7 @@ class VoucherServiceTest {
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(Optional.empty());
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(
-            Optional.of(new SystemConfig().configValue("20"))
+            Optional.of(SystemConfig.builder().configValue("20").build())
         );
         when(voucherRepository.atomicLockUpdate(eq(10L), eq(invoiceId), eq(memberId), any(Instant.class), any(Instant.class))).thenReturn(
             1
@@ -1111,7 +1111,7 @@ class VoucherServiceTest {
     @Test
     void getVoucherLockTtlMinutes_canonicalKey_success() {
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(
-            Optional.of(new SystemConfig().configValue("25"))
+            Optional.of(SystemConfig.builder().configValue("25").build())
         );
 
         int ttl = voucherService.getVoucherLockTtlMinutes();
@@ -1122,7 +1122,7 @@ class VoucherServiceTest {
     void getVoucherLockTtlMinutes_fallbackToUnderscoreKey() {
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(Optional.empty());
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(
-            Optional.of(new SystemConfig().configValue("30"))
+            Optional.of(SystemConfig.builder().configValue("30").build())
         );
 
         int ttl = voucherService.getVoucherLockTtlMinutes();
@@ -1132,7 +1132,7 @@ class VoucherServiceTest {
     @Test
     void getVoucherLockTtlMinutes_invalidConfigValue_usesDefault() {
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(
-            Optional.of(new SystemConfig().configValue("invalid"))
+            Optional.of(SystemConfig.builder().configValue("invalid").build())
         );
 
         int ttl = voucherService.getVoucherLockTtlMinutes();

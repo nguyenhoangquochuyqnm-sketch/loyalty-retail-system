@@ -31,5 +31,7 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
 
     boolean existsByStoreIdAndRoleAndStatus(Long storeId, Role role, AccountStatus status);
 
+    boolean existsByStoreIdAndRoleAndStatusAndIdNot(Long storeId, Role role, AccountStatus status, Long id);
+
     long countByStoreIdAndRoleAndStatus(Long storeId, Role role, AccountStatus status);
 }

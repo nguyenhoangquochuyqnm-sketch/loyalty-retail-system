@@ -20,13 +20,19 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Store;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.domain.enumeration.Role;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
+import vn.edu.uit.loyalty.repository.RefreshTokenRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateAccountStatusRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.AccountStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
@@ -44,6 +50,12 @@ public class StoreManagerService {
 
     @Autowired
     private StoreRepository storeRepository;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -112,16 +124,68 @@ public class StoreManagerService {
             .store(store)
             .build();
 
-        UserAccount savedManager = saveStoreManager(manager);
+        UserAccount savedManager = saveStoreManager(manager, ErrorConstants.EMAIL_EXISTS);
 
         mailService.sendStaffCredentialsEmail(savedManager.getEmail(), savedManager.getName(), "Store Manager", request.password());
 
         return StoreManagerResponseDTO.fromEntity(savedManager);
     }
 
+    public AccountStatusResponseDTO updateStoreManagerStatus(Long id, UpdateAccountStatusRequestDTO request) {
+        LOG.debug("Request to update StoreManager status : {}, {}", id, request);
+
+        UserAccount manager = userAccountRepository
+            .findWithStoreByIdAndRole(id, Role.STORE_MANAGER)
+            .orElseThrow(() -> new ResourceNotFoundException("StoreManager", id));
+
+        Store assignedStore = manager.getStore();
+        if (
+            request.status() == AccountStatus.ACTIVE &&
+            assignedStore != null &&
+            userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(
+                assignedStore.getId(),
+                Role.STORE_MANAGER,
+                AccountStatus.ACTIVE,
+                id
+            )
+        ) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+        }
+
+        AccountStatus previousStatus = manager.getStatus();
+        manager.setStatus(request.status());
+        UserAccount savedManager = saveStoreManager(manager, ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+
+        if (savedManager.getStatus() == AccountStatus.LOCKED) {
+            refreshTokenRepository.revokeAllByUserId(savedManager.getId(), Instant.now());
+        }
+
+        auditLogRepository.save(
+            AuditLog.builder()
+                .action("STORE_MANAGER_STATUS_UPDATED")
+                .entityType("USER_ACCOUNT")
+                .entityId(savedManager.getId())
+                .oldValue(previousStatus.name())
+                .newValue(savedManager.getStatus().name())
+                .createdAt(Instant.now())
+                .actor(resolveCurrentActor())
+                .build()
+        );
+
+        return new AccountStatusResponseDTO(savedManager.getId(), savedManager.getStatus());
+    }
+
     // ──────────────────────────────────────────────────────────────
     // HELPER METHODS
     // ──────────────────────────────────────────────────────────────
+
+    @Nullable
+    private UserAccount resolveCurrentActor() {
+        return SecurityUtils.getCurrentUserId()
+            .flatMap(userAccountRepository::findById)
+            .or(() -> SecurityUtils.getCurrentUserLogin().flatMap(userAccountRepository::findOneByEmailIgnoreCase))
+            .orElse(null);
+    }
 
     @Nullable
     private Store resolveStoreAssignment(@Nullable Long storeId) {
@@ -137,7 +201,7 @@ public class StoreManagerService {
         return store;
     }
 
-    private UserAccount saveStoreManager(UserAccount manager) {
+    private UserAccount saveStoreManager(UserAccount manager, String defaultConflictCode) {
         try {
             return userAccountRepository.saveAndFlush(manager);
         } catch (DataIntegrityViolationException e) {
@@ -149,7 +213,7 @@ public class StoreManagerService {
             ) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.STORE_ALREADY_HAS_MANAGER);
             }
-            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.EMAIL_EXISTS);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, defaultConflictCode);
         }
     }
 

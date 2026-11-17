@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -35,14 +37,20 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.Store;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.domain.enumeration.Role;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
+import vn.edu.uit.loyalty.repository.RefreshTokenRepository;
 import vn.edu.uit.loyalty.repository.StoreRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityUtils;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateAccountStatusRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.AccountStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
@@ -56,6 +64,12 @@ class StoreManagerServiceTest {
 
     @Mock
     private StoreRepository storeRepository;
+
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Mock
+    private AuditLogRepository auditLogRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -497,6 +511,195 @@ class StoreManagerServiceTest {
             });
 
         verifyNoInteractions(mailService);
+    }
+
+    @Test
+    void updateStoreManagerStatus_LockAssignedManager_KeepsStoreRevokesRefreshTokensAndWritesAuditLog() {
+        Store store = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.ACTIVE, Instant.now(), store);
+        UserAccount actor = UserAccount.builder()
+            .id(99L)
+            .email("admin@loyalty.local")
+            .role(Role.ADMIN)
+            .status(AccountStatus.ACTIVE)
+            .build();
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(userAccountRepository.saveAndFlush(manager)).thenReturn(manager);
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.of(99L));
+
+            AccountStatusResponseDTO result = storeManagerService.updateStoreManagerStatus(
+                15L,
+                new UpdateAccountStatusRequestDTO(AccountStatus.LOCKED)
+            );
+
+            assertThat(result).isEqualTo(new AccountStatusResponseDTO(15L, AccountStatus.LOCKED));
+            assertThat(manager.getStatus()).isEqualTo(AccountStatus.LOCKED);
+            assertThat(manager.getStore()).isSameAs(store);
+
+            verify(userAccountRepository, never()).existsByStoreIdAndRoleAndStatusAndIdNot(any(), any(), any(), any());
+            verify(refreshTokenRepository).revokeAllByUserId(eq(15L), any(Instant.class));
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog log = logCaptor.getValue();
+            assertThat(log.getAction()).isEqualTo("STORE_MANAGER_STATUS_UPDATED");
+            assertThat(log.getEntityType()).isEqualTo("USER_ACCOUNT");
+            assertThat(log.getEntityId()).isEqualTo(15L);
+            assertThat(log.getOldValue()).isEqualTo("ACTIVE");
+            assertThat(log.getNewValue()).isEqualTo("LOCKED");
+            assertThat(log.getCreatedAt()).isNotNull();
+            assertThat(log.getActor()).isEqualTo(actor);
+        }
+    }
+
+    @Test
+    void updateStoreManagerStatus_UnlockAssignedManagerWhenStoreFree_UpdatesStatusDoesNotRevokeTokensAndWritesAuditLog() {
+        Store store = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.LOCKED, Instant.now(), store);
+        UserAccount actor = UserAccount.builder()
+            .id(99L)
+            .email("admin@loyalty.local")
+            .role(Role.ADMIN)
+            .status(AccountStatus.ACTIVE)
+            .build();
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(1L, Role.STORE_MANAGER, AccountStatus.ACTIVE, 15L)).thenReturn(
+            false
+        );
+        when(userAccountRepository.saveAndFlush(manager)).thenReturn(manager);
+        when(userAccountRepository.findOneByEmailIgnoreCase("admin@loyalty.local")).thenReturn(Optional.of(actor));
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.of("admin@loyalty.local"));
+
+            AccountStatusResponseDTO result = storeManagerService.updateStoreManagerStatus(
+                15L,
+                new UpdateAccountStatusRequestDTO(AccountStatus.ACTIVE)
+            );
+
+            assertThat(result).isEqualTo(new AccountStatusResponseDTO(15L, AccountStatus.ACTIVE));
+            assertThat(manager.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+            verifyNoInteractions(refreshTokenRepository);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            AuditLog log = logCaptor.getValue();
+            assertThat(log.getAction()).isEqualTo("STORE_MANAGER_STATUS_UPDATED");
+            assertThat(log.getOldValue()).isEqualTo("LOCKED");
+            assertThat(log.getNewValue()).isEqualTo("ACTIVE");
+            assertThat(log.getActor()).isEqualTo(actor);
+        }
+    }
+
+    @Test
+    void updateStoreManagerStatus_UnlockUnassignedManager_SkipsStoreConflictCheckAndWritesAuditLog() {
+        UserAccount manager = createManager(16L, "Nguyen Thi E", "e@company.com", AccountStatus.LOCKED, Instant.now(), null);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(16L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(userAccountRepository.saveAndFlush(manager)).thenReturn(manager);
+
+        try (MockedStatic<SecurityUtils> mockedSecurity = mockStatic(SecurityUtils.class)) {
+            mockedSecurity.when(SecurityUtils::getCurrentUserId).thenReturn(Optional.empty());
+            mockedSecurity.when(SecurityUtils::getCurrentUserLogin).thenReturn(Optional.empty());
+
+            AccountStatusResponseDTO result = storeManagerService.updateStoreManagerStatus(
+                16L,
+                new UpdateAccountStatusRequestDTO(AccountStatus.ACTIVE)
+            );
+
+            assertThat(result).isEqualTo(new AccountStatusResponseDTO(16L, AccountStatus.ACTIVE));
+            verify(userAccountRepository, never()).existsByStoreIdAndRoleAndStatusAndIdNot(any(), any(), any(), any());
+            verifyNoInteractions(refreshTokenRepository);
+
+            ArgumentCaptor<AuditLog> logCaptor = ArgumentCaptor.forClass(AuditLog.class);
+            verify(auditLogRepository).save(logCaptor.capture());
+            assertThat(logCaptor.getValue().getActor()).isNull();
+        }
+    }
+
+    @Test
+    void updateStoreManagerStatus_UnlockAssignedManagerWhenStoreHasAnotherActiveManager_ThrowsConflictStoreAlreadyHasManager() {
+        Store store = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.LOCKED, Instant.now(), store);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(1L, Role.STORE_MANAGER, AccountStatus.ACTIVE, 15L)).thenReturn(
+            true
+        );
+
+        assertThatThrownBy(() -> storeManagerService.updateStoreManagerStatus(15L, new UpdateAccountStatusRequestDTO(AccountStatus.ACTIVE)))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+            });
+
+        assertThat(manager.getStatus()).isEqualTo(AccountStatus.LOCKED);
+        verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
+        verifyNoInteractions(refreshTokenRepository, auditLogRepository);
+    }
+
+    @Test
+    void updateStoreManagerStatus_UnlockThrowsDataIntegrityViolation_ThrowsConflictStoreAlreadyHasManager() {
+        Store store = Store.builder()
+            .id(1L)
+            .name("Store ABC")
+            .status(StoreStatus.ACTIVE)
+            .createdAt(Instant.parse("2025-01-01T00:00:00Z"))
+            .build();
+        UserAccount manager = createManager(15L, "Pham Van D", "d@company.com", AccountStatus.LOCKED, Instant.now(), store);
+
+        when(userAccountRepository.findWithStoreByIdAndRole(15L, Role.STORE_MANAGER)).thenReturn(Optional.of(manager));
+        when(userAccountRepository.existsByStoreIdAndRoleAndStatusAndIdNot(1L, Role.STORE_MANAGER, AccountStatus.ACTIVE, 15L)).thenReturn(
+            false
+        );
+        when(userAccountRepository.saveAndFlush(manager)).thenThrow(
+            new DataIntegrityViolationException("duplicate key value violates unique constraint \"ux_user_account__active_store_manager\"")
+        );
+
+        assertThatThrownBy(() -> storeManagerService.updateStoreManagerStatus(15L, new UpdateAccountStatusRequestDTO(AccountStatus.ACTIVE)))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                ResponseStatusException rse = (ResponseStatusException) ex;
+                assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(rse.getReason()).isEqualTo(ErrorConstants.STORE_ALREADY_HAS_MANAGER);
+            });
+
+        verifyNoInteractions(refreshTokenRepository, auditLogRepository);
+    }
+
+    @Test
+    void updateStoreManagerStatus_ManagerNotFound_ThrowsResourceNotFoundException() {
+        when(userAccountRepository.findWithStoreByIdAndRole(99L, Role.STORE_MANAGER)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() ->
+            storeManagerService.updateStoreManagerStatus(99L, new UpdateAccountStatusRequestDTO(AccountStatus.LOCKED))
+        ).isInstanceOf(ResourceNotFoundException.class);
+
+        verify(userAccountRepository, never()).saveAndFlush(any(UserAccount.class));
+        verifyNoInteractions(refreshTokenRepository, auditLogRepository);
     }
 
     private UserAccount createManager(Long id, String name, String email, AccountStatus status, Instant createdAt, Store store) {

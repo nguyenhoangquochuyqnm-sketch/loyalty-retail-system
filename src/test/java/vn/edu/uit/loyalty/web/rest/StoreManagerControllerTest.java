@@ -3,10 +3,12 @@ package vn.edu.uit.loyalty.web.rest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,6 +33,8 @@ import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.security.AuthoritiesConstants;
 import vn.edu.uit.loyalty.service.StoreManagerService;
 import vn.edu.uit.loyalty.service.dto.request.CreateStoreManagerRequestDTO;
+import vn.edu.uit.loyalty.service.dto.request.UpdateAccountStatusRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.AccountStatusResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.PageResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.StoreManagerResponseDTO.StoreSummaryDTO;
@@ -328,6 +332,106 @@ class StoreManagerControllerTest {
         mockMvc
             .perform(
                 post("/api/v1/store-managers").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.STORE_ALREADY_HAS_MANAGER));
+    }
+
+    @Test
+    void updateStoreManagerStatus_LockOnV1Endpoint_Returns200() throws Exception {
+        UpdateAccountStatusRequestDTO request = new UpdateAccountStatusRequestDTO(AccountStatus.LOCKED);
+        when(storeManagerService.updateStoreManagerStatus(eq(15L), any(UpdateAccountStatusRequestDTO.class))).thenReturn(
+            new AccountStatusResponseDTO(15L, AccountStatus.LOCKED)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/store-managers/15/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(15))
+            .andExpect(jsonPath("$.status").value("LOCKED"));
+
+        verify(storeManagerService).updateStoreManagerStatus(15L, request);
+    }
+
+    @Test
+    void updateStoreManagerStatus_UnlockOnAliasPath_Returns200() throws Exception {
+        UpdateAccountStatusRequestDTO request = new UpdateAccountStatusRequestDTO(AccountStatus.ACTIVE);
+        when(storeManagerService.updateStoreManagerStatus(eq(15L), any(UpdateAccountStatusRequestDTO.class))).thenReturn(
+            new AccountStatusResponseDTO(15L, AccountStatus.ACTIVE)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/store-managers/15/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(15))
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        verify(storeManagerService).updateStoreManagerStatus(15L, request);
+    }
+
+    @Test
+    void updateStoreManagerStatus_MissingStatus_Returns400ValidationError() throws Exception {
+        UpdateAccountStatusRequestDTO request = new UpdateAccountStatusRequestDTO(null);
+
+        mockMvc
+            .perform(
+                patch("/api/v1/store-managers/15/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+
+        verifyNoInteractions(storeManagerService);
+    }
+
+    @Test
+    void updateStoreManagerStatus_InvalidEnumStatus_Returns400() throws Exception {
+        mockMvc
+            .perform(patch("/api/v1/store-managers/15/status").contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"INACTIVE\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.VALIDATION_ERROR));
+
+        verifyNoInteractions(storeManagerService);
+    }
+
+    @Test
+    void updateStoreManagerStatus_ManagerNotFound_Returns404NotFound() throws Exception {
+        UpdateAccountStatusRequestDTO request = new UpdateAccountStatusRequestDTO(AccountStatus.LOCKED);
+        when(storeManagerService.updateStoreManagerStatus(eq(99L), any(UpdateAccountStatusRequestDTO.class))).thenThrow(
+            new ResourceNotFoundException("StoreManager", 99L)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/store-managers/99/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
+            )
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value(ErrorConstants.NOT_FOUND));
+    }
+
+    @Test
+    void updateStoreManagerStatus_StoreAlreadyHasManager_Returns409StoreAlreadyHasManager() throws Exception {
+        UpdateAccountStatusRequestDTO request = new UpdateAccountStatusRequestDTO(AccountStatus.ACTIVE);
+        when(storeManagerService.updateStoreManagerStatus(eq(15L), any(UpdateAccountStatusRequestDTO.class))).thenThrow(
+            new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.STORE_ALREADY_HAS_MANAGER)
+        );
+
+        mockMvc
+            .perform(
+                patch("/api/v1/store-managers/15/status")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request))
             )
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error.code").value(ErrorConstants.STORE_ALREADY_HAS_MANAGER));

@@ -1,22 +1,34 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TranslatorContext } from 'react-jhipster';
+import { Storage, TranslatorContext } from 'react-jhipster';
 
 import { configureStore } from '@reduxjs/toolkit';
 import axios from 'axios';
 
-import register, { handleRegister, reset } from './register.reducer';
+import { AUTHENTICATION_TOKEN_KEY } from 'app/shared/jhipster/constants';
+import { Role } from 'app/shared/model/enumerations/role.model';
+import authentication, { clearAuthToken } from 'app/shared/reducers/authentication';
+
+import register, { handleRegister, resendOtp, reset, submitOtpVerification, verifyOtp } from './register.reducer';
 
 describe('Creating account tests', () => {
   const initialState = {
     loading: false,
     registrationSuccess: false,
     registrationFailure: false,
+    verificationSuccess: false,
+    verificationFailure: false,
+    pendingEmail: null,
+    expiresInSeconds: null,
     errorMessage: null,
     successMessage: null,
   };
 
   beforeAll(() => {
     TranslatorContext.registerTranslations('en', {});
+  });
+
+  beforeEach(() => {
+    clearAuthToken();
   });
 
   it('should return the initial state', () => {
@@ -34,7 +46,20 @@ describe('Creating account tests', () => {
 
   it('should handle RESET', () => {
     expect(
-      register({ loading: true, registrationSuccess: true, registrationFailure: true, errorMessage: '', successMessage: '' }, reset()),
+      register(
+        {
+          loading: true,
+          registrationSuccess: true,
+          registrationFailure: true,
+          verificationSuccess: false,
+          verificationFailure: false,
+          pendingEmail: 'a@example.com',
+          expiresInSeconds: 300,
+          errorMessage: '',
+          successMessage: '',
+        },
+        reset(),
+      ),
     ).toEqual({
       ...initialState,
     });
@@ -44,17 +69,20 @@ describe('Creating account tests', () => {
     expect(
       register(undefined, {
         type: handleRegister.fulfilled.type,
-        payload: 'fake payload',
+        payload: { data: { message: 'OTP sent successfully. Please check your email.', expiresInSeconds: 300 } },
+        meta: { arg: { name: 'Nguyen Van A', email: 'a@example.com', password: 'password123' } },
       }),
     ).toEqual({
       ...initialState,
       registrationSuccess: true,
-      successMessage: 'register.messages.success',
+      pendingEmail: 'a@example.com',
+      expiresInSeconds: 300,
+      successMessage: 'OTP sent successfully. Please check your email.',
     });
   });
 
   it('should handle CREATE_ACCOUNT failure', () => {
-    const error = { message: 'fake error' };
+    const error = { response: { data: { error: { code: 'EMAIL_EXISTS', message: 'Email already registered' } } }, message: '409' };
     expect(
       register(undefined, {
         type: handleRegister.rejected.type,
@@ -63,41 +91,84 @@ describe('Creating account tests', () => {
     ).toEqual({
       ...initialState,
       registrationFailure: true,
-      errorMessage: error.message,
+      errorMessage: 'Email already registered',
     });
   });
 
   describe('Actions', () => {
-    let store;
+    let store: ReturnType<
+      typeof configureStore<{ register: ReturnType<typeof register>; authentication: ReturnType<typeof authentication> }>
+    >;
 
-    const resolvedObject = { value: 'whatever' };
-    const getState = vi.fn();
-    const dispatch = vi.fn();
-    const extra = {};
     beforeEach(() => {
       store = configureStore({
-        reducer: (state = [], action) => [...state, action],
+        reducer: { register, authentication },
+        middleware: getDefaultMiddleware => getDefaultMiddleware({ serializableCheck: false }),
       });
-      axios.post = vi.fn().mockResolvedValue(resolvedObject);
     });
 
-    it('dispatches CREATE_ACCOUNT_PENDING and CREATE_ACCOUNT_FULFILLED actions', async () => {
-      const arg = { login: '', email: '', password: '' };
+    it('calls /api/v1/auth/register on handleRegister', async () => {
+      const postSpy = vi.spyOn(axios, 'post').mockResolvedValue({
+        data: { message: 'OTP sent successfully. Please check your email.', expiresInSeconds: 300 },
+      });
 
-      const result = await handleRegister(arg)(dispatch, getState, extra);
+      await store.dispatch(handleRegister({ name: 'Nguyen Van A', email: 'a@example.com', password: 'password123' }));
 
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: handleRegister.pending.type,
-          meta: expect.objectContaining({ requestStatus: 'pending' }),
-        }),
-      );
-      expect(handleRegister.fulfilled.match(result)).toBe(true);
-      expect(result.payload).toBe(resolvedObject);
+      expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/register', {
+        name: 'Nguyen Van A',
+        email: 'a@example.com',
+        password: 'password123',
+      });
+      expect((store.getState() as any).register.registrationSuccess).toBe(true);
+      expect((store.getState() as any).register.pendingEmail).toBe('a@example.com');
     });
-    it('dispatches RESET actions', async () => {
-      await store.dispatch(reset());
-      expect(store.getState()).toEqual([expect.any(Object), expect.objectContaining(reset())]);
+
+    it('calls /api/v1/auth/verify-otp and authenticates customer on submitOtpVerification', async () => {
+      const postSpy = vi.spyOn(axios, 'post').mockResolvedValue({
+        data: {
+          accessToken: 'jwt-new',
+          refreshToken: 'ref-new',
+          expiresIn: 1800,
+          user: {
+            id: 42,
+            memberId: 1234,
+            email: 'a@example.com',
+            name: 'Nguyen Van A',
+            role: Role.CUSTOMER,
+            qrCode: 'qr-xyz',
+          },
+        },
+      });
+
+      const ok = await store.dispatch(submitOtpVerification({ email: 'a@example.com', otp: '123456' }));
+
+      expect(ok).toBe(true);
+      expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/verify-otp', { email: 'a@example.com', otp: '123456' });
+      expect((store.getState() as any).register.verificationSuccess).toBe(true);
+      expect((store.getState() as any).authentication.isAuthenticated).toBe(true);
+      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBe('jwt-new');
+    });
+
+    it('calls /api/v1/auth/resend-otp on resendOtp', async () => {
+      const postSpy = vi.spyOn(axios, 'post').mockResolvedValue({
+        data: { message: 'OTP sent successfully. Please check your email.', expiresInSeconds: 300 },
+      });
+
+      await store.dispatch(resendOtp('a@example.com'));
+
+      expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/resend-otp', { email: 'a@example.com' });
+    });
+
+    it('handles verifyOtp rejection', async () => {
+      vi.spyOn(axios, 'post').mockRejectedValue({
+        isAxiosError: true,
+        response: { data: { error: { code: 'INVALID_OTP', message: 'Invalid OTP' } } },
+        message: '400',
+      });
+
+      await store.dispatch(verifyOtp({ email: 'a@example.com', otp: '000000' }));
+      expect((store.getState() as any).register.verificationFailure).toBe(true);
+      expect((store.getState() as any).register.errorMessage).toBe('Invalid OTP');
     });
   });
 });

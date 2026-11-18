@@ -165,6 +165,39 @@ describe('Notification Middleware', () => {
     },
   };
 
+  const STANDARD_ERROR_RESPONSE = {
+    type: ERROR_TYPE,
+    error: {
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          error: {
+            code: 'INSUFFICIENT_POINTS',
+            message: 'Insufficient points balance',
+          },
+        },
+      },
+    },
+  };
+
+  const V1_LOGIN_FORBIDDEN_ERROR = {
+    type: ERROR_TYPE,
+    error: {
+      isAxiosError: true,
+      config: { url: '/api/v1/auth/login' },
+      response: {
+        status: 403,
+        data: {
+          error: {
+            code: 'ACCOUNT_LOCKED',
+            message: 'Account is locked',
+          },
+        },
+      },
+    },
+  };
+
   const makeStore = () =>
     configureStore({
       reducer: (state = {}) => state,
@@ -251,5 +284,15 @@ describe('Notification Middleware', () => {
   it('should trigger an error toast message and return error for unknown error', () => {
     expect(store.dispatch(UNKNOWN_ERROR).error.isAxiosError).toEqual(true);
     expect(toast.error).toHaveBeenCalledWith('Unknown error!');
+  });
+
+  it('should extract message from StandardErrorResponse', () => {
+    expect(store.dispatch(STANDARD_ERROR_RESPONSE).error.response.status).toEqual(409);
+    expect(toast.error).toHaveBeenCalledWith('Insufficient points balance');
+  });
+
+  it('should not trigger a toast for /api/v1/auth/login errors handled inline', () => {
+    expect(store.dispatch(V1_LOGIN_FORBIDDEN_ERROR).error.response.status).toEqual(403);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

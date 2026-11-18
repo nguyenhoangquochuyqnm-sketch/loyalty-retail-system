@@ -11,7 +11,7 @@ import Login from 'app/modules/login/login';
 import Logout from 'app/modules/login/logout';
 import PrivateRoute from 'app/shared/auth/private-route';
 import ErrorBoundaryRoutes from 'app/shared/error/error-boundary-routes';
-import { Authority } from 'app/shared/jhipster/constants';
+import { ALL_AUTHORITIES, Authority } from 'app/shared/jhipster/constants';
 
 const loading = <div>loading ...</div>;
 
@@ -30,7 +30,7 @@ const AppRoutes = () => {
             <Route
               path="*"
               element={
-                <PrivateRoute hasAnyAuthorities={[Authority.ADMIN, Authority.USER]}>
+                <PrivateRoute hasAnyAuthorities={ALL_AUTHORITIES}>
                   <Account />
                 </PrivateRoute>
               }
@@ -53,7 +53,7 @@ const AppRoutes = () => {
           <Route
             path="*"
             element={
-              <PrivateRoute hasAnyAuthorities={[Authority.USER]}>
+              <PrivateRoute hasAnyAuthorities={ALL_AUTHORITIES}>
                 <EntitiesRoutes />
               </PrivateRoute>
             }

@@ -1,27 +1,83 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Storage } from 'react-jhipster';
 
-import { configureStore, createReducer } from '@reduxjs/toolkit';
+import { configureStore } from '@reduxjs/toolkit';
 import axios from 'axios';
 
-import { AUTHENTICATION_TOKEN_KEY, REFRESH_TOKEN_KEY } from 'app/shared/jhipster/constants';
+import { AUTHENTICATION_TOKEN_KEY, Authority, REFRESH_TOKEN_KEY } from 'app/shared/jhipster/constants';
+import { Role } from 'app/shared/model/enumerations/role.model';
 import authentication, {
   authError,
   authenticate,
+  buildAccountFromClaims,
   clearAuth,
   clearAuthToken,
   clearAuthentication,
+  completeOtpLogin,
+  decodeJwtPayload,
   getAccount,
+  getSession,
   initialState,
+  isJwtExpired,
   login,
   logout,
   logoutSession,
 } from 'app/shared/reducers/authentication';
 
+const makeJwt = (payload: Record<string, unknown>): string => {
+  const header = globalThis
+    .btoa(JSON.stringify({ alg: 'HS512', typ: 'JWT' }))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  const body = globalThis.btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${header}.${body}.signature`;
+};
+
 describe('Authentication reducer tests', () => {
   function isAccountEmpty(state): boolean {
     return Object.keys(state.account).length === 0;
   }
+
+  beforeEach(() => {
+    clearAuthToken();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearAuthToken();
+  });
+
+  describe('JWT helpers', () => {
+    it('decodes claims and checks expiration', () => {
+      const futureExp = Math.floor(Date.now() / 1000) + 3600;
+      const token = makeJwt({ sub: 'cashier@loyalty.local', userId: 3, role: 'CASHIER', storeId: 1, exp: futureExp });
+
+      const claims = decodeJwtPayload(token);
+      expect(claims).toMatchObject({ sub: 'cashier@loyalty.local', userId: 3, role: 'CASHIER', storeId: 1 });
+      expect(isJwtExpired(claims)).toBe(false);
+
+      const account = buildAccountFromClaims(claims);
+      expect(account).toEqual({
+        id: 3,
+        memberId: null,
+        storeId: 1,
+        email: 'cashier@loyalty.local',
+        login: 'cashier@loyalty.local',
+        role: 'CASHIER',
+        authorities: [Authority.CASHIER],
+        activated: true,
+      });
+    });
+
+    it('detects expired or invalid tokens', () => {
+      const pastExp = Math.floor(Date.now() / 1000) - 60;
+      const expiredClaims = decodeJwtPayload(makeJwt({ sub: 'a@b.com', role: 'ADMIN', exp: pastExp }));
+      expect(isJwtExpired(expiredClaims)).toBe(true);
+      expect(decodeJwtPayload('not-a-jwt')).toBeNull();
+      expect(isJwtExpired(null)).toBe(true);
+    });
+  });
 
   describe('Common tests', () => {
     it('should return the initial state', () => {
@@ -29,9 +85,9 @@ describe('Authentication reducer tests', () => {
       expect(toTest).toMatchObject({
         loading: false,
         isAuthenticated: false,
-        errorMessage: null, // Errors returned from server side
+        errorMessage: null,
         loginSuccess: false,
-        loginError: false, // Errors returned from server side
+        loginError: false,
         showModalLogin: false,
         redirectMessage: null,
       });
@@ -51,51 +107,64 @@ describe('Authentication reducer tests', () => {
   });
 
   describe('Success', () => {
-    it('should detect a success on login', () => {
-      const toTest = authentication(undefined, { type: authenticate.fulfilled.type });
+    it('should detect a success on login and map JWT role claim to Authority', () => {
+      const jwt = makeJwt({ sub: 'admin@loyalty.local', userId: 1, role: 'ADMIN', exp: Math.floor(Date.now() / 1000) + 1800 });
+      const toTest = authentication(undefined, {
+        type: authenticate.fulfilled.type,
+        payload: { data: { accessToken: jwt, refreshToken: 'r1', expiresIn: 1800, role: Role.ADMIN } },
+        meta: { arg: { email: 'admin@loyalty.local', password: 'admin' } },
+      });
       expect(toTest).toMatchObject({
         loading: false,
+        isAuthenticated: true,
         loginError: false,
         loginSuccess: true,
         showModalLogin: false,
+        sessionHasBeenFetched: true,
+        account: {
+          id: 1,
+          email: 'admin@loyalty.local',
+          role: 'ADMIN',
+          authorities: [Authority.ADMIN],
+        },
       });
     });
 
     it('should detect a success on get session and be authenticated', () => {
-      const payload = { data: { activated: true } };
+      const payload = { authenticated: true, account: { id: 2, email: 'mgr@loyalty.local', authorities: [Authority.STORE_MANAGER] } };
       const toTest = authentication(undefined, { type: getAccount.fulfilled.type, payload });
       expect(toTest).toMatchObject({
         isAuthenticated: true,
         loading: false,
-        account: payload.data,
+        account: payload.account,
       });
     });
 
     it('should detect a success on get session and not be authenticated', () => {
-      const payload = { data: { activated: false } };
+      const payload = { authenticated: false, account: {} };
       const toTest = authentication(undefined, { type: getAccount.fulfilled.type, payload });
       expect(toTest).toMatchObject({
         isAuthenticated: false,
         loading: false,
-        account: payload.data,
+        account: {},
       });
     });
   });
 
   describe('Failure', () => {
-    it('should detect a failure on login', () => {
-      const error = { message: 'Something happened.' };
+    it('should detect a failure on login and extract backend error message', () => {
+      const error = { response: { data: { error: { code: 'ACCOUNT_LOCKED', message: 'Account is locked' } } }, message: '403' };
       const toTest = authentication(undefined, { type: authenticate.rejected.type, error });
 
       expect(toTest).toMatchObject({
-        errorMessage: error.message,
+        errorMessage: 'Account is locked',
         showModalLogin: true,
         loginError: true,
       });
       expect(isAccountEmpty(toTest)).toBe(true);
     });
 
-    it('should detect a failure', () => {
+    it('should detect a failure on getAccount', () => {
       const error = { message: 'Something happened.' };
       const toTest = authentication(undefined, { type: getAccount.rejected.type, error });
 
@@ -150,44 +219,104 @@ describe('Authentication reducer tests', () => {
   });
 
   describe('Actions', () => {
-    let store;
+    let store: ReturnType<typeof configureStore<{ authentication: AuthenticationState }>>;
 
-    const resolvedObject = { value: 'whatever' };
-    const getState = vi.fn();
-    const dispatch = vi.fn();
-    const extra = {};
     beforeEach(() => {
       store = configureStore({
-        reducer: (state = [], action) => [...state, action],
+        reducer: { authentication },
+        middleware: getDefaultMiddleware => getDefaultMiddleware({ serializableCheck: false }),
       });
-      axios.get = vi.fn().mockResolvedValue(resolvedObject);
     });
 
-    it('dispatches GET_SESSION_PENDING and GET_SESSION_FULFILLED actions', async () => {
-      const result = await getAccount()(dispatch, getState, extra);
+    it('getSession returns unauthenticated immediately when no tokens are stored', async () => {
+      const getSpy = vi.spyOn(axios, 'get');
+      await store.dispatch(getSession());
 
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: getAccount.pending.type,
-          meta: expect.objectContaining({ requestStatus: 'pending' }),
-        }),
-      );
-      expect(getAccount.fulfilled.match(result)).toBe(true);
+      expect(getSpy).not.toHaveBeenCalled();
+      expect((store.getState() as any).authentication.isAuthenticated).toBe(false);
+      expect((store.getState() as any).authentication.sessionHasBeenFetched).toBe(true);
     });
 
-    it('dispatches LOGOUT actions', async () => {
-      await store.dispatch(logout());
-      expect(store.getState()).toEqual([expect.any(Object), expect.objectContaining(logoutSession())]);
+    it('getSession restores STORE_MANAGER from valid JWT without calling /api/account or /api/v1/me', async () => {
+      const jwt = makeJwt({
+        sub: 'manager@loyalty.local',
+        userId: 2,
+        role: 'STORE_MANAGER',
+        storeId: 1,
+        exp: Math.floor(Date.now() / 1000) + 1800,
+      });
+      Storage.local.set(AUTHENTICATION_TOKEN_KEY, jwt);
+      const getSpy = vi.spyOn(axios, 'get');
+
+      await store.dispatch(getSession());
+
+      expect(getSpy).not.toHaveBeenCalled();
+      expect((store.getState() as any).authentication.isAuthenticated).toBe(true);
+      expect((store.getState() as any).authentication.account).toMatchObject({
+        id: 2,
+        storeId: 1,
+        email: 'manager@loyalty.local',
+        role: 'STORE_MANAGER',
+        authorities: [Authority.STORE_MANAGER],
+      });
     });
 
-    it('calls api/auth/logout with refreshToken and clears tokens', async () => {
+    it('getSession refreshes expired JWT via /api/v1/auth/refresh and enriches CUSTOMER via /api/v1/me', async () => {
+      const expiredJwt = makeJwt({
+        sub: 'customer@loyalty.local',
+        userId: 4,
+        memberId: 1,
+        role: 'CUSTOMER',
+        exp: Math.floor(Date.now() / 1000) - 10,
+      });
+      const freshJwt = makeJwt({
+        sub: 'customer@loyalty.local',
+        userId: 4,
+        memberId: 1,
+        role: 'CUSTOMER',
+        exp: Math.floor(Date.now() / 1000) + 1800,
+      });
+      Storage.local.set(AUTHENTICATION_TOKEN_KEY, expiredJwt);
+      Storage.local.set(REFRESH_TOKEN_KEY, 'old-refresh');
+
+      const postSpy = vi.spyOn(axios, 'post').mockResolvedValue({
+        data: { accessToken: freshJwt, refreshToken: 'new-refresh', expiresIn: 1800, role: 'CUSTOMER' },
+      });
+      const getSpy = vi.spyOn(axios, 'get').mockResolvedValue({
+        data: {
+          id: 4,
+          memberId: 1,
+          name: 'Loyal Customer',
+          email: 'customer@loyalty.local',
+          qrCode: 'MEM-000001-QR-CODE',
+          tier: 'Silver',
+          memberSince: '2026-01-15T08:00:00Z',
+        },
+      });
+
+      await store.dispatch(getSession());
+
+      expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/refresh', { refreshToken: 'old-refresh' });
+      expect(getSpy).toHaveBeenCalledWith('/api/v1/me');
+      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBe(freshJwt);
+      expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBe('new-refresh');
+      expect((store.getState() as any).authentication.isAuthenticated).toBe(true);
+      expect((store.getState() as any).authentication.account).toMatchObject({
+        name: 'Loyal Customer',
+        tier: 'Silver',
+        qrCode: 'MEM-000001-QR-CODE',
+        authorities: [Authority.CUSTOMER],
+      });
+    });
+
+    it('calls /api/v1/auth/logout with refreshToken and clears tokens', async () => {
       Storage.local.set(REFRESH_TOKEN_KEY, 'test-refresh-token');
       Storage.local.set(AUTHENTICATION_TOKEN_KEY, 'test-access-token');
-      axios.post = vi.fn().mockResolvedValue({ status: 204 });
+      const postSpy = vi.spyOn(axios, 'post').mockResolvedValue({ status: 204 });
 
       await store.dispatch(logout());
 
-      expect(axios.post).toHaveBeenCalledWith('api/auth/logout', {
+      expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/logout', {
         refreshToken: 'test-refresh-token',
         allDevices: false,
       });
@@ -195,10 +324,10 @@ describe('Authentication reducer tests', () => {
       expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBeUndefined();
     });
 
-    it('clears tokens even if api/auth/logout fails', async () => {
+    it('clears tokens even if /api/v1/auth/logout fails', async () => {
       Storage.local.set(REFRESH_TOKEN_KEY, 'test-refresh-token');
       Storage.local.set(AUTHENTICATION_TOKEN_KEY, 'test-access-token');
-      axios.post = vi.fn().mockRejectedValue(new Error('Network error'));
+      vi.spyOn(axios, 'post').mockRejectedValue(new Error('Network error'));
 
       await store.dispatch(logout());
 
@@ -206,59 +335,71 @@ describe('Authentication reducer tests', () => {
       expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBeUndefined();
     });
 
-    it('dispatches CLEAR_AUTH actions', async () => {
-      await store.dispatch(clearAuthentication('message'));
-      expect(store.getState()).toEqual([expect.any(Object), expect.objectContaining(authError('message')), clearAuth()]);
-    });
-
-    it('dispatches LOGIN, GET_SESSION and SET_LOCALE success and request actions', async () => {
-      const loginResponse = { headers: { authorization: 'auth' } };
-      axios.post = vi.fn().mockResolvedValue(loginResponse);
-
-      const result = await authenticate({ username: 'test', password: 'test' })(dispatch, getState, extra);
-
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: authenticate.pending.type,
-          meta: expect.objectContaining({ requestStatus: 'pending' }),
-        }),
-      );
-      expect(authenticate.fulfilled.match(result)).toBe(true);
-    });
-  });
-  describe('clearAuthToken', () => {
-    let store;
-    const reducer = createReducer({ authentication: { account: { langKey: 'en' } } }, builder => {
-      builder.addDefaultCase(() => {});
-    });
-    beforeEach(() => {
-      store = configureStore({
-        reducer,
+    it('dispatches clearAuthentication actions', () => {
+      Storage.session.set(AUTHENTICATION_TOKEN_KEY, 'token');
+      store.dispatch(clearAuthentication('message') as any);
+      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      expect((store.getState() as any).authentication).toMatchObject({
+        isAuthenticated: false,
+        showModalLogin: true,
+        redirectMessage: 'message',
       });
     });
-    it('clears the session token on clearAuthToken', async () => {
-      const loginResponse = { headers: { authorization: 'Bearer TestToken' }, data: { refreshToken: 'TestRefreshToken' } };
-      axios.post = vi.fn().mockResolvedValue(loginResponse);
 
-      await store.dispatch(login('test', 'test'));
-      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBe('TestToken');
-      expect(Storage.session.get(REFRESH_TOKEN_KEY)).toBe('TestRefreshToken');
-      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
-      clearAuthToken();
-      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
-      expect(Storage.session.get(REFRESH_TOKEN_KEY)).toBeUndefined();
-      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
-      expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBeUndefined();
-    });
-    it('clears the local storage token on clearAuthToken', async () => {
-      const loginResponse = { headers: { authorization: 'Bearer TestToken' }, data: { refreshToken: 'TestRefreshToken' } };
-      axios.post = vi.fn().mockResolvedValue(loginResponse);
+    it('login posts to /api/v1/auth/login with email/password and stores tokens', async () => {
+      const jwt = makeJwt({ sub: 'admin@loyalty.local', userId: 1, role: 'ADMIN', exp: Math.floor(Date.now() / 1000) + 1800 });
+      const postSpy = vi.spyOn(axios, 'post').mockResolvedValue({
+        data: { accessToken: jwt, refreshToken: 'TestRefreshToken', expiresIn: 1800, role: 'ADMIN' },
+      });
 
-      await store.dispatch(login('user', 'user', true));
-      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
-      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBe('TestToken');
+      await store.dispatch(login('admin@loyalty.local', 'admin', true));
+
+      expect(postSpy).toHaveBeenCalledWith('/api/v1/auth/login', { email: 'admin@loyalty.local', password: 'admin' });
+      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBe(jwt);
       expect(Storage.local.get(REFRESH_TOKEN_KEY)).toBe('TestRefreshToken');
+      expect((store.getState() as any).authentication.isAuthenticated).toBe(true);
+      expect((store.getState() as any).authentication.account.authorities).toEqual([Authority.ADMIN]);
+    });
+
+    it('completeOtpLogin stores tokens and authenticates customer', () => {
+      store.dispatch(
+        completeOtpLogin({
+          accessToken: 'otp-access',
+          refreshToken: 'otp-refresh',
+          expiresIn: 1800,
+          user: {
+            id: 42,
+            memberId: 1234,
+            email: 'a@example.com',
+            name: 'Nguyen Van A',
+            role: Role.CUSTOMER,
+            qrCode: 'opaque-token-xyz',
+          },
+        }),
+      );
+
+      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBe('otp-access');
+      expect(Storage.session.get(REFRESH_TOKEN_KEY)).toBe('otp-refresh');
+      expect((store.getState() as any).authentication.isAuthenticated).toBe(true);
+      expect((store.getState() as any).authentication.account).toMatchObject({
+        id: 42,
+        memberId: 1234,
+        name: 'Nguyen Van A',
+        qrCode: 'opaque-token-xyz',
+        authorities: [Authority.CUSTOMER],
+      });
+    });
+  });
+
+  describe('clearAuthToken', () => {
+    it('clears session and local tokens', () => {
+      Storage.session.set(AUTHENTICATION_TOKEN_KEY, 'TestToken');
+      Storage.session.set(REFRESH_TOKEN_KEY, 'TestRefreshToken');
+      Storage.local.set(AUTHENTICATION_TOKEN_KEY, 'LocalToken');
+      Storage.local.set(REFRESH_TOKEN_KEY, 'LocalRefresh');
+
       clearAuthToken();
+
       expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
       expect(Storage.session.get(REFRESH_TOKEN_KEY)).toBeUndefined();
       expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
@@ -266,3 +407,5 @@ describe('Authentication reducer tests', () => {
     });
   });
 });
+
+type AuthenticationState = ReturnType<typeof authentication>;

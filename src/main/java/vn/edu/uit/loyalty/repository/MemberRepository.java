@@ -43,4 +43,26 @@ public interface MemberRepository extends JpaRepository<Member, Long>, JpaSpecif
     // TIER EVALUATION JOB: KEYSET PAGINATION (id > :afterId) SO FAILED MEMBERS DON'T BLOCK NEXT BATCH
     @Query("select m.id from Member m where m.id > :afterId order by m.id asc")
     List<Long> findIdsAfterId(@Param("afterId") Long afterId, Pageable pageable);
+
+    public interface TierMemberCountProjection {
+        Long getTierId();
+
+        String getTierName();
+
+        Integer getRankOrder();
+
+        Long getMemberCount();
+    }
+
+    @Query(
+        """
+        select t.id as tierId, t.name as tierName, t.rankOrder as rankOrder, count(m.id) as memberCount
+        from MembershipTier t
+        left join Member m on m.tier.id = t.id
+        where t.isActive = true or m.id is not null
+        group by t.id, t.name, t.rankOrder
+        order by t.rankOrder asc
+        """
+    )
+    List<TierMemberCountProjection> countMembersGroupedByTier();
 }

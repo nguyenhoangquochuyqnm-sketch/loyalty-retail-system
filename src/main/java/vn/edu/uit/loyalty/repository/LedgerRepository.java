@@ -93,4 +93,18 @@ public interface LedgerRepository extends JpaRepository<Ledger, Long>, JpaSpecif
     Optional<Long> findWalletIdById(@Param("id") Long id);
 
     boolean existsByReferenceLedgerIdAndEntryType(Long referenceLedgerId, vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType entryType);
+
+    @Query(
+        """
+        select l from Ledger l
+        where l.entryType in (
+            vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType.EARN,
+            vn.edu.uit.loyalty.domain.enumeration.LedgerEntryType.REDEEM
+        )
+          and l.createdAt >= :start
+          and l.createdAt < :end
+        order by l.createdAt asc, l.id asc
+        """
+    )
+    List<Ledger> findEarnAndRedeemForReport(@Param("start") Instant start, @Param("end") Instant end);
 }

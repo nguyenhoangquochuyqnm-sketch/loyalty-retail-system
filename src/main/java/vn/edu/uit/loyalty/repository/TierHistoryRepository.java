@@ -1,5 +1,6 @@
 package vn.edu.uit.loyalty.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -43,4 +44,15 @@ public interface TierHistoryRepository extends JpaRepository<TierHistory, Long>,
     Optional<TierHistory> findOneWithToOneRelationships(@Param("id") Long id);
 
     boolean existsByFromTierIdOrToTierId(Long fromTierId, Long toTierId);
+
+    @Query(
+        """
+        select count(distinct th.member.id)
+        from TierHistory th
+        where th.reason = vn.edu.uit.loyalty.domain.enumeration.TierChangeReason.UPGRADE
+          and th.changedAt >= :start
+          and th.changedAt < :end
+        """
+    )
+    long countDistinctUpgradedMembersBetween(@Param("start") Instant start, @Param("end") Instant end);
 }

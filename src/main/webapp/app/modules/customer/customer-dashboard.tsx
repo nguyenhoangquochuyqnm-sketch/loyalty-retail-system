@@ -204,9 +204,9 @@ export const CustomerDashboard = () => {
 
                   {tierData?.progress.nextTierName && nextThreshold ? (
                     <div className="mt-3">
-                      <div className="d-flex justify-content-between small mb-1">
+                      <div className="d-flex flex-wrap justify-content-between small mb-1 gap-2">
                         <span>
-                          Spending: <strong>{formatVnd(currentSpending)}</strong>
+                          Spending: <strong>{formatVnd(currentSpending)}</strong> ({progressPct}%)
                         </span>
                         <span>
                           Next tier: <strong>{tierData.progress.nextTierName}</strong> ({formatVnd(nextThreshold)})
@@ -215,7 +215,8 @@ export const CustomerDashboard = () => {
                       <ProgressBar
                         now={progressPct}
                         variant={tierData.downgradeWarning ? 'warning' : 'success'}
-                        label={`${progressPct}%`}
+                        aria-label={`Progress toward ${tierData.progress.nextTierName} tier`}
+                        style={{ height: '0.65rem' }}
                       />
                       <div className="text-muted small mt-1">
                         {remainingSpending > 0

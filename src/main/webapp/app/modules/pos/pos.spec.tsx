@@ -131,6 +131,56 @@ describe('Cashier POS Workspace', () => {
     expect(postSpy).toHaveBeenCalledWith('/api/v1/members/identify', { qrCode: 'MEM-000001-QR-CODE' });
   });
 
+  it('requests camera permission via getUserMedia without BarcodeDetector and allows retry', async () => {
+    vi.spyOn(axios, 'get').mockResolvedValue(mockProductsPage());
+    const stopTrackSpy = vi.fn();
+    const getUserMediaMock = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' }))
+      .mockResolvedValueOnce({
+        getTracks: () => [{ stop: stopTrackSpy }],
+      });
+
+    const originalMediaDevices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: getUserMediaMock },
+      configurable: true,
+    });
+
+    try {
+      const { container } = render(
+        <MemoryRouter>
+          <PosWorkspace />
+        </MemoryRouter>,
+      );
+
+      await waitFor(() => expect(screen.getByText('Signature Espresso')).toBeTruthy());
+
+      // Opening scanner modal immediately triggers browser camera permission prompt even without BarcodeDetector
+      fireEvent.click(container.querySelector('[data-cy="posOpenScannerBtn"]') as HTMLElement);
+      await waitFor(() => expect(getUserMediaMock).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(container.querySelector('[data-cy="qrScannerStatus"]')?.textContent).toMatch(/permission was denied/i));
+
+      // Clicking Request Camera retries getUserMedia and activates live camera stream
+      const retryBtn = container.querySelector('[data-cy="qrScannerRequestCameraBtn"]') as HTMLElement;
+      expect(retryBtn).toBeTruthy();
+      fireEvent.click(retryBtn);
+
+      await waitFor(() => expect(getUserMediaMock).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(container.querySelector('[data-cy="qrScannerStatus"]')?.textContent).toMatch(/Camera active/i));
+
+      // Closing modal stops active camera tracks
+      fireEvent.click(container.querySelector('[data-cy="qrScannerModal"] [aria-label="Close dialog"]') as HTMLElement);
+      await waitFor(() => expect(stopTrackSpy).toHaveBeenCalled());
+    } finally {
+      if (originalMediaDevices) {
+        Object.defineProperty(navigator, 'mediaDevices', originalMediaDevices);
+      } else {
+        Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true });
+      }
+    }
+  });
+
   it('adds items, adjusts quantities, and displays auto-removed voucher notice (UC 9)', async () => {
     sessionStorage.setItem('pos_active_session', JSON.stringify({ invoiceId: 500, member: identifiedMember }));
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import jsQR from 'jsqr';
 
 import ApiPagination from './api-pagination';
 import CopyButton from './copy-button';
@@ -10,12 +11,38 @@ import ResponsiveTable, { ResponsiveColumn } from './responsive-table';
 import TwoStepConfirmModal from './two-step-confirm-modal';
 
 describe('Shared UI components', () => {
-  it('renders QrCodeCard with SVG matrix and copyable token', () => {
-    render(<QrCodeCard value="MEM-000001-QR-CODE" title="Member QR" />);
+  it('renders QrCodeCard with a real scannable ISO/IEC 18004 SVG QR code and copyable token', () => {
+    const { container } = render(<QrCodeCard value="MEM-000001-QR-CODE" title="Member QR" />);
 
-    expect(screen.getByRole('img', { name: /MEM-000001-QR-CODE/i })).toBeTruthy();
+    const svg = screen.getByRole('img', { name: /MEM-000001-QR-CODE/i });
+    expect(svg).toBeTruthy();
     expect(screen.getByText('MEM-000001-QR-CODE')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Copy/i })).toBeTruthy();
+
+    // Verify rendered SVG modules decode back to exact member QR token using jsQR
+    const viewBoxParts = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number);
+    const totalUnits = viewBoxParts[2];
+    const quietZone = Math.abs(viewBoxParts[0]);
+    const pathD = container.querySelector('svg path')?.getAttribute('d') ?? '';
+
+    const scale = 4;
+    const pixelSize = totalUnits * scale;
+    const rgba = new Uint8ClampedArray(pixelSize * pixelSize * 4).fill(255);
+    for (const match of pathD.matchAll(/M(\d+),(\d+)h1v1h-1z/g)) {
+      const col = Number.parseInt(match[1], 10) + quietZone;
+      const row = Number.parseInt(match[2], 10) + quietZone;
+      for (let dy = 0; dy < scale; dy++) {
+        for (let dx = 0; dx < scale; dx++) {
+          const offset = ((row * scale + dy) * pixelSize + (col * scale + dx)) * 4;
+          rgba[offset] = 15;
+          rgba[offset + 1] = 23;
+          rgba[offset + 2] = 42;
+        }
+      }
+    }
+
+    const decoded = jsQR(rgba, pixelSize, pixelSize);
+    expect(decoded?.data).toBe('MEM-000001-QR-CODE');
   });
 
   it('renders CopyButton with separate status live region', async () => {

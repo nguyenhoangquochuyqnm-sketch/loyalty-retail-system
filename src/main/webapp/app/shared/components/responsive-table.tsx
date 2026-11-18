@@ -50,7 +50,7 @@ export function ResponsiveTable<T>({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="text-center text-muted py-4" style={{ '--col-label': '""' } as React.CSSProperties}>
+              <td colSpan={columns.length} className="loyalty-table__empty text-center text-muted py-4">
                 {emptyMessage}
               </td>
             </tr>

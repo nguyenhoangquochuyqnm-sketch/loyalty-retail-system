@@ -83,7 +83,7 @@
   }
 }
 
-@container (width < 600px) {
+@container (width < 460px) {
   .loyalty-table {
     display: block;
 
@@ -121,7 +121,7 @@
         border-bottom: 1px solid #cbd5e1;
       }
 
-      td {
+      td:not(.loyalty-table__empty) {
         display: flex;
         justify-content: space-between;
         align-items: baseline;
@@ -139,6 +139,11 @@
         &:last-child {
           border-bottom: 0;
         }
+      }
+
+      td.loyalty-table__empty {
+        text-align: center;
+        border-bottom: 0;
       }
     }
   }

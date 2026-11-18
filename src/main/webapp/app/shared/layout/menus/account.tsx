@@ -1,38 +1,65 @@
 import React from 'react';
-import { Translate, translate } from 'react-jhipster';
+import { NavLink as Link } from 'react-router';
 
-import MenuItem from 'app/shared/layout/menus/menu-item';
+import { faSignInAlt, faSignOutAlt, faUser, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
-import { NavDropdown } from './menu-components';
+import { Role } from 'app/shared/model/loyalty-api.model';
 
-const accountMenuItemsAuthenticated = () => (
-  <>
-    <MenuItem icon="wrench" to="/account/settings" data-cy="settings">
-      <Translate contentKey="global.menu.account.settings">Settings</Translate>
-    </MenuItem>
-    <MenuItem icon="lock" to="/account/password" data-cy="passwordItem">
-      <Translate contentKey="global.menu.account.password">Password</Translate>
-    </MenuItem>
-    <MenuItem icon="sign-out-alt" to="/logout" data-cy="logout">
-      <Translate contentKey="global.menu.account.logout">Sign out</Translate>
-    </MenuItem>
-  </>
-);
+import { NavSubmenu } from './menu-components';
 
-const accountMenuItems = () => (
-  <>
-    <MenuItem id="login-item" icon="sign-in-alt" to="/login" data-cy="login">
-      <Translate contentKey="global.menu.account.login">Sign in</Translate>
-    </MenuItem>
-    <MenuItem icon="user-plus" to="/account/register" data-cy="register">
-      <Translate contentKey="global.menu.account.register">Register</Translate>
-    </MenuItem>
-  </>
-);
+export interface AccountMenuProps {
+  isAuthenticated?: boolean;
+  userEmail?: string;
+  role?: Role | string;
+  isWide?: boolean;
+  onItemNavigate?: () => void;
+}
 
-export const AccountMenu = ({ isAuthenticated = false }) => (
-  <NavDropdown icon="user" name={translate('global.menu.account.main')} id="account-menu" data-cy="accountMenu">
-    {isAuthenticated && accountMenuItemsAuthenticated()}
-    {!isAuthenticated && accountMenuItems()}
-  </NavDropdown>
+export const AccountMenu = ({ isAuthenticated = false, userEmail, role, isWide = true, onItemNavigate }: AccountMenuProps) => (
+  <NavSubmenu
+    id="account-menu"
+    menuId="account-submenu"
+    icon={faUser}
+    label={isAuthenticated ? (userEmail ?? 'Account') : 'Account'}
+    isWide={isWide}
+    dataCy="accountMenu"
+  >
+    {isAuthenticated ? (
+      <>
+        {role && (
+          <li className="dropdown-header px-3 py-1 text-uppercase small fw-semibold text-muted" role="presentation">
+            Role: {role}
+          </li>
+        )}
+        <li>
+          <Link to="/logout" className="site-submenu-link" data-cy="logout" onClick={onItemNavigate}>
+            <FontAwesomeIcon icon={faSignOutAlt} aria-hidden="true" />
+            <span>Sign out</span>
+          </Link>
+        </li>
+        <li>
+          <Link to="/logout?allDevices=true" className="site-submenu-link" data-cy="logoutAllDevices" onClick={onItemNavigate}>
+            <FontAwesomeIcon icon={faSignOutAlt} aria-hidden="true" />
+            <span>Sign out all devices</span>
+          </Link>
+        </li>
+      </>
+    ) : (
+      <>
+        <li>
+          <Link id="login-item" to="/login" className="site-submenu-link" data-cy="login" onClick={onItemNavigate}>
+            <FontAwesomeIcon icon={faSignInAlt} aria-hidden="true" />
+            <span>Sign in</span>
+          </Link>
+        </li>
+        <li>
+          <Link to="/account/register" className="site-submenu-link" data-cy="register" onClick={onItemNavigate}>
+            <FontAwesomeIcon icon={faUserPlus} aria-hidden="true" />
+            <span>Register</span>
+          </Link>
+        </li>
+      </>
+    )}
+  </NavSubmenu>
 );

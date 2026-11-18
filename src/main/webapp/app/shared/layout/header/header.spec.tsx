@@ -6,107 +6,91 @@ import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
 import initStore from 'app/config/store';
+import { Authority } from 'app/shared/jhipster/constants';
 
-import Header from './header';
+import Header, { IHeaderProps } from './header';
 
 describe('Header', () => {
-  let mountedWrapper;
-  const devProps = {
+  const renderHeader = (props: IHeaderProps) => {
+    const store = initStore();
+    const { container } = render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <Header {...props} />
+        </MemoryRouter>
+      </Provider>,
+    );
+    return container.innerHTML;
+  };
+
+  const baseProps: IHeaderProps = {
     isAuthenticated: true,
     isAdmin: true,
+    authorities: [Authority.ADMIN],
+    userEmail: 'admin@loyalty.local',
+    role: 'ADMIN',
     currentLocale: 'en',
     ribbonEnv: 'dev',
     isInProduction: false,
     isOpenAPIEnabled: true,
   };
-  const prodProps = {
-    ...devProps,
-    ribbonEnv: 'prod',
-    isInProduction: true,
-    isOpenAPIEnabled: false,
-  };
-  const userProps = {
-    ...prodProps,
-    isAdmin: false,
-  };
-  const guestProps = {
-    ...prodProps,
-    isAdmin: false,
-    isAuthenticated: false,
-  };
-
-  const wrapper = (props = devProps) => {
-    if (!mountedWrapper) {
-      const store = initStore();
-      const { container } = render(
-        <Provider store={store}>
-          <MemoryRouter>
-            <Header {...props} />
-          </MemoryRouter>
-        </Provider>,
-      );
-      mountedWrapper = container.innerHTML;
-    }
-    return mountedWrapper;
-  };
 
   beforeEach(() => {
-    mountedWrapper = undefined;
+    // Keep clean DOM per test
   });
 
-  it('should render a Header component in dev profile with LoadingBar, Navbar, Nav and dev ribbon', () => {
-    const html = wrapper();
+  it('should render Admin menu and dev ribbon when authenticated as ADMIN in dev profile', () => {
+    const html = renderHeader(baseProps);
 
-    // Find Navbar component
     expect(html).toContain('navbar');
-    // Find AdminMenu component
     expect(html).toContain('admin-menu');
-    // Find EntitiesMenu component
-    expect(html).toContain('entity-menu');
-    // Find AccountMenu component
     expect(html).toContain('account-menu');
-    // Ribbon
     expect(html).toContain('ribbon');
+    expect(html).not.toContain('entity-menu');
   });
 
-  it('should render a Header component in prod profile with LoadingBar, Navbar, Nav', () => {
-    const html = wrapper(prodProps);
+  it('should omit dev ribbon in production profile', () => {
+    const html = renderHeader({
+      ...baseProps,
+      ribbonEnv: 'prod',
+      isInProduction: true,
+      isOpenAPIEnabled: false,
+    });
 
-    // Find Navbar component
-    expect(html).toContain('navbar');
-    // Find AdminMenu component
     expect(html).toContain('admin-menu');
-    // Find EntitiesMenu component
-    expect(html).toContain('entity-menu');
-    // Find AccountMenu component
-    expect(html).toContain('account-menu');
-    // No Ribbon
     expect(html).not.toContain('ribbon');
   });
 
-  it('should render a Header component in prod profile with logged-in User', () => {
-    const html = wrapper(userProps);
+  it('should render customer navigation links for CUSTOMER role', () => {
+    const html = renderHeader({
+      ...baseProps,
+      isAdmin: false,
+      authorities: [Authority.CUSTOMER],
+      userEmail: 'customer@loyalty.local',
+      role: 'CUSTOMER',
+      isInProduction: true,
+    });
 
-    // Find Navbar component
-    expect(html).toContain('navbar');
-    // Not find AdminMenu component
     expect(html).not.toContain('admin-menu');
-    // Find EntitiesMenu component
-    expect(html).toContain('entity-menu');
-    // Find AccountMenu component
-    expect(html).toContain('account-menu');
+    expect(html).toContain('/customer/rewards');
+    expect(html).toContain('/customer/vouchers');
+    expect(html).toContain('/customer/ledger');
+    expect(html).toContain('/customer/invoices');
   });
 
-  it('should render a Header component in prod profile with no logged-in User', () => {
-    const html = wrapper(guestProps);
+  it('should render guest Home and Account links when unauthenticated', () => {
+    const html = renderHeader({
+      ...baseProps,
+      isAuthenticated: false,
+      isAdmin: false,
+      authorities: [],
+      userEmail: undefined,
+      role: undefined,
+      isInProduction: true,
+    });
 
-    // Find Navbar component
-    expect(html).toContain('navbar');
-    // Not find AdminMenu component
     expect(html).not.toContain('admin-menu');
-    // Not find EntitiesMenu component
-    expect(html).not.toContain('entity-menu');
-    // Find AccountMenu component
-    expect(html).toContain('account-menu');
+    expect(html).toContain('/login');
+    expect(html).toContain('/account/register');
   });
 });

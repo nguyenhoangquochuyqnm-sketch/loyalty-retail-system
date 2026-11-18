@@ -1,17 +1,34 @@
 import React from 'react';
-import { DropdownItem } from 'react-bootstrap';
+
+import { faFlag } from '@fortawesome/free-solid-svg-icons';
 
 import { languages, locales } from 'app/config/translation';
 
-import { NavDropdown } from './menu-components';
+import { NavSubmenu } from './menu-components';
 
-export const LocaleMenu = ({ currentLocale, onClick }: { currentLocale: string; onClick: (locale: string) => void }) =>
+export const LocaleMenu = ({
+  currentLocale,
+  onClick,
+  isWide = true,
+}: {
+  currentLocale: string;
+  onClick: (locale: string) => void;
+  isWide?: boolean;
+}) =>
   Object.keys(languages).length > 1 && (
-    <NavDropdown icon="flag" name={currentLocale ? languages[currentLocale].name : undefined}>
+    <NavSubmenu
+      id="locale-menu"
+      menuId="locale-submenu"
+      icon={faFlag}
+      label={currentLocale ? languages[currentLocale].name : 'Language'}
+      isWide={isWide}
+    >
       {locales.map(locale => (
-        <DropdownItem key={locale} eventKey={locale} onClick={() => onClick(locale)}>
-          {languages[locale].name}
-        </DropdownItem>
+        <li key={locale}>
+          <button type="button" className="site-submenu-link border-0 bg-transparent w-100 text-start" onClick={() => onClick(locale)}>
+            {languages[locale].name}
+          </button>
+        </li>
       ))}
-    </NavDropdown>
+    </NavSubmenu>
   );

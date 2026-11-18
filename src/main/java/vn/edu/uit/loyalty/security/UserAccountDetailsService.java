@@ -19,6 +19,7 @@ import vn.edu.uit.loyalty.domain.enumeration.AccountStatus;
 import vn.edu.uit.loyalty.domain.enumeration.Role;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 /**
  * Authenticate a user from the database.
@@ -48,13 +49,13 @@ public class UserAccountDetailsService implements UserDetailsService {
     // from UserAccount
     private org.springframework.security.core.userdetails.User createSpringSecurityUserAccount(UserAccount userAccount) {
         if (userAccount.getStatus() != AccountStatus.ACTIVE) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User account " + userAccount.getName() + " is not active");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.ACCOUNT_LOCKED);
         }
         if (
             (userAccount.getRole() == Role.CASHIER || userAccount.getRole() == Role.STORE_MANAGER) &&
             (userAccount.getStore() == null || userAccount.getStore().getStatus() != StoreStatus.ACTIVE)
         ) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Store is not active");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.STORE_INACTIVE);
         }
         return UserAccountDetails.fromUserAccount(userAccount);
     }

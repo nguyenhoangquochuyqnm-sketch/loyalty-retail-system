@@ -3,7 +3,6 @@ package vn.edu.uit.loyalty.service;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +25,7 @@ import vn.edu.uit.loyalty.repository.OtpVerificationRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.repository.WalletRepository;
 import vn.edu.uit.loyalty.service.dto.request.VerifyOtpRequestDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @Service
 @Transactional
@@ -63,41 +63,49 @@ public class OtpVerificationService {
     }
 
     public void createOtpVerification(String email, String name, String password) {
+        String normalizedEmail = email.trim().toLowerCase();
         String otpCode = generateOtp();
-        LOG.info("=== [DEV] OTP Code for {}: {} ===", email, otpCode);
+        LOG.info("=== [DEV] OTP Code for {}: {} ===", normalizedEmail, otpCode);
         String otpHash = passwordEncoder.encode(otpCode);
+        String passwordHash = passwordEncoder.encode(password);
+        Instant expiresAt = Instant.now().plus(5, ChronoUnit.MINUTES);
 
-        Optional<OtpVerification> otpVerificationOptional = this.otpVerificationRepository.findByEmailIgnoreCase(email);
+        OtpVerification otpVerification = this.otpVerificationRepository
+            .findByEmailIgnoreCase(normalizedEmail)
+            .orElseGet(OtpVerification::new);
+        otpVerification.setEmail(normalizedEmail);
+        otpVerification.setName(name);
+        otpVerification.setPasswordHash(passwordHash);
+        otpVerification.setOtpHash(otpHash);
+        otpVerification.setAttempts(0);
+        otpVerification.setExpiresAt(expiresAt);
+        otpVerification.setConsumedAt(null);
+        this.otpVerificationRepository.save(otpVerification);
 
-        if (otpVerificationOptional.isPresent()) {
-            OtpVerification otpVerification = otpVerificationOptional.orElseThrow();
-            if (name != null) {
-                otpVerification.setName(name);
-            }
-            if (password != null) {
-                otpVerification.setPasswordHash(passwordEncoder.encode(password));
-            }
-            otpVerification.setOtpHash(otpHash);
-            otpVerification.setAttempts(0);
-            otpVerification.setExpiresAt(Instant.now().plus(5, ChronoUnit.MINUTES));
-            this.otpVerificationRepository.save(otpVerification);
+        LOG.info("Saved OTP verification for email: {}", normalizedEmail);
+        mailService.sendOtpEmail(normalizedEmail, name, otpCode);
+    }
 
-            LOG.info("Updated OTP verification for email: {}", email);
-        } else {
-            OtpVerification otpVerification = OtpVerification.builder()
-                .email(email)
-                .name(name)
-                .passwordHash(passwordEncoder.encode(password))
-                .otpHash(otpHash)
-                .attempts(0)
-                .expiresAt(Instant.now().plus(5, ChronoUnit.MINUTES))
-                .build();
-            this.otpVerificationRepository.save(otpVerification);
+    public void resendOtp(String email) {
+        String normalizedEmail = email.trim().toLowerCase();
+        OtpVerification otpVerification = this.otpVerificationRepository
+            .findByEmailIgnoreCase(normalizedEmail)
+            .filter(o -> o.getConsumedAt() == null)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, ErrorConstants.NO_PENDING_REGISTRATION));
 
-            LOG.info("Created OTP verification for email: {}", email);
+        Instant now = Instant.now();
+        if (otpVerification.getExpiresAt().isAfter(now.plus(4, ChronoUnit.MINUTES))) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, ErrorConstants.TOO_MANY_REQUESTS);
         }
 
-        mailService.sendOtpEmail(email, name, otpCode);
+        String otpCode = generateOtp();
+        LOG.info("=== [DEV] Resend OTP Code for {}: {} ===", normalizedEmail, otpCode);
+        otpVerification.setOtpHash(passwordEncoder.encode(otpCode));
+        otpVerification.setAttempts(0);
+        otpVerification.setExpiresAt(now.plus(5, ChronoUnit.MINUTES));
+        this.otpVerificationRepository.save(otpVerification);
+
+        mailService.sendOtpEmail(otpVerification.getEmail(), otpVerification.getName(), otpCode);
     }
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
@@ -106,21 +114,26 @@ public class OtpVerificationService {
 
         OtpVerification otpVerification = this.otpVerificationRepository
             .findByEmailIgnoreCase(email)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_OTP"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_OTP));
 
         if (otpVerification.getConsumedAt() != null || otpVerification.getExpiresAt().isBefore(Instant.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_OTP");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_OTP);
         }
 
         if (otpVerification.getAttempts() >= 5) {
             this.otpVerificationRepository.delete(otpVerification);
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ATTEMPTS");
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, ErrorConstants.OTP_ATTEMPTS_EXCEEDED);
         }
 
         if (!passwordEncoder.matches(verifyOtpRequestDTO.getOtp(), otpVerification.getOtpHash())) {
-            otpVerification.setAttempts(otpVerification.getAttempts() + 1);
+            int attempts = otpVerification.getAttempts() + 1;
+            if (attempts >= 5) {
+                this.otpVerificationRepository.delete(otpVerification);
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, ErrorConstants.OTP_ATTEMPTS_EXCEEDED);
+            }
+            otpVerification.setAttempts(attempts);
             this.otpVerificationRepository.save(otpVerification);
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_OTP");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.INVALID_OTP);
         }
 
         otpVerification.setConsumedAt(Instant.now());

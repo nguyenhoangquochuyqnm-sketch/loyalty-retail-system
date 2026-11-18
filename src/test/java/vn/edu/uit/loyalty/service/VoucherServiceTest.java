@@ -139,6 +139,7 @@ class VoucherServiceTest {
         when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
         when(voucherRepository.findByCode(code)).thenReturn(Optional.of(voucher));
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(Optional.empty());
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(Optional.empty());
         when(voucherRepository.atomicLockUpdate(eq(10L), eq(invoiceId), eq(memberId), any(Instant.class), any(Instant.class))).thenReturn(
             1
@@ -175,8 +176,9 @@ class VoucherServiceTest {
         when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
         when(voucherRepository.findByCode(code)).thenReturn(Optional.of(voucher));
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(Optional.empty());
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(
-            Optional.of(new SystemConfig().configValue("20"))
+            Optional.of(SystemConfig.builder().configValue("20").build())
         );
         when(voucherRepository.atomicLockUpdate(eq(10L), eq(invoiceId), eq(memberId), any(Instant.class), any(Instant.class))).thenReturn(
             1
@@ -519,6 +521,7 @@ class VoucherServiceTest {
         when(invoiceRepository.findForUpdateById(invoiceId)).thenReturn(Optional.of(invoice));
         when(voucherRepository.findByCode(code)).thenReturn(Optional.of(voucher));
         when(voucherRepository.findByInvoiceIdAndStatus(invoiceId, VoucherStatus.PENDING_USE)).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(Optional.empty());
         when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(Optional.empty());
         when(voucherRepository.atomicLockUpdate(eq(10L), eq(invoiceId), eq(memberId), any(Instant.class), any(Instant.class))).thenReturn(
             0
@@ -1103,5 +1106,36 @@ class VoucherServiceTest {
             });
 
         verifyNoInteractions(voucherRepository);
+    }
+
+    @Test
+    void getVoucherLockTtlMinutes_canonicalKey_success() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(
+            Optional.of(SystemConfig.builder().configValue("25").build())
+        );
+
+        int ttl = voucherService.getVoucherLockTtlMinutes();
+        assertThat(ttl).isEqualTo(25);
+    }
+
+    @Test
+    void getVoucherLockTtlMinutes_fallbackToUnderscoreKey() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(Optional.empty());
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher_lock_ttl_minutes")).thenReturn(
+            Optional.of(SystemConfig.builder().configValue("30").build())
+        );
+
+        int ttl = voucherService.getVoucherLockTtlMinutes();
+        assertThat(ttl).isEqualTo(30);
+    }
+
+    @Test
+    void getVoucherLockTtlMinutes_invalidConfigValue_usesDefault() {
+        when(systemConfigRepository.findByConfigKeyIgnoreCase("voucher.lockTtlMinutes")).thenReturn(
+            Optional.of(SystemConfig.builder().configValue("invalid").build())
+        );
+
+        int ttl = voucherService.getVoucherLockTtlMinutes();
+        assertThat(ttl).isEqualTo(15);
     }
 }

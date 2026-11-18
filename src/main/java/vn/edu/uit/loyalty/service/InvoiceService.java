@@ -536,15 +536,16 @@ public class InvoiceService {
         return prefix + "%03d".formatted(count + 1);
     }
 
-    private int getPointExpiryMonths() {
+    int getPointExpiryMonths() {
         return this.systemConfigRepository
-            .findByConfigKeyIgnoreCase("point_expiry_months")
+            .findByConfigKeyIgnoreCase("points.expiryMonths")
+            .or(() -> this.systemConfigRepository.findByConfigKeyIgnoreCase("point_expiry_months"))
             .map(config -> {
                 try {
                     return Integer.parseInt(config.getConfigValue());
                 } catch (NumberFormatException e) {
                     LOG.warn(
-                        "Invalid point_expiry_months config value: '{}', using default {}",
+                        "Invalid points.expiryMonths config value: '{}', using default {}",
                         config.getConfigValue(),
                         DEFAULT_POINT_EXPIRY_MONTHS
                     );

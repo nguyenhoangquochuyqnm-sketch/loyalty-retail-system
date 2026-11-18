@@ -1,56 +1,95 @@
 package vn.edu.uit.loyalty.service;
 
+import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
-import vn.edu.uit.loyalty.service.dto.SystemConfigDTO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import vn.edu.uit.loyalty.domain.AuditLog;
+import vn.edu.uit.loyalty.domain.SystemConfig;
+import vn.edu.uit.loyalty.domain.UserAccount;
+import vn.edu.uit.loyalty.repository.AuditLogRepository;
+import vn.edu.uit.loyalty.repository.SystemConfigRepository;
+import vn.edu.uit.loyalty.repository.UserAccountRepository;
+import vn.edu.uit.loyalty.security.SecurityActorUtils;
+import vn.edu.uit.loyalty.service.dto.request.UpdateSystemConfigRequestDTO;
+import vn.edu.uit.loyalty.service.dto.response.DataResponseDTO;
+import vn.edu.uit.loyalty.service.dto.response.SystemConfigItemResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
+import vn.edu.uit.loyalty.web.rest.errors.ResourceNotFoundException;
 
-/**
- * Service Interface for managing {@link vn.edu.uit.loyalty.domain.SystemConfig}.
- */
-public interface SystemConfigService {
-    /**
-     * Save a systemConfig.
-     *
-     * @param systemConfigDTO the entity to save.
-     * @return the persisted entity.
-     */
-    SystemConfigDTO save(SystemConfigDTO systemConfigDTO);
+@Service
+@Transactional
+public class SystemConfigService {
 
-    /**
-     * Updates a systemConfig.
-     *
-     * @param systemConfigDTO the entity to update.
-     * @return the persisted entity.
-     */
-    SystemConfigDTO update(SystemConfigDTO systemConfigDTO);
+    private static final Logger LOG = LoggerFactory.getLogger(SystemConfigService.class);
 
-    /**
-     * Partially updates a systemConfig.
-     *
-     * @param systemConfigDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<SystemConfigDTO> partialUpdate(SystemConfigDTO systemConfigDTO);
+    @Autowired
+    private SystemConfigRepository systemConfigRepository;
 
-    /**
-     * Get all the systemConfigs with eager load of many-to-many relationships.
-     *
-     * @return the list of entities.
-     */
-    List<SystemConfigDTO> findAllWithEagerRelationships();
+    @Autowired
+    private UserAccountRepository userAccountRepository;
 
-    /**
-     * Get the "id" systemConfig.
-     *
-     * @param id the id of the entity.
-     * @return the entity.
-     */
-    Optional<SystemConfigDTO> findOne(Long id);
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
-    /**
-     * Delete the "id" systemConfig.
-     *
-     * @param id the id of the entity.
-     */
-    void delete(Long id);
+    @Transactional(readOnly = true)
+    public DataResponseDTO<SystemConfigItemResponseDTO> getAllConfigs() {
+        LOG.debug("Request to get all SystemConfigs");
+        List<SystemConfigItemResponseDTO> items = systemConfigRepository
+            .findAllByOrderByIdAsc()
+            .stream()
+            .map(SystemConfigItemResponseDTO::fromEntity)
+            .toList();
+        return DataResponseDTO.of(items);
+    }
+
+    public SystemConfigItemResponseDTO updateConfig(String key, UpdateSystemConfigRequestDTO request) {
+        LOG.debug("Request to update SystemConfig : {}", key);
+
+        SystemConfig config = systemConfigRepository
+            .findByConfigKeyIgnoreCase(key.trim())
+            .orElseThrow(() -> new ResourceNotFoundException("SystemConfig", "key", key));
+
+        String normalizedValue = validateAndNormalizeSysConfigValue(request.value());
+        String previousValue = config.getConfigValue();
+        Instant now = Instant.now();
+        UserAccount actor = SecurityActorUtils.resolveCurrentActor(userAccountRepository);
+
+        config.setConfigValue(normalizedValue);
+        config.setUpdatedAt(now);
+        config.setUpdatedBy(actor);
+        SystemConfig saved = systemConfigRepository.saveAndFlush(config);
+
+        auditLogRepository.save(
+            AuditLog.builder()
+                .action("SYSTEM_CONFIG_UPDATED")
+                .entityType("SYSTEM_CONFIG")
+                .entityId(saved.getId())
+                .oldValue(previousValue)
+                .newValue(saved.getConfigValue())
+                .createdAt(now)
+                .actor(actor)
+                .build()
+        );
+
+        return SystemConfigItemResponseDTO.fromEntity(saved);
+    }
+
+    private static String validateAndNormalizeSysConfigValue(String rawValue) {
+        final int parsed;
+        try {
+            parsed = Integer.parseInt(rawValue.trim());
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+        }
+        if (parsed <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ErrorConstants.VALIDATION_ERROR);
+        }
+        return String.valueOf(parsed);
+    }
 }

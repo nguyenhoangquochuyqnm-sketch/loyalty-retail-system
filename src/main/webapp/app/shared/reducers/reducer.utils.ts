@@ -9,6 +9,8 @@ import {
 } from '@reduxjs/toolkit';
 import { AxiosError, isAxiosError } from 'axios';
 
+import { ErrorDetailItem, StandardErrorResponse } from 'app/shared/model/loyalty-api.model';
+
 /**
  * Model for redux actions with pagination
  */
@@ -66,9 +68,45 @@ export const serializeAxiosError = (value: any): AxiosError | SerializedError =>
   return { message: String(value) };
 };
 
+export interface ParsedBackendError {
+  status?: number;
+  code?: string;
+  message: string;
+  details: ErrorDetailItem[];
+  isNetworkOrServerError: boolean;
+}
+
 export const extractBackendErrorMessage = (error: unknown, fallback = 'Request failed'): string => {
   const axiosError = error as AxiosError<{ error?: { message?: string }; message?: string }> | undefined;
   return axiosError?.response?.data?.error?.message ?? axiosError?.response?.data?.message ?? axiosError?.message ?? fallback;
+};
+
+export const parseBackendError = (error: unknown, fallback = 'Request failed'): ParsedBackendError => {
+  if (isAxiosError<StandardErrorResponse & { message?: string }>(error)) {
+    const status = error.response?.status;
+    const errorBody = error.response?.data?.error;
+    const details = Array.isArray(errorBody?.details) ? errorBody.details : [];
+    const message = errorBody?.message ?? error.response?.data?.message ?? error.message ?? fallback;
+    return {
+      status,
+      code: errorBody?.code,
+      message,
+      details,
+      isNetworkOrServerError: !error.response || (typeof status === 'number' && status >= 500),
+    };
+  }
+  if (error instanceof Error) {
+    return {
+      message: error.message || fallback,
+      details: [],
+      isNetworkOrServerError: false,
+    };
+  }
+  return {
+    message: fallback,
+    details: [],
+    isNetworkOrServerError: false,
+  };
 };
 
 export interface EntityState<T> {

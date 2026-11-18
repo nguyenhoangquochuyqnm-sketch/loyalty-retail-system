@@ -1,99 +1,117 @@
 import './home.scss';
 
 import React from 'react';
-import { Alert, Col, Row } from 'react-bootstrap';
-import { Translate } from 'react-jhipster';
-import { Link } from 'react-router';
+import { Card, Col, Row } from 'react-bootstrap';
+import { Link, Navigate } from 'react-router';
+
+import { faAward, faCashRegister, faChartLine, faGift, faSignInAlt, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useAppSelector } from 'app/config/store';
+import { getRoleHomePath } from 'app/shared/auth/role-home';
 
 export const Home = () => {
+  const isAuthenticated = useAppSelector(state => state.authentication.isAuthenticated);
   const account = useAppSelector(state => state.authentication.account);
 
+  if (isAuthenticated) {
+    const roleHome = getRoleHomePath(account.authorities);
+    if (roleHome !== '/') {
+      return <Navigate to={roleHome} replace />;
+    }
+  }
+
   return (
-    <Row>
-      <Col md="3" className="pad">
-        <span className="hipster rounded" />
-      </Col>
-      <Col md="9">
-        <h1 className="display-4">
-          <Translate contentKey="home.title">Welcome, Java Hipster!</Translate>
-        </h1>
-        <p className="lead">
-          <Translate contentKey="home.subtitle">This is your homepage</Translate>
-        </p>
-        {account?.login ? (
-          <div>
-            <Alert variant="success">
-              <Translate contentKey="home.logged.message" interpolate={{ username: account.login }}>
-                You are logged in as user {account.login}.
-              </Translate>
-            </Alert>
-          </div>
-        ) : (
-          <div>
-            <Alert variant="warning">
-              <Translate contentKey="global.messages.info.authenticated.prefix">If you want to </Translate>
+    <div className="py-3" data-cy="landingPage">
+      <Card className="border-0 bg-light shadow-sm mb-4">
+        <Card.Body className="p-4 p-md-5">
+          <Row className="align-items-center g-4">
+            <Col lg={7}>
+              <span className="badge bg-primary mb-2">Retail Loyalty &amp; Reward Points Platform</span>
+              <h1 className="display-5 fw-bold mb-3">Earn Points, Unlock Tiers, and Redeem Instant Vouchers</h1>
+              <p className="lead text-muted mb-4">
+                Manage your personal QR membership pass, track your FIFO point ledger, redeem rewards, and streamline in-store POS checkout
+                across every branch.
+              </p>
+              <div className="d-flex flex-wrap gap-2">
+                <Link to="/login" className="btn btn-primary btn-lg" data-cy="homeSignInBtn">
+                  <FontAwesomeIcon icon={faSignInAlt} className="me-2" aria-hidden="true" />
+                  Sign In
+                </Link>
+                <Link to="/account/register" className="btn btn-outline-primary btn-lg" data-cy="homeRegisterBtn">
+                  <FontAwesomeIcon icon={faUserPlus} className="me-2" aria-hidden="true" />
+                  Create Customer Account
+                </Link>
+              </div>
+            </Col>
+            <Col lg={5}>
+              <Card className="border shadow-sm bg-white">
+                <Card.Body className="p-3">
+                  <h2 className="h6 text-uppercase text-muted fw-bold mb-3">Portal Roles</h2>
+                  <ul className="list-unstyled mb-0 d-flex flex-column gap-2 small">
+                    <li>
+                      <strong>Customer:</strong> Self-service QR pass, wallet balance, tier progress, vouchers &amp; receipts
+                    </li>
+                    <li>
+                      <strong>Cashier:</strong> Fast POS invoicing, QR scanning, voucher locks &amp; point accrual
+                    </li>
+                    <li>
+                      <strong>Store Manager:</strong> Branch cashier management &amp; store revenue analytics
+                    </li>
+                    <li>
+                      <strong>Admin:</strong> Stores, managers, product catalog, earning rules, tiers, reports &amp; audit logs
+                    </li>
+                  </ul>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
-              <Link to="/login" className="alert-link">
-                <Translate contentKey="global.messages.info.authenticated.link"> sign in</Translate>
-              </Link>
-              <Translate contentKey="global.messages.info.authenticated.suffix">
-                , you can try the default accounts:
-                <br />- Administrator (login=&quot;admin&quot; and password=&quot;admin&quot;)
-                <br />- User (login=&quot;user&quot; and password=&quot;user&quot;).
-              </Translate>
-            </Alert>
-
-            <Alert variant="warning">
-              <Translate contentKey="global.messages.info.register.noaccount">You do not have an account yet?</Translate>&nbsp;
-              <Link to="/account/register" className="alert-link">
-                <Translate contentKey="global.messages.info.register.link">Register a new account</Translate>
-              </Link>
-            </Alert>
-          </div>
-        )}
-        <p>
-          <Translate contentKey="home.question">If you have any questions on JHipster:</Translate>
-        </p>
-
-        <ul>
-          <li>
-            <a href="https://www.jhipster.tech/" target="_blank" rel="noopener noreferrer">
-              <Translate contentKey="home.link.homepage">JHipster homepage</Translate>
-            </a>
-          </li>
-          <li>
-            <a href="https://stackoverflow.com/tags/jhipster/info" target="_blank" rel="noopener noreferrer">
-              <Translate contentKey="home.link.stackoverflow">JHipster on Stack Overflow</Translate>
-            </a>
-          </li>
-          <li>
-            <a href="https://github.com/jhipster/generator-jhipster/issues?state=open" target="_blank" rel="noopener noreferrer">
-              <Translate contentKey="home.link.bugtracker">JHipster bug tracker</Translate>
-            </a>
-          </li>
-          <li>
-            <a href="https://gitter.im/jhipster/generator-jhipster" target="_blank" rel="noopener noreferrer">
-              <Translate contentKey="home.link.chat">JHipster public chat room</Translate>
-            </a>
-          </li>
-          <li>
-            <a href="https://twitter.com/jhipster" target="_blank" rel="noopener noreferrer">
-              <Translate contentKey="home.link.follow">follow @jhipster on Twitter</Translate>
-            </a>
-          </li>
-        </ul>
-
-        <p>
-          <Translate contentKey="home.like">If you like JHipster, do not forget to give us a star on</Translate>{' '}
-          <a href="https://github.com/jhipster/generator-jhipster" target="_blank" rel="noopener noreferrer">
-            GitHub
-          </a>
-          !
-        </p>
-      </Col>
-    </Row>
+      <Row className="g-3">
+        <Col sm={6} lg={3}>
+          <Card className="h-100 shadow-sm">
+            <Card.Body>
+              <FontAwesomeIcon icon={faGift} size="lg" className="text-primary mb-2" aria-hidden="true" />
+              <h3 className="h6 fw-bold">Instant Voucher Redemption</h3>
+              <p className="text-muted small mb-0">Exchange points for fixed or percentage vouchers backed by idempotent checkout locks.</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col sm={6} lg={3}>
+          <Card className="h-100 shadow-sm">
+            <Card.Body>
+              <FontAwesomeIcon icon={faAward} size="lg" className="text-warning mb-2" aria-hidden="true" />
+              <h3 className="h6 fw-bold">Multi-Tier Progression</h3>
+              <p className="text-muted small mb-0">Advance through Silver, Gold, and Diamond tiers for higher earning multipliers.</p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col sm={6} lg={3}>
+          <Card className="h-100 shadow-sm">
+            <Card.Body>
+              <FontAwesomeIcon icon={faCashRegister} size="lg" className="text-success mb-2" aria-hidden="true" />
+              <h3 className="h6 fw-bold">Real-Time Store POS</h3>
+              <p className="text-muted small mb-0">
+                Identify customers by QR pass and confirm itemized invoices with automated point grants.
+              </p>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col sm={6} lg={3}>
+          <Card className="h-100 shadow-sm">
+            <Card.Body>
+              <FontAwesomeIcon icon={faChartLine} size="lg" className="text-info mb-2" aria-hidden="true" />
+              <h3 className="h6 fw-bold">Audit-Ready Reporting</h3>
+              <p className="text-muted small mb-0">
+                Full FIFO point ledger transparency, store revenue charts, and immutable audit trails.
+              </p>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </div>
   );
 };
 

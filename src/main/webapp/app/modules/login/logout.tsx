@@ -1,4 +1,5 @@
 import React, { useLayoutEffect } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
 import { logout } from 'app/shared/reducers/authentication';
@@ -6,10 +7,12 @@ import { logout } from 'app/shared/reducers/authentication';
 export const Logout = () => {
   const authentication = useAppSelector(state => state.authentication);
   const dispatch = useAppDispatch();
+  const [searchParams] = useSearchParams();
+  const allDevices = searchParams.get('allDevices') === 'true';
 
   useLayoutEffect(() => {
-    dispatch(logout());
-  }, [dispatch]);
+    dispatch(logout(allDevices));
+  }, [dispatch, allDevices]);
 
   useLayoutEffect(() => {
     if (authentication.logoutUrl) {

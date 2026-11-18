@@ -8,11 +8,11 @@ import lombok.Setter;
 @Setter
 public class VerifyOtpRequestDTO {
 
-    @NotNull
+    @NotBlank
     @Email
     private String email;
 
-    @NotNull
+    @NotBlank
     private String otp;
 
     public VerifyOtpRequestDTO() {

@@ -8,14 +8,15 @@ import lombok.Setter;
 @Setter
 public class RegisterRequestDTO {
 
-    @NotNull
+    @NotBlank
     @Email
     private String email;
 
-    @NotNull
+    @NotBlank
+    @Size(min = 2, max = 100)
     private String name;
 
-    @NotNull
-    @Size(min = 4, max = 100)
+    @NotBlank
+    @Size(min = 8, max = 100)
     private String password;
 }

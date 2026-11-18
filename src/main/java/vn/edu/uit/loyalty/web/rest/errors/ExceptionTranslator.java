@@ -22,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -74,6 +75,9 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     public ResponseEntity<Object> handleAnyException(Throwable ex, NativeWebRequest request) {
         LOG.debug("Converting Exception to Standard Error Response:", ex);
+        if (ex instanceof InternalAuthenticationServiceException && ex.getCause() instanceof ResponseStatusException rse) {
+            ex = rse;
+        }
 
         HttpStatus status = this.resolveHttpStatus(ex);
         StandardErrorResponse body = this.buildErrorResponse(ex, request, status);
@@ -123,7 +127,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     private String resolveErrorCode(Throwable ex, HttpStatus status) {
         // Domain-specific service-layer exceptions
         if (ex instanceof vn.edu.uit.loyalty.service.UsernameAlreadyUsedException) return ErrorConstants.LOGIN_ALREADY_USED;
-        if (ex instanceof vn.edu.uit.loyalty.service.EmailAlreadyUsedException) return ErrorConstants.EMAIL_ALREADY_USED;
+        if (ex instanceof vn.edu.uit.loyalty.service.EmailAlreadyUsedException) return ErrorConstants.EMAIL_EXISTS;
         if (ex instanceof vn.edu.uit.loyalty.service.InvalidPasswordException) return ErrorConstants.INVALID_PASSWORD;
 
         // Resource Not Found
@@ -138,12 +142,12 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
             ex instanceof ConstraintViolationException ||
             ex instanceof HttpMessageConversionException
         ) return ErrorConstants.VALIDATION_ERROR;
-        if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ErrorConstants.INVALID_TOKEN;
+        if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return ErrorConstants.INVALID_REFRESH_TOKEN;
 
         // Security
         if (ex instanceof UserNotActivatedException) return ErrorConstants.ACCOUNT_UNVERIFIED;
         if (ex instanceof AccessDeniedException) return ErrorConstants.ACCESS_DENIED;
-        if (ex instanceof BadCredentialsException) return ErrorConstants.BAD_CREDENTIALS;
+        if (ex instanceof BadCredentialsException) return ErrorConstants.INVALID_CREDENTIALS;
 
         // Concurrency
         if (ex instanceof ConcurrencyFailureException || ex.getCause() instanceof ConcurrencyFailureException) {
@@ -167,7 +171,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     private String resolveMessage(Throwable ex) {
         // Domain-specific exceptions with fixed messages
         if (ex instanceof vn.edu.uit.loyalty.service.UsernameAlreadyUsedException) return "Login name already used!";
-        if (ex instanceof vn.edu.uit.loyalty.service.EmailAlreadyUsedException) return "Email is already in use!";
+        if (ex instanceof vn.edu.uit.loyalty.service.EmailAlreadyUsedException) return "Email already registered";
         if (ex instanceof vn.edu.uit.loyalty.service.InvalidPasswordException) return "Incorrect password";
         // Resource Not Found
         if (ex instanceof ResourceNotFoundException) return ex.getMessage() != null ? ex.getMessage() : "Resource does not exist";
@@ -179,7 +183,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         // Security
         if (ex instanceof UserNotActivatedException) return ex.getMessage() != null ? ex.getMessage() : "User account is not activated";
         if (ex instanceof AccessDeniedException) return "Access is denied";
-        if (ex instanceof BadCredentialsException) return "Bad credentials";
+        if (ex instanceof BadCredentialsException) return "Invalid email or password";
 
         // Concurrency
         if (ex instanceof ConcurrencyFailureException) return "Concurrency failure";
@@ -235,6 +239,11 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
                 case ErrorConstants.INVALID_REPORT_TYPE -> "Invalid report type";
                 case ErrorConstants.REPORT_NOT_ALLOWED -> "Current role is not allowed to view this report type";
                 case ErrorConstants.SCOPE_VIOLATION -> "Cannot access report data outside your assigned store scope";
+                case ErrorConstants.INVALID_OTP -> "OTP does not match, or has expired or been consumed";
+                case ErrorConstants.OTP_ATTEMPTS_EXCEEDED -> "Maximum OTP verification attempts exceeded";
+                case ErrorConstants.NO_PENDING_REGISTRATION -> "No pending registration for this email";
+                case ErrorConstants.TOKEN_OWNER_MISMATCH -> "Refresh token and access token belong to different users";
+                case ErrorConstants.TOO_MANY_REQUESTS -> "Too many requests. Please try again later";
                 default -> rse.getReason();
             };
         }
@@ -313,6 +322,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
         if (ex instanceof vn.edu.uit.loyalty.service.InvalidTokenException) return HttpStatus.UNAUTHORIZED;
         if (ex instanceof ConstraintViolationException || ex instanceof HttpMessageConversionException) return HttpStatus.BAD_REQUEST;
         if (ex instanceof ResourceNotFoundException) return HttpStatus.NOT_FOUND;
+        if (ex instanceof vn.edu.uit.loyalty.service.EmailAlreadyUsedException) return HttpStatus.CONFLICT;
 
         // Check @ResponseStatus annotation on the exception class
         return Optional.ofNullable(resolveResponseStatus(ex)).map(ResponseStatus::value).orElse(HttpStatus.INTERNAL_SERVER_ERROR);

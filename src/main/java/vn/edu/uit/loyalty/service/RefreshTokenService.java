@@ -21,13 +21,14 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.AuditLog;
 import vn.edu.uit.loyalty.domain.RefreshToken;
 import vn.edu.uit.loyalty.domain.UserAccount;
+import vn.edu.uit.loyalty.domain.enumeration.Role;
 import vn.edu.uit.loyalty.domain.enumeration.StoreStatus;
 import vn.edu.uit.loyalty.repository.AuditLogRepository;
 import vn.edu.uit.loyalty.repository.RefreshTokenRepository;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
 import vn.edu.uit.loyalty.security.JwtUtil;
-import vn.edu.uit.loyalty.security.UserNotActivatedException;
 import vn.edu.uit.loyalty.service.dto.response.LoginResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @Service
 @Transactional
@@ -77,7 +78,7 @@ public class RefreshTokenService {
         return rawToken;
     }
 
-    @Transactional(noRollbackFor = InvalidTokenException.class)
+    @Transactional(noRollbackFor = { InvalidTokenException.class, ResponseStatusException.class })
     public LoginResponseDTO verifyRefreshToken(String rawToken) {
         String tokenHash = this.hashToken(rawToken);
         RefreshToken refreshToken = refreshTokenRepository.findByTokenHashWithUser(tokenHash).orElseThrow(InvalidTokenException::new);
@@ -91,11 +92,14 @@ public class RefreshTokenService {
 
         UserAccount user = refreshToken.getUser();
         if (user == null || !user.isActivated()) {
-            throw new UserNotActivatedException("User account " + user.getEmail() + " is not active");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.ACCOUNT_LOCKED);
         }
 
-        if (user.getStore() != null && user.getStore().getStatus() != StoreStatus.ACTIVE) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "STORE_INACTIVE");
+        if (
+            (user.getRole() == Role.CASHIER || user.getRole() == Role.STORE_MANAGER) &&
+            (user.getStore() == null || user.getStore().getStatus() != StoreStatus.ACTIVE)
+        ) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ErrorConstants.STORE_INACTIVE);
         }
 
         LoginResponseDTO dto = new LoginResponseDTO();

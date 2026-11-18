@@ -5,12 +5,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.Member;
 import vn.edu.uit.loyalty.domain.UserAccount;
 import vn.edu.uit.loyalty.repository.UserAccountRepository;
@@ -27,9 +30,10 @@ import vn.edu.uit.loyalty.service.dto.request.VerifyOtpRequestDTO;
 import vn.edu.uit.loyalty.service.dto.response.LoginResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.RegisterResponseDTO;
 import vn.edu.uit.loyalty.service.dto.response.VerifyOtpResponseDTO;
+import vn.edu.uit.loyalty.web.rest.errors.ErrorConstants;
 
 @RestController
-@RequestMapping("/api/v1/auth")
+@RequestMapping({ "/api/v1/auth", "/api/auth" })
 public class AuthController {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuthController.class);
@@ -55,7 +59,15 @@ public class AuthController {
     @PostMapping({ "/login" })
     public ResponseEntity<LoginResponseDTO> login(@Valid @RequestBody LoginRequestDTO loginRequestDTO) {
         var authenticationToken = new UsernamePasswordAuthenticationToken(loginRequestDTO.getEmail(), loginRequestDTO.getPassword());
-        var authentication = authenticationManagerBuilder.getObject().authenticate(authenticationToken);
+        Authentication authentication;
+        try {
+            authentication = authenticationManagerBuilder.getObject().authenticate(authenticationToken);
+        } catch (InternalAuthenticationServiceException ex) {
+            if (ex.getCause() instanceof ResponseStatusException rse) {
+                throw rse;
+            }
+            throw ex;
+        }
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
@@ -71,8 +83,8 @@ public class AuthController {
     public ResponseEntity<RegisterResponseDTO> registerAccount(@Valid @RequestBody RegisterRequestDTO registrationDTO) {
         LOG.debug("REST request to register account : {}", registrationDTO.getEmail());
 
-        if (userAccountRepository.findOneByEmailIgnoreCase(registrationDTO.getEmail()).isPresent()) {
-            throw new vn.edu.uit.loyalty.service.EmailAlreadyUsedException();
+        if (userAccountRepository.findOneByEmailIgnoreCase(registrationDTO.getEmail().trim()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.EMAIL_EXISTS);
         }
 
         this.otpVerificationService.createOtpVerification(
@@ -82,7 +94,7 @@ public class AuthController {
         );
 
         RegisterResponseDTO registerResponseDTO = RegisterResponseDTO.builder()
-            .message("OTP sent successfully. Please check your email")
+            .message("OTP sent successfully. Please check your email.")
             .expiresInSeconds(300)
             .build();
 
@@ -116,7 +128,7 @@ public class AuthController {
             )
             .build();
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -124,14 +136,14 @@ public class AuthController {
     // ──────────────────────────────────────────────────────────────
     @PostMapping({ "/resend-otp" })
     public ResponseEntity<RegisterResponseDTO> resendOtp(@Valid @RequestBody ResendOtpRequestDTO resendOtpRequestDTO) {
-        if (userAccountRepository.findOneByEmailIgnoreCase(resendOtpRequestDTO.email()).isPresent()) {
-            throw new vn.edu.uit.loyalty.service.EmailAlreadyUsedException();
+        if (userAccountRepository.findOneByEmailIgnoreCase(resendOtpRequestDTO.email().trim()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.EMAIL_EXISTS);
         }
 
-        this.otpVerificationService.createOtpVerification(resendOtpRequestDTO.email(), null, null);
+        this.otpVerificationService.resendOtp(resendOtpRequestDTO.email());
 
         RegisterResponseDTO registerResponseDTO = RegisterResponseDTO.builder()
-            .message("OTP sent successfully. Please check your email")
+            .message("OTP sent successfully. Please check your email.")
             .expiresInSeconds(300)
             .build();
 

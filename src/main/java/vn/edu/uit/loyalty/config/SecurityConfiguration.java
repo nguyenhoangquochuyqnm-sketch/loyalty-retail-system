@@ -97,10 +97,22 @@ public class SecurityConfiguration {
                         .requestMatchers("/*.ico", "/*.png", "/*.svg", "/*.webapp").permitAll()
                         .requestMatchers("/assets/**").permitAll()
                         .requestMatchers("/swagger-ui/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/authenticate", "/api/auth/login", "/api/auth/refresh").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/verify-otp").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
+                        .requestMatchers(
+                            HttpMethod.POST,
+                            "/api/authenticate",
+                            "/api/v1/auth/login",
+                            "/api/auth/login",
+                            "/api/v1/auth/register",
+                            "/api/auth/register",
+                            "/api/v1/auth/verify-otp",
+                            "/api/auth/verify-otp",
+                            "/api/v1/auth/resend-otp",
+                            "/api/auth/resend-otp",
+                            "/api/v1/auth/refresh",
+                            "/api/auth/refresh",
+                            "/api/v1/auth/logout",
+                            "/api/auth/logout"
+                        ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/authenticate", "/api/auth/check",
                                 "/api/test-authenticate")
                         .permitAll()
@@ -128,7 +140,8 @@ public class SecurityConfiguration {
             .oauth2ResourceServer(oauth2 ->
                 oauth2
                     .bearerTokenResolver(request -> {
-                        if (request.getRequestURI().endsWith("/api/auth/logout") || request.getRequestURI().endsWith("/api/auth/refresh")) {
+                        String uri = request.getRequestURI();
+                        if (uri.endsWith("/auth/logout") || uri.endsWith("/auth/refresh")) {
                             return null; // Skip Bearer token authentication filter for logout & refresh
                         }
                         return defaultResolver.resolve(request);

@@ -21,8 +21,15 @@ public final class ErrorConstants {
     public static final String UNAUTHORIZED = "UNAUTHORIZED";
     public static final String MISSING_STORE_ID = "MISSING_STORE_ID";
     public static final String BAD_CREDENTIALS = "BAD_CREDENTIALS";
+    public static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
     public static final String INVALID_PASSWORD = "INVALID_PASSWORD";
     public static final String ACCOUNT_UNVERIFIED = "ACCOUNT_UNVERIFIED";
+    public static final String INVALID_REFRESH_TOKEN = "INVALID_REFRESH_TOKEN";
+    public static final String INVALID_OTP = "INVALID_OTP";
+    public static final String OTP_ATTEMPTS_EXCEEDED = "OTP_ATTEMPTS_EXCEEDED";
+    public static final String NO_PENDING_REGISTRATION = "NO_PENDING_REGISTRATION";
+    public static final String TOKEN_OWNER_MISMATCH = "TOKEN_OWNER_MISMATCH";
+    public static final String TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS";
 
     // ── User Management ─────────────────────────────────────────
     public static final String LOGIN_ALREADY_USED = "LOGIN_ALREADY_USED";

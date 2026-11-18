@@ -2,126 +2,151 @@
 @import 'bootstrap-variables';
 // Import Bootstrap source files from node_modules
 @import 'bootstrap/scss/bootstrap';
-body {
-  background: #fafafa;
-  margin: 0;
+
+:root {
+  --loyalty-bg-canvas: #f4f6fb;
+  --loyalty-surface: #ffffff;
+  --loyalty-surface-subtle: #f8fafc;
+  --loyalty-border: rgba(15, 23, 42, 0.08);
+  --loyalty-border-strong: rgba(15, 23, 42, 0.14);
+  --loyalty-ink: #0f172a;
+  --loyalty-ink-muted: #475569;
+  --loyalty-accent: #4f46e5;
+  --loyalty-accent-hover: #4338ca;
+  --loyalty-accent-soft: #eef2ff;
+  --loyalty-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --loyalty-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(15, 23, 42, 0.06);
+  --loyalty-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.1), 0 24px 48px rgba(15, 23, 42, 0.08);
+  --loyalty-radius-card: 0.875rem;
+  --in-oklab: ;
 }
 
-a {
-  color: #533f03;
-  font-weight: bold;
-}
-
-* {
-  -moz-box-sizing: border-box;
-  box-sizing: border-box;
-  &:after,
-  &::before {
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
   }
+}
+
+html,
+body {
+  background-color: var(--loyalty-bg-canvas);
+  color: var(--loyalty-ink);
+  line-height: 1.5;
+  margin: 0;
+  text-align: start;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.h1,
+.h2,
+.h3 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .app-container {
-  box-sizing: border-box;
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at top right, rgba(79, 70, 229, 0.05), transparent 42%), var(--loyalty-bg-canvas);
+
   .view-container {
-    width: 100%;
-    height: calc(100% - 40px);
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 1rem;
-    .card {
-      padding: 1rem;
-    }
-    .view-routes {
-      height: 100%;
-      > div {
-        height: 100%;
-      }
-    }
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    inline-size: 100%;
+    padding-block: 1.25rem 0;
+    padding-inline: clamp(0.875rem, 2.5vw, 2rem);
+  }
+
+  .app-main-container {
+    flex: 1 1 auto;
+    inline-size: 100%;
+    max-inline-size: 1380px;
+    margin-inline: auto;
+    padding-block-end: 2rem;
   }
 }
 
-.fullscreen {
-  position: fixed;
-  top: 100px;
-  left: 0;
-  width: 99% !important;
-  height: calc(100vh - 110px) !important;
-  margin: 5px;
-  z-index: 1000;
-  padding: 5px 25px 50px 25px !important;
+/* ==========================================================================
+Elevated Card & Control Refinement
+========================================================================== */
+.card {
+  border-color: var(--loyalty-border);
+  border-radius: var(--loyalty-radius-card);
+  background-color: var(--loyalty-surface);
+  box-shadow: var(--loyalty-shadow-sm);
+
+  .card-header {
+    background-color: var(--loyalty-surface);
+    border-bottom-color: var(--loyalty-border);
+  }
+}
+
+.btn {
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+
+  &:focus-visible {
+    outline: 2px solid var(--loyalty-accent);
+    outline-offset: 2px;
+  }
+}
+
+.btn-primary {
+  box-shadow: 0 1px 2px rgba(79, 70, 229, 0.25);
+
+  &:hover:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
+  }
+}
+
+.form-control,
+.form-select {
+  border-color: #cbd5e1;
+
+  &:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.16);
+  }
+}
+
+.alert {
+  border-radius: 0.75rem;
+}
+
+.modal-content {
+  border: 1px solid var(--loyalty-border);
+  border-radius: var(--loyalty-radius-card);
+  box-shadow: var(--loyalty-shadow-lg);
 }
 
 /* ==========================================================================
-Browser Upgrade Prompt
+Browser Upgrade Prompt & Shared Utilities
 ========================================================================== */
-
 .browserupgrade {
   margin: 0.2em 0;
-  background: #ccc;
-  color: #000;
-  padding: 0.2em 0;
+  background: #e2e8f0;
+  color: #0f172a;
+  padding: 0.4em 0.75em;
 }
 
-/* ==========================================================================
-Custom button styles
-========================================================================== */
-
-.icon-button > .btn {
-  background-color: transparent;
-  border-color: transparent;
-  padding: 0.5rem;
-  line-height: 1rem;
-  &:hover {
-    background-color: transparent;
-    border-color: transparent;
-  }
-  &:focus {
-    -webkit-box-shadow: none;
-    box-shadow: none;
-  }
-}
-
-/* ==========================================================================
-Generic styles
-========================================================================== */
-
-/* Temporary workaround for react-bootstrap validation */
 .invalid-feedback {
   display: inline;
-}
-
-/* other generic styles */
-
-.title {
-  font-size: 1.25em;
-  margin: 1px 10px 1px 10px;
-}
-
-.description {
-  font-size: 0.9em;
-  margin: 1px 10px 1px 10px;
-}
-
-.shadow {
-  box-shadow:
-    rgba(0, 0, 0, 0.12) 0 1px 6px,
-    rgba(0, 0, 0, 0.12) 0 1px 4px;
-  border-radius: 2px;
-}
-
-.error {
-  color: white;
-  background-color: red;
-}
-
-.w-40 {
-  width: 40% !important;
-}
-
-.w-60 {
-  width: 60% !important;
 }
 
 .break {
@@ -131,145 +156,20 @@ Generic styles
 
 .break-word {
   white-space: normal;
-  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .preserve-space {
   white-space: pre-wrap;
 }
 
-/* padding helpers */
-
-@mixin pad($size, $side) {
-  @if $size== '' {
-    @if $side== '' {
-      .pad {
-        padding: 10px !important;
-      }
-    } @else {
-      .pad {
-        padding-#{$side}: 10px !important;
-      }
-    }
-  } @else {
-    @if $side== '' {
-      .pad-#{$size} {
-        padding: #{$size}px !important;
-      }
-    } @else {
-      .pad-#{$side}-#{$size} {
-        padding-#{$side}: #{$size}px !important;
-      }
-    }
-  }
-}
-
-@include pad('', '');
-@include pad('2', '');
-@include pad('3', '');
-@include pad('5', '');
-@include pad('10', '');
-@include pad('20', '');
-@include pad('25', '');
-@include pad('30', '');
-@include pad('50', '');
-@include pad('75', '');
-@include pad('100', '');
-@include pad('4', 'top');
-@include pad('5', 'top');
-@include pad('10', 'top');
-@include pad('20', 'top');
-@include pad('25', 'top');
-@include pad('30', 'top');
-@include pad('50', 'top');
-@include pad('75', 'top');
-@include pad('100', 'top');
-@include pad('4', 'bottom');
-@include pad('5', 'bottom');
-@include pad('10', 'bottom');
-@include pad('20', 'bottom');
-@include pad('25', 'bottom');
-@include pad('30', 'bottom');
-@include pad('50', 'bottom');
-@include pad('75', 'bottom');
-@include pad('100', 'bottom');
-@include pad('5', 'right');
-@include pad('10', 'right');
-@include pad('20', 'right');
-@include pad('25', 'right');
-@include pad('30', 'right');
-@include pad('50', 'right');
-@include pad('75', 'right');
-@include pad('100', 'right');
-@include pad('5', 'left');
-@include pad('10', 'left');
-@include pad('20', 'left');
-@include pad('25', 'left');
-@include pad('30', 'left');
-@include pad('50', 'left');
-@include pad('75', 'left');
-@include pad('100', 'left');
-
-@mixin no-padding($side) {
-  @if $side== 'all' {
-    .no-padding {
-      padding: 0 !important;
-    }
-  } @else {
-    .no-padding-#{$side} {
-      padding-#{$side}: 0 !important;
-    }
-  }
-}
-
-@include no-padding('left');
-@include no-padding('right');
-@include no-padding('top');
-@include no-padding('bottom');
-@include no-padding('all');
-
-/* end of padding helpers */
-
-.no-margin {
-  margin: 0;
-}
-@mixin voffset($size) {
-  @if $size== '' {
-    .voffset {
-      margin-top: 2px !important;
-    }
-  } @else {
-    .voffset-#{$size} {
-      margin-top: #{$size}px !important;
-    }
-  }
-}
-
-@include voffset('');
-@include voffset('5');
-@include voffset('10');
-@include voffset('15');
-@include voffset('30');
-@include voffset('40');
-@include voffset('60');
-@include voffset('80');
-@include voffset('100');
-@include voffset('150');
-
 .readonly {
-  background-color: #eee;
+  background-color: #f1f5f9;
   opacity: 1;
 }
 
-/* ==========================================================================
-make sure browsers use the pointer cursor for anchors, even with no href
-========================================================================== */
-
+.hand,
 a:hover {
-  cursor: pointer;
-}
-
-.hand {
   cursor: pointer;
 }
 
@@ -279,7 +179,7 @@ button.anchor-btn {
   padding: 0;
   align-items: initial;
   text-align: initial;
-  width: 100%;
+  inline-size: 100%;
 }
 
 a.anchor-btn:hover {
@@ -288,12 +188,13 @@ a.anchor-btn:hover {
 
 .border-hover {
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 0.5rem 1rem rgba(15, 23, 42, 0.12) !important;
+    box-shadow: var(--loyalty-shadow-md) !important;
   }
 }
 
@@ -309,4 +210,16 @@ a.anchor-btn:hover {
   white-space: nowrap !important;
 }
 
-/* jhipster-needle-scss-add-main JHipster will add new css style */
+@media (forced-colors: active) {
+  .card,
+  .modal-content {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .border-hover {
+    transition: none;
+  }
+}

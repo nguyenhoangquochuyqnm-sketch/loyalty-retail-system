@@ -1,3 +1,16 @@
-.footer {
-  height: 50px;
+.app-footer {
+  border-top: 1px solid var(--loyalty-border, rgba(15, 23, 42, 0.08));
+  padding-block: 1rem;
+  color: var(--loyalty-ink-muted, #475569);
+  font-size: 0.8125rem;
+}
+
+.app-footer__inner {
+  max-inline-size: 1380px;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }

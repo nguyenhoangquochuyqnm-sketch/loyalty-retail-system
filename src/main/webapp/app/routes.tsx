@@ -14,6 +14,7 @@ import { Authority } from 'app/shared/jhipster/constants';
 const loading = <div>loading ...</div>;
 
 const Customer = React.lazy(() => import('app/modules/customer'));
+const Pos = React.lazy(() => import('app/modules/pos'));
 const Admin = React.lazy(() => import('app/modules/administration'));
 
 const AppRoutes = () => {
@@ -37,11 +38,7 @@ const AppRoutes = () => {
             path="pos/*"
             element={
               <PrivateRoute hasAnyAuthorities={[Authority.CASHIER]}>
-                <PhasePlaceholder
-                  title="Cashier POS Terminal"
-                  phase="Phase 2"
-                  description="QR member identification, draft invoicing, voucher application, and checkout confirmation."
-                />
+                <Pos />
               </PrivateRoute>
             }
           />

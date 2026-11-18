@@ -31,15 +31,17 @@ const LoginModal = (props: ILoginModalProps) => {
   };
 
   return (
-    <Modal show={props.showModal} onHide={handleClose} backdrop="static" id="login-page" autoFocus={false}>
+    <Modal show={props.showModal} onHide={handleClose} backdrop="static" centered id="login-page" autoFocus={false}>
       <Form onSubmit={handleLoginSubmit}>
         <ModalHeader id="login-title" data-cy="loginTitle" closeButton>
-          <Translate contentKey="login.title">Sign in</Translate>
+          <span className="fw-bold">
+            <Translate contentKey="login.title">Sign in</Translate>
+          </span>
         </ModalHeader>
-        <ModalBody>
+        <ModalBody className="p-4">
           <Row>
             <Col md="12">
-              {loginError && (
+              {loginError ? (
                 <Alert variant="danger" data-cy="loginError">
                   {errorMessage ? (
                     <span>{errorMessage}</span>
@@ -49,7 +51,7 @@ const LoginModal = (props: ILoginModalProps) => {
                     </Translate>
                   )}
                 </Alert>
-              )}
+              ) : null}
             </Col>
             <Col md="12">
               <ValidatedField
@@ -87,20 +89,19 @@ const LoginModal = (props: ILoginModalProps) => {
               />
             </Col>
           </Row>
-          <div className="mt-1">&nbsp;</div>
-          <Alert variant="warning">
+          <Alert variant="light" className="border mt-3 mb-0 small">
             <span>
               <Translate contentKey="global.messages.info.register.noaccount">You don&apos;t have an account yet?</Translate>
             </span>{' '}
-            <Link to="/account/register">
+            <Link to="/account/register" className="fw-semibold">
               <Translate contentKey="global.messages.info.register.link">Register a new account</Translate>
             </Link>
           </Alert>
         </ModalBody>
-        <ModalFooter>
-          <Button variant="secondary" onClick={handleClose} tabIndex={1}>
+        <ModalFooter className="bg-light">
+          <Button variant="outline-secondary" onClick={handleClose} tabIndex={1}>
             <Translate contentKey="entity.action.cancel">Cancel</Translate>
-          </Button>{' '}
+          </Button>
           <Button variant="primary" type="submit" data-cy="submit">
             <Translate contentKey="login.form.button">Sign in</Translate>
           </Button>

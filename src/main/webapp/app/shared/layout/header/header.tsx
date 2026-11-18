@@ -53,6 +53,11 @@ const Header = (props: IHeaderProps) => {
 
   const [isWide, setIsWide] = useState<boolean>(() => typeof ResizeObserver === 'undefined');
   const [isMeasuring, setIsMeasuring] = useState(false);
+  const isWideRef = useRef(isWide);
+
+  useEffect(() => {
+    isWideRef.current = isWide;
+  }, [isWide]);
 
   useEffect(() => {
     if (loadingCount > 0) {
@@ -91,7 +96,7 @@ const Header = (props: IHeaderProps) => {
     let rafId = 0;
 
     const measureLayout = () => {
-      const wasOpen = !isWide && typeof menu.matches === 'function' && menu.matches(':popover-open');
+      const wasOpen = !isWideRef.current && typeof menu.matches === 'function' && menu.matches(':popover-open');
       setIsMeasuring(true);
       header.classList.add('is-measuring', 'is-wide');
       menu.removeAttribute('popover');
@@ -110,6 +115,7 @@ const Header = (props: IHeaderProps) => {
         }
       }
 
+      isWideRef.current = fitsInline;
       setIsWide(fitsInline);
 
       cancelAnimationFrame(rafId);
@@ -123,7 +129,7 @@ const Header = (props: IHeaderProps) => {
 
     const observer = new ResizeObserver(entries => {
       const currentWidth = entries[0]?.contentRect?.width ?? header.clientWidth;
-      if (isWide || currentWidth > lastHeaderWidth) {
+      if (isWideRef.current || currentWidth > lastHeaderWidth) {
         measureLayout();
       }
       lastHeaderWidth = currentWidth;
@@ -151,25 +157,25 @@ const Header = (props: IHeaderProps) => {
   }, [isWide]);
 
   const renderDevRibbon = () =>
-    !props.isInProduction && (
-      <div className="ribbon dev">
-        <a href="">
-          <Translate contentKey={`global.ribbon.${props.ribbonEnv}`} />
-        </a>
-      </div>
-    );
+    !props.isInProduction ? (
+      <span className="ribbon dev env-badge" data-cy="devRibbon">
+        <Translate contentKey={`global.ribbon.${props.ribbonEnv}`} />
+      </span>
+    ) : null;
 
   return (
     <div id="app-header">
-      {renderDevRibbon()}
-      <LoadingBar ref={loadingBarRef} className="loading-bar" color="#38bdf8" />
+      <LoadingBar ref={loadingBarRef} className="loading-bar" color="#818cf8" />
       <header
         ref={headerRef}
         data-cy="navbar"
         className={`site-header navbar ${isWide ? 'is-wide' : ''} ${isMeasuring ? 'is-measuring' : ''}`.trim()}
       >
         <div ref={innerRef} className="header-inner">
-          <Brand />
+          <div className="brand-cluster">
+            <Brand />
+            {renderDevRibbon()}
+          </div>
           <nav className="site-nav" aria-label="Primary">
             <button className="menu-button" type="button" aria-controls="site-menu" popoverTarget="site-menu" popoverTargetAction="toggle">
               <FontAwesomeIcon icon={faBars} aria-hidden="true" />

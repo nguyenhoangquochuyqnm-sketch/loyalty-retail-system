@@ -1,12 +1,19 @@
 /*
-* Bootstrap overrides https://v4-alpha.getbootstrap.com/getting-started/options/
-* All values defined in bootstrap source
-* https://github.com/twbs/bootstrap/blob/v4-dev/scss/_variables.scss can be overwritten here
-* Make sure not to add !default to values here
-*/
+ * Bootstrap 5 theme variable overrides (evaluated before bootstrap/scss/bootstrap).
+ * Do not add !default to overrides here.
+ */
 
-// Options:
-// Quickly modify global styling by enabling or disabling optional features.
+// Theme colors
+$primary: #4f46e5;
+$secondary: #475569;
+$success: #059669;
+$info: #0284c7;
+$warning: #d97706;
+$danger: #dc2626;
+$light: #f8fafc;
+$dark: #0f172a;
+
+// Options
 $enable-rounded: true;
 $enable-shadows: false;
 $enable-gradients: false;
@@ -15,14 +22,50 @@ $enable-hover-media-query: false;
 $enable-grid-classes: true;
 $enable-print-styles: true;
 
-// Components:
-// Define common padding and border radius sizes and more.
+// Typography
+$font-family-sans-serif:
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  Roboto,
+  'Helvetica Neue',
+  Arial,
+  sans-serif;
 
-$border-radius: 0.15rem;
-$border-radius-lg: 0.125rem;
-$border-radius-sm: 0.1rem;
+// Canvas & surfaces
+$body-bg: #f4f6fb;
+$body-color: #0f172a;
+$link-color: #4f46e5;
+$link-decoration: none;
+$link-hover-decoration: underline;
 
-// Body:
-// Settings for the `<body>` element.
+// Geometry
+$border-radius: 0.625rem;
+$border-radius-sm: 0.45rem;
+$border-radius-lg: 0.875rem;
 
-$body-bg: #ffffff;
+// Focus ring
+$focus-ring-opacity: 0.2;
+
+// Cards
+$card-bg: #ffffff;
+$card-cap-bg: #ffffff;
+$card-border-color: rgba(15, 23, 42, 0.08);
+$card-border-radius: 0.875rem;
+$card-cap-padding-y: 0.875rem;
+$card-cap-padding-x: 1.25rem;
+
+// Buttons & Forms
+$btn-border-radius: 0.55rem;
+$btn-border-radius-sm: 0.45rem;
+$btn-border-radius-lg: 0.7rem;
+$btn-font-weight: 600;
+
+$input-bg: #ffffff;
+$input-border-color: #cbd5e1;
+$input-focus-border-color: #6366f1;
+$input-border-radius: 0.55rem;
+$input-border-radius-sm: 0.45rem;
+$input-border-radius-lg: 0.7rem;
+
+$dropdown-bg: #ffffff;

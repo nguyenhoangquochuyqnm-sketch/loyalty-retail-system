@@ -3,7 +3,6 @@ import './app.scss';
 import 'app/config/dayjs';
 
 import React, { useEffect } from 'react';
-import { Card } from 'react-bootstrap';
 import { BrowserRouter } from 'react-router';
 
 import { ToastContainer } from 'react-toastify';
@@ -36,7 +35,7 @@ export const App = () => {
   const isInProduction = useAppSelector(state => state.applicationProfile.inProduction);
   const isOpenAPIEnabled = useAppSelector(state => state.applicationProfile.isOpenAPIEnabled);
 
-  const paddingTop = '68px';
+  const paddingTop = '3.75rem';
   return (
     <BrowserRouter basename={baseHref}>
       <div className="app-container" style={{ paddingTop }}>
@@ -54,12 +53,12 @@ export const App = () => {
             isOpenAPIEnabled={isOpenAPIEnabled}
           />
         </ErrorBoundary>
-        <div className="container-fluid view-container" id="app-view-container">
-          <Card className="jh-card border-0 shadow-sm">
+        <div className="view-container" id="app-view-container">
+          <main className="app-main-container">
             <ErrorBoundary>
               <AppRoutes />
             </ErrorBoundary>
-          </Card>
+          </main>
           <Footer />
         </div>
       </div>

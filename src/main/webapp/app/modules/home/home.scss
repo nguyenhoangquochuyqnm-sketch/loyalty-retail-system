@@ -1,10 +1,176 @@
-/* ==========================================================================
-Main page styles
-========================================================================== */
-.hipster {
-  display: inline-block;
-  width: 100%;
-  height: 497px;
-  background: url('/content/images/jhipster_family_member_1.svg') no-repeat center top;
-  background-size: contain;
+.loyalty-landing {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.loyalty-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.125rem;
+  border: 1px solid var(--loyalty-border, rgba(15, 23, 42, 0.08));
+  background:
+    radial-gradient(circle at 92% 12%, rgba(79, 70, 229, 0.11), transparent 46%),
+    radial-gradient(circle at 8% 92%, rgba(14, 165, 233, 0.09), transparent 42%), #ffffff;
+  box-shadow: var(--loyalty-shadow-md, 0 8px 24px rgba(15, 23, 42, 0.06));
+  padding: clamp(1.75rem, 4vw, 3.25rem);
+}
+
+.loyalty-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #3730a3;
+  background-color: #eef2ff;
+  border: 1px solid rgba(79, 70, 229, 0.22);
+}
+
+.loyalty-hero__title {
+  font-size: clamp(1.85rem, 1.25rem + 2vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #0f172a;
+  text-wrap: balance;
+}
+
+.loyalty-hero__subtitle {
+  max-inline-size: 56ch;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: #475569;
+  text-wrap: pretty;
+}
+
+.loyalty-hero__highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #334155;
+}
+
+.loyalty-demo-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  color: #f8fafc;
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #0f172a 100%);
+  background: linear-gradient(135deg var(--in-oklab), #1e1b4b 0%, #312e81 55%, #0f172a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 38px rgba(30, 27, 75, 0.26);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block-start: -45%;
+    inset-inline-end: -20%;
+    inline-size: 14rem;
+    block-size: 14rem;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(250, 204, 21, 0.22), transparent 70%);
+    pointer-events: none;
+  }
+}
+
+.loyalty-demo-card__tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.loyalty-demo-card__qr {
+  display: grid;
+  place-items: center;
+  padding: 0.5rem;
+  border-radius: 0.625rem;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+}
+
+.loyalty-demo-card__perk {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.625rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.8125rem;
+}
+
+.loyalty-feature-card {
+  height: 100%;
+  border: 1px solid var(--loyalty-border, rgba(15, 23, 42, 0.08));
+  border-radius: 0.875rem;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: rgba(79, 70, 229, 0.24);
+    box-shadow: var(--loyalty-shadow-md, 0 8px 24px rgba(15, 23, 42, 0.08)) !important;
+  }
+}
+
+.loyalty-feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 0.75rem;
+  font-size: 1.125rem;
+  margin-block-end: 0.875rem;
+}
+
+.loyalty-feature-icon--indigo {
+  color: #4338ca;
+  background-color: #eef2ff;
+}
+
+.loyalty-feature-icon--amber {
+  color: #b45309;
+  background-color: #fef3c7;
+}
+
+.loyalty-feature-icon--emerald {
+  color: #047857;
+  background-color: #d1fae5;
+}
+
+.loyalty-feature-icon--sky {
+  color: #0369a1;
+  background-color: #e0f2fe;
+}
+
+@media (forced-colors: active) {
+  .loyalty-hero,
+  .loyalty-demo-card,
+  .loyalty-feature-card {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loyalty-feature-card {
+    transition: none;
+  }
 }

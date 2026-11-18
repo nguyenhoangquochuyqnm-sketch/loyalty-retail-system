@@ -1,6 +1,6 @@
 const getErrorMessage = errorData => {
-  let { message } = errorData;
-  if (errorData.fieldErrors) {
+  let message = errorData?.error?.message ?? errorData?.message;
+  if (errorData?.fieldErrors) {
     errorData.fieldErrors.forEach(fErr => {
       message += `\nfield: ${fErr.field}, Object: ${fErr.objectName}, message: ${fErr.message}\n`;
     });

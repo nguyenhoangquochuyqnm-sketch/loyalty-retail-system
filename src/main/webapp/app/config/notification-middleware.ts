@@ -28,6 +28,12 @@ const getFieldErrorsToasts = (fieldErrors: FieldErrorVM[]): ToastMessage[] =>
     return { message: `Error on field "${fieldName}"`, key: `error.${fieldError.message}`, data: { fieldName } };
   });
 
+const isAuthUrl = (url?: string): boolean =>
+  Boolean(
+    url &&
+    (url.endsWith('api/account') || url.endsWith('api/authenticate') || /\/?api\/(?:v1\/)?auth\/(?:login|refresh)(?:\?|$)/.test(url)),
+  );
+
 // eslint-disable-next-line complexity
 export default () => next => action => {
   const { error, payload } = action;
@@ -50,7 +56,7 @@ export default () => next => action => {
       const { response } = error;
       if (response.status === 401) {
         // Ignore, page will be redirected to login.
-      } else if (error.config?.url?.endsWith('api/account') || error.config?.url?.endsWith('api/authenticate')) {
+      } else if (isAuthUrl(error.config?.url)) {
         // Ignore, authentication status check and authentication are treated differently.
       } else if (response.status === 0) {
         // connection refused, server not reachable
@@ -58,7 +64,7 @@ export default () => next => action => {
           message: 'Server not reachable',
           key: 'error.server.not.reachable',
         });
-      } else if (response.status === 404) {
+      } else if (response.status === 404 && !response.data?.error?.message) {
         addErrorAlert({
           message: 'Not found',
           key: 'error.url.not.found',
@@ -80,7 +86,9 @@ export default () => next => action => {
           } else if (typeof data === 'string' && data !== '') {
             addErrorAlert({ message: data });
           } else {
-            toast.error(data?.detail ?? data?.message ?? data?.error ?? data?.title ?? 'Unknown error!');
+            const standardErrorMessage = typeof data?.error?.message === 'string' ? data.error.message : undefined;
+            const stringError = typeof data?.error === 'string' ? data.error : undefined;
+            toast.error(standardErrorMessage ?? data?.detail ?? data?.message ?? stringError ?? data?.title ?? 'Unknown error!');
           }
         }
       }

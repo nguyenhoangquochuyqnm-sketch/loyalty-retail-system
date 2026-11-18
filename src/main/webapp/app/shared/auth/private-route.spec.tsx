@@ -66,14 +66,14 @@ describe('private-route component', () => {
 
   it('should render a route for the component provided when authenticated', () => {
     const { container } = wrapper(
-      <PrivateRoute>
+      <PrivateRoute hasAnyAuthorities={[Authority.ADMIN]}>
         <TestComp />
       </PrivateRoute>,
       {
         isAuthenticated: true,
         sessionHasBeenFetched: true,
         account: {
-          authorities: ['ADMIN'],
+          authorities: [Authority.ADMIN],
         },
       },
     );
@@ -97,7 +97,7 @@ describe('private-route component', () => {
         isAuthenticated: false,
         sessionHasBeenFetched: true,
         account: {
-          authorities: ['ADMIN'],
+          authorities: [Authority.CUSTOMER],
         },
       },
     );
@@ -111,24 +111,24 @@ describe('hasAnyAuthority', () => {
     expect(hasAnyAuthority(undefined, undefined)).toEqual(false);
     expect(hasAnyAuthority(null, [])).toEqual(false);
     expect(hasAnyAuthority([], [])).toEqual(false);
-    expect(hasAnyAuthority([], [Authority.USER])).toEqual(false);
+    expect(hasAnyAuthority([], [Authority.CUSTOMER])).toEqual(false);
   });
 
   it('should return true when authorities is valid and hasAnyAuthorities is empty', () => {
-    expect(hasAnyAuthority([Authority.USER], [])).toEqual(true);
+    expect(hasAnyAuthority([Authority.CUSTOMER], [])).toEqual(true);
+    expect(hasAnyAuthority([Authority.CASHIER], [])).toEqual(true);
   });
 
   it('should return true when authorities is valid and hasAnyAuthorities contains an authority', () => {
-    expect(hasAnyAuthority([Authority.USER], [Authority.USER])).toEqual(true);
-    expect(hasAnyAuthority([Authority.USER, Authority.ADMIN], [Authority.USER])).toEqual(true);
-    expect(hasAnyAuthority([Authority.USER, Authority.ADMIN], [Authority.USER, Authority.ADMIN])).toEqual(true);
-    expect(hasAnyAuthority([Authority.USER, Authority.ADMIN], [Authority.USER, 'ROLEADMIN'])).toEqual(true);
-    expect(hasAnyAuthority([Authority.USER, Authority.ADMIN], [Authority.ADMIN])).toEqual(true);
+    expect(hasAnyAuthority([Authority.CUSTOMER], [Authority.CUSTOMER])).toEqual(true);
+    expect(hasAnyAuthority([Authority.CASHIER], [Authority.CASHIER, Authority.STORE_MANAGER])).toEqual(true);
+    expect(hasAnyAuthority([Authority.STORE_MANAGER], [Authority.STORE_MANAGER, Authority.ADMIN])).toEqual(true);
+    expect(hasAnyAuthority([Authority.ADMIN], [Authority.ADMIN])).toEqual(true);
   });
 
   it('should return false when authorities is valid and hasAnyAuthorities does not contain an authority', () => {
-    expect(hasAnyAuthority([Authority.USER], [Authority.ADMIN])).toEqual(false);
-    expect(hasAnyAuthority([Authority.USER, Authority.ADMIN], ['ROLE_USERSS'])).toEqual(false);
-    expect(hasAnyAuthority([Authority.USER, Authority.ADMIN], ['ROLEUSER', 'ROLEADMIN'])).toEqual(false);
+    expect(hasAnyAuthority([Authority.CUSTOMER], [Authority.ADMIN])).toEqual(false);
+    expect(hasAnyAuthority([Authority.CASHIER], [Authority.STORE_MANAGER, Authority.ADMIN])).toEqual(false);
+    expect(hasAnyAuthority([Authority.CUSTOMER, Authority.CASHIER], ['ROLECUSTOMER', 'ROLEADMIN'])).toEqual(false);
   });
 });

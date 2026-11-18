@@ -1,18 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Col, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, ValidatedForm, isEmail, translate } from 'react-jhipster';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
 import PasswordStrengthBar from 'app/shared/layout/password/password-strength-bar';
 
-import { handleRegister, reset } from './register.reducer';
+import { handleRegister, resendOtp, reset, submitOtpVerification } from './register.reducer';
 
 export const RegisterPage = () => {
   const [password, setPassword] = useState('');
   const dispatch = useAppDispatch();
+
+  const isAuthenticated = useAppSelector(state => state.authentication.isAuthenticated);
+  const { loading, registrationSuccess, verificationSuccess, pendingEmail, errorMessage, successMessage } = useAppSelector(
+    state => state.register,
+  );
 
   useEffect(
     () => () => {
@@ -21,21 +26,33 @@ export const RegisterPage = () => {
     [],
   );
 
-  const currentLocale = useAppSelector(state => state.locale.currentLocale);
+  useEffect(() => {
+    if (successMessage) {
+      toast.success(successMessage);
+    }
+  }, [successMessage]);
 
-  const handleValidSubmit = ({ username, email, firstPassword }: Record<string, any>) => {
-    dispatch(handleRegister({ login: username, email, password: firstPassword, langKey: currentLocale }));
+  if (isAuthenticated || verificationSuccess) {
+    return <Navigate to="/" replace />;
+  }
+
+  const handleValidSubmit = ({ name, email, firstPassword }: Record<string, any>) => {
+    dispatch(handleRegister({ name, email, password: firstPassword }));
+  };
+
+  const handleOtpSubmit = ({ otp }: Record<string, any>) => {
+    if (pendingEmail) {
+      dispatch(submitOtpVerification({ email: pendingEmail, otp }));
+    }
+  };
+
+  const handleResendOtp = () => {
+    if (pendingEmail) {
+      dispatch(resendOtp(pendingEmail));
+    }
   };
 
   const updatePassword = event => setPassword(event.target.value);
-
-  const successMessage = useAppSelector(state => state.register.successMessage);
-
-  useEffect(() => {
-    if (successMessage) {
-      toast.success(translate(successMessage));
-    }
-  }, [successMessage]);
 
   return (
     <div>
@@ -48,81 +65,104 @@ export const RegisterPage = () => {
       </Row>
       <Row className="justify-content-center">
         <Col md="8">
-          <ValidatedForm mode="all" id="register-form" onSubmit={handleValidSubmit}>
-            <ValidatedField
-              name="username"
-              label={translate('global.form.username.label')}
-              placeholder={translate('global.form.username.placeholder')}
-              validate={{
-                required: { value: true, message: translate('register.messages.validate.login.required') },
-                pattern: {
-                  value: /^[a-zA-Z0-9!$&*+=?^_`{|}~.-]+@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*$|^[_.@A-Za-z0-9-]+$/,
-                  message: translate('register.messages.validate.login.pattern'),
-                },
-                minLength: { value: 1, message: translate('register.messages.validate.login.minlength') },
-                maxLength: { value: 50, message: translate('register.messages.validate.login.maxlength') },
-              }}
-              data-cy="username"
-            />
-            <ValidatedField
-              name="email"
-              label={translate('global.form.email.label')}
-              placeholder={translate('global.form.email.placeholder')}
-              type="email"
-              validate={{
-                required: { value: true, message: translate('global.messages.validate.email.required') },
-                minLength: { value: 5, message: translate('global.messages.validate.email.minlength') },
-                maxLength: { value: 254, message: translate('global.messages.validate.email.maxlength') },
-                validate: v => isEmail(v) || translate('global.messages.validate.email.invalid'),
-              }}
-              data-cy="email"
-            />
-            <ValidatedField
-              name="firstPassword"
-              label={translate('global.form.newpassword.label')}
-              placeholder={translate('global.form.newpassword.placeholder')}
-              type="password"
-              onChange={updatePassword}
-              validate={{
-                required: { value: true, message: translate('global.messages.validate.newpassword.required') },
-                minLength: { value: 4, message: translate('global.messages.validate.newpassword.minlength') },
-                maxLength: { value: 50, message: translate('global.messages.validate.newpassword.maxlength') },
-              }}
-              data-cy="firstPassword"
-            />
-            <PasswordStrengthBar password={password} />
-            <ValidatedField
-              name="secondPassword"
-              label={translate('global.form.confirmpassword.label')}
-              placeholder={translate('global.form.confirmpassword.placeholder')}
-              type="password"
-              validate={{
-                required: { value: true, message: translate('global.messages.validate.confirmpassword.required') },
-                minLength: { value: 4, message: translate('global.messages.validate.confirmpassword.minlength') },
-                maxLength: { value: 50, message: translate('global.messages.validate.confirmpassword.maxlength') },
-                validate: v => v === password || translate('global.messages.error.dontmatch'),
-              }}
-              data-cy="secondPassword"
-            />
-            <Button id="register-submit" color="primary" type="submit" data-cy="submit">
-              <Translate contentKey="register.form.button">Register</Translate>
-            </Button>
-          </ValidatedForm>
+          {errorMessage && (
+            <Alert variant="danger" data-cy="registerError">
+              {errorMessage}
+            </Alert>
+          )}
+          {!registrationSuccess ? (
+            <ValidatedForm mode="all" id="register-form" onSubmit={handleValidSubmit}>
+              <ValidatedField
+                name="name"
+                label="Full Name"
+                placeholder="Your full name"
+                validate={{
+                  required: { value: true, message: 'Your name is required.' },
+                  minLength: { value: 2, message: 'Your name must be at least 2 characters.' },
+                  maxLength: { value: 100, message: 'Your name cannot be longer than 100 characters.' },
+                }}
+                data-cy="name"
+              />
+              <ValidatedField
+                name="email"
+                label={translate('global.form.email.label')}
+                placeholder={translate('global.form.email.placeholder')}
+                type="email"
+                validate={{
+                  required: { value: true, message: translate('global.messages.validate.email.required') },
+                  minLength: { value: 5, message: translate('global.messages.validate.email.minlength') },
+                  maxLength: { value: 254, message: translate('global.messages.validate.email.maxlength') },
+                  validate: v => isEmail(v) || translate('global.messages.validate.email.invalid'),
+                }}
+                data-cy="email"
+              />
+              <ValidatedField
+                name="firstPassword"
+                label={translate('global.form.newpassword.label')}
+                placeholder={translate('global.form.newpassword.placeholder')}
+                type="password"
+                onChange={updatePassword}
+                validate={{
+                  required: { value: true, message: translate('global.messages.validate.newpassword.required') },
+                  minLength: { value: 8, message: 'Your password must be at least 8 characters.' },
+                  maxLength: { value: 100, message: 'Your password cannot be longer than 100 characters.' },
+                }}
+                data-cy="firstPassword"
+              />
+              <PasswordStrengthBar password={password} />
+              <ValidatedField
+                name="secondPassword"
+                label={translate('global.form.confirmpassword.label')}
+                placeholder={translate('global.form.confirmpassword.placeholder')}
+                type="password"
+                validate={{
+                  required: { value: true, message: translate('global.messages.validate.confirmpassword.required') },
+                  minLength: { value: 8, message: 'Your confirmation password must be at least 8 characters.' },
+                  maxLength: { value: 100, message: 'Your confirmation password cannot be longer than 100 characters.' },
+                  validate: v => v === password || translate('global.messages.error.dontmatch'),
+                }}
+                data-cy="secondPassword"
+              />
+              <Button id="register-submit" color="primary" type="submit" disabled={loading} data-cy="submit">
+                <Translate contentKey="register.form.button">Register</Translate>
+              </Button>
+            </ValidatedForm>
+          ) : (
+            <div>
+              <Alert variant="info">
+                Enter the 6-digit verification code sent to <strong>{pendingEmail}</strong>.
+              </Alert>
+              <ValidatedForm mode="all" id="verify-otp-form" onSubmit={handleOtpSubmit}>
+                <ValidatedField
+                  name="otp"
+                  label="Verification Code (OTP)"
+                  placeholder="Enter 6-digit OTP"
+                  validate={{
+                    required: { value: true, message: 'OTP is required.' },
+                    pattern: { value: /^\d{6}$/, message: 'OTP must be 6 digits.' },
+                  }}
+                  data-cy="otp"
+                />
+                <div className="d-flex gap-2">
+                  <Button id="verify-otp-submit" color="primary" type="submit" disabled={loading} data-cy="verifyOtp">
+                    Verify OTP
+                  </Button>
+                  <Button variant="outline-secondary" type="button" disabled={loading} onClick={handleResendOtp} data-cy="resendOtp">
+                    Resend OTP
+                  </Button>
+                  <Button variant="link" type="button" disabled={loading} onClick={() => dispatch(reset())}>
+                    Back
+                  </Button>
+                </div>
+              </ValidatedForm>
+            </div>
+          )}
           <p>&nbsp;</p>
           <Alert variant="warning">
-            <span>
-              <Translate contentKey="global.messages.info.authenticated.prefix">If you want to</Translate>{' '}
-            </span>
+            <span>Already have an account?</span>{' '}
             <Link to="/login" className="alert-link">
               <Translate contentKey="global.messages.info.authenticated.link">sign in</Translate>
             </Link>
-            <span>
-              <Translate contentKey="global.messages.info.authenticated.suffix">
-                , you can try the default accounts:
-                <br />- Administrator (login=&quot;admin&quot; and password=&quot;admin&quot;)
-                <br />- User (login=&quot;user&quot; and password=&quot;user&quot;).
-              </Translate>
-            </span>
           </Alert>
         </Col>
       </Row>

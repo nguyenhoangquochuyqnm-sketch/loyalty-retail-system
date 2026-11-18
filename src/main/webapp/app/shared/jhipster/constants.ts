@@ -6,6 +6,17 @@ export const AUTHENTICATION_TOKEN_KEY = 'jhi-authenticationToken';
 export const REFRESH_TOKEN_KEY = 'jhi-refreshToken';
 
 export enum Authority {
+  CUSTOMER = 'ROLE_CUSTOMER',
+  CASHIER = 'ROLE_CASHIER',
+  STORE_MANAGER = 'ROLE_STORE_MANAGER',
   ADMIN = 'ROLE_ADMIN',
-  USER = 'ROLE_USER',
 }
+
+export const ALL_AUTHORITIES: Authority[] = [Authority.CUSTOMER, Authority.CASHIER, Authority.STORE_MANAGER, Authority.ADMIN];
+
+export const toAuthority = (role?: string | null): string | undefined => {
+  if (!role) {
+    return undefined;
+  }
+  return role.startsWith('ROLE_') ? role : `ROLE_${role}`;
+};

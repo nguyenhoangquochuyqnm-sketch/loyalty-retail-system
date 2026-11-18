@@ -10,11 +10,12 @@ export const Login = () => {
   const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector(state => state.authentication.isAuthenticated);
   const loginError = useAppSelector(state => state.authentication.loginError);
+  const errorMessage = useAppSelector(state => state.authentication.errorMessage);
   const [showModal, setShowModal] = useState(true);
   const navigate = useNavigate();
   const pageLocation = useLocation();
 
-  const handleLogin = (username, password, rememberMe = false) => dispatch(login(username, password, rememberMe));
+  const handleLogin = (email: string, password: string, rememberMe = false) => dispatch(login(email, password, rememberMe));
 
   const handleClose = () => {
     setShowModal(false);
@@ -25,7 +26,15 @@ export const Login = () => {
   if (isAuthenticated) {
     return <Navigate to={from} replace />;
   }
-  return <LoginModal showModal={showModal} handleLogin={handleLogin} handleClose={handleClose} loginError={loginError} />;
+  return (
+    <LoginModal
+      showModal={showModal}
+      handleLogin={handleLogin}
+      handleClose={handleClose}
+      loginError={loginError}
+      errorMessage={errorMessage}
+    />
+  );
 };
 
 export default Login;

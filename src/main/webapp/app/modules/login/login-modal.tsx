@@ -8,13 +8,14 @@ import { type FieldError, type FieldValues, useForm } from 'react-hook-form';
 export interface ILoginModalProps {
   showModal: boolean;
   loginError: boolean;
-  handleLogin: (username: string, password: string, rememberMe: boolean) => void;
+  errorMessage?: string | null;
+  handleLogin: (email: string, password: string, rememberMe: boolean) => void;
   handleClose: () => void;
 }
 
 const LoginModal = (props: ILoginModalProps) => {
-  const login = ({ username, password, rememberMe }: FieldValues) => {
-    props.handleLogin(username, password, rememberMe);
+  const submitLogin = ({ email, password, rememberMe }: FieldValues) => {
+    props.handleLogin(email, password, rememberMe);
   };
 
   const {
@@ -23,10 +24,10 @@ const LoginModal = (props: ILoginModalProps) => {
     formState: { errors, touchedFields },
   } = useForm({ mode: 'onTouched' });
 
-  const { loginError, handleClose } = props;
+  const { loginError, errorMessage, handleClose } = props;
 
   const handleLoginSubmit = e => {
-    handleSubmit(login)(e);
+    handleSubmit(submitLogin)(e);
   };
 
   return (
@@ -40,24 +41,29 @@ const LoginModal = (props: ILoginModalProps) => {
             <Col md="12">
               {loginError && (
                 <Alert variant="danger" data-cy="loginError">
-                  <Translate contentKey="login.messages.error.authentication">
-                    <strong>Failed to sign in!</strong> Please check your credentials and try again.
-                  </Translate>
+                  {errorMessage ? (
+                    <span>{errorMessage}</span>
+                  ) : (
+                    <Translate contentKey="login.messages.error.authentication">
+                      <strong>Failed to sign in!</strong> Please check your credentials and try again.
+                    </Translate>
+                  )}
                 </Alert>
               )}
             </Col>
             <Col md="12">
               <ValidatedField
-                name="username"
-                label={translate('global.form.username.label')}
-                placeholder={translate('global.form.username.placeholder')}
+                name="email"
+                type="email"
+                label={translate('global.form.email.label')}
+                placeholder={translate('global.form.email.placeholder')}
                 required
                 autoFocus
-                data-cy="username"
-                validate={{ required: 'Username cannot be empty!' }}
+                data-cy="email"
+                validate={{ required: 'Email cannot be empty!' }}
                 register={register}
-                error={errors.username as FieldError}
-                isTouched={touchedFields.username}
+                error={errors.email as FieldError}
+                isTouched={touchedFields.email}
               />
               <ValidatedField
                 name="password"
@@ -82,11 +88,6 @@ const LoginModal = (props: ILoginModalProps) => {
             </Col>
           </Row>
           <div className="mt-1">&nbsp;</div>
-          <Alert variant="warning">
-            <Link to="/account/reset/request" data-cy="forgetYourPasswordSelector">
-              <Translate contentKey="login.password.forgot">Did you forget your password?</Translate>
-            </Link>
-          </Alert>
           <Alert variant="warning">
             <span>
               <Translate contentKey="global.messages.info.register.noaccount">You don&apos;t have an account yet?</Translate>

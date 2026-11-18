@@ -66,6 +66,11 @@ export const serializeAxiosError = (value: any): AxiosError | SerializedError =>
   return { message: String(value) };
 };
 
+export const extractBackendErrorMessage = (error: unknown, fallback = 'Request failed'): string => {
+  const axiosError = error as AxiosError<{ error?: { message?: string }; message?: string }> | undefined;
+  return axiosError?.response?.data?.error?.message ?? axiosError?.response?.data?.message ?? axiosError?.message ?? fallback;
+};
+
 export interface EntityState<T> {
   loading: boolean;
   errorMessage: string | null;

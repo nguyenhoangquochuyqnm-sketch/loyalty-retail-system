@@ -573,4 +573,36 @@ export interface CancelVoucherRequestDTO {
   reason: string;
 }
 
+// ── Phase 4 Admin Tiers & System Config Requests / Status ────────
+
+export interface MembershipTierStatusResponseDTO {
+  id: number;
+  isActive: boolean;
+}
+
+export interface CreateMembershipTierRequestDTO {
+  name: string;
+  threshold: number;
+  pointMultiplier: number;
+  evaluationMonths: number;
+  benefits: string;
+  rankOrder?: number | null;
+}
+
+export interface UpdateMembershipTierRequestDTO {
+  threshold: number;
+  pointMultiplier: number;
+  benefits: string;
+  version: number;
+  confirm?: boolean;
+}
+
+export interface UpdateMembershipTierStatusRequestDTO {
+  isActive: boolean;
+}
+
+export interface UpdateSystemConfigRequestDTO {
+  value: string;
+}
+
 export { Role };

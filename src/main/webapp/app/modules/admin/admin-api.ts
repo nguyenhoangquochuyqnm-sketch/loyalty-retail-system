@@ -11,18 +11,22 @@ import {
   AccountStatusResponseDTO,
   AssignStoreManagerRequestDTO,
   AssignStoreManagerResponseDTO,
+  AuditLogResponseDTO,
   CancelVoucherRequestDTO,
   CancelVoucherResponseDTO,
   CategoryRequestDTO,
   CategoryResponseDTO,
   CategoryStatusResponseDTO,
   CreateEarningRuleRequestDTO,
+  CreateMembershipTierRequestDTO,
   CreateRewardRequestDTO,
   CreateStoreManagerRequestDTO,
   CreateStoreRequestDTO,
   DataResponseDTO,
   EarningRuleResponseDTO,
   EarningRuleStatusResponseDTO,
+  MembershipTierResponseDTO,
+  MembershipTierStatusResponseDTO,
   PageResponseDTO,
   ProductRequestDTO,
   ProductResponseDTO,
@@ -34,16 +38,20 @@ import {
   StoreManagerResponseDTO,
   StoreResponseDTO,
   StoreStatusResponseDTO,
+  SystemConfigItemResponseDTO,
   UpdateAccountStatusRequestDTO,
   UpdateCategoryStatusRequestDTO,
   UpdateEarningRuleRequestDTO,
   UpdateEarningRuleStatusRequestDTO,
+  UpdateMembershipTierRequestDTO,
+  UpdateMembershipTierStatusRequestDTO,
   UpdateProductStatusRequestDTO,
   UpdateRewardRequestDTO,
   UpdateRewardStatusRequestDTO,
   UpdateRewardStockRequestDTO,
   UpdateStoreRequestDTO,
   UpdateStoreStatusRequestDTO,
+  UpdateSystemConfigRequestDTO,
   VoucherResponseDTO,
 } from 'app/shared/model/loyalty-api.model';
 
@@ -268,5 +276,77 @@ export const getVouchers = async (
 
 export const cancelVoucher = async (id: number, payload: CancelVoucherRequestDTO): Promise<CancelVoucherResponseDTO> => {
   const response = await axios.patch<CancelVoucherResponseDTO>(`/api/v1/vouchers/${id}/cancel`, payload);
+  return response.data;
+};
+
+// ── Membership Tiers (UC 16) ─────────────────────────────────────
+
+export const getMembershipTiers = async (): Promise<DataResponseDTO<MembershipTierResponseDTO>> => {
+  const response = await axios.get<DataResponseDTO<MembershipTierResponseDTO>>('/api/v1/membership-tiers');
+  return response.data;
+};
+
+export const createMembershipTier = async (payload: CreateMembershipTierRequestDTO): Promise<MembershipTierResponseDTO> => {
+  const response = await axios.post<MembershipTierResponseDTO>('/api/v1/membership-tiers', payload);
+  return response.data;
+};
+
+export const updateMembershipTier = async (id: number, payload: UpdateMembershipTierRequestDTO): Promise<MembershipTierResponseDTO> => {
+  const response = await axios.put<MembershipTierResponseDTO>(`/api/v1/membership-tiers/${id}`, payload);
+  return response.data;
+};
+
+export const updateMembershipTierStatus = async (
+  id: number,
+  payload: UpdateMembershipTierStatusRequestDTO,
+): Promise<MembershipTierStatusResponseDTO> => {
+  const response = await axios.patch<MembershipTierStatusResponseDTO>(`/api/v1/membership-tiers/${id}/status`, payload);
+  return response.data;
+};
+
+export const deleteMembershipTier = async (id: number): Promise<void> => {
+  await axios.delete(`/api/v1/membership-tiers/${id}`);
+};
+
+// ── System Configuration (Section 13.2–13.3) ─────────────────────
+
+export const getSystemConfigs = async (): Promise<DataResponseDTO<SystemConfigItemResponseDTO>> => {
+  const response = await axios.get<DataResponseDTO<SystemConfigItemResponseDTO>>('/api/v1/system-config');
+  return response.data;
+};
+
+export const updateSystemConfig = async (key: string, payload: UpdateSystemConfigRequestDTO): Promise<SystemConfigItemResponseDTO> => {
+  const response = await axios.put<SystemConfigItemResponseDTO>(`/api/v1/system-config/${encodeURIComponent(key)}`, payload);
+  return response.data;
+};
+
+// ── Audit Logs (Section 13.1) ────────────────────────────────────
+
+export interface AuditLogQueryParams {
+  actorId?: number;
+  action?: string;
+  entityType?: string;
+  entityId?: number;
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}
+
+export const getAuditLogs = async (params: AuditLogQueryParams = {}): Promise<PageResponseDTO<AuditLogResponseDTO>> => {
+  const trimmedAction = params.action?.trim();
+  const trimmedEntityType = params.entityType?.trim();
+  const response = await axios.get<PageResponseDTO<AuditLogResponseDTO>>('/api/v1/audit-logs', {
+    params: {
+      ...(params.actorId != null ? { actorId: params.actorId } : {}),
+      ...(trimmedAction ? { action: trimmedAction } : {}),
+      ...(trimmedEntityType ? { entityType: trimmedEntityType } : {}),
+      ...(params.entityId != null ? { entityId: params.entityId } : {}),
+      ...(params.from ? { from: params.from } : {}),
+      ...(params.to ? { to: params.to } : {}),
+      page: params.page ?? 1,
+      size: params.size ?? 20,
+    },
+  });
   return response.data;
 };

@@ -86,10 +86,19 @@ interface TemporalPlainDateLike {
   day: number;
 }
 
+interface TemporalPlainTimeLike {
+  hour: number;
+  minute: number;
+}
+
 interface TemporalApiLike {
   PlainDate?: {
     from: (value: string) => TemporalPlainDateLike;
     compare: (a: TemporalPlainDateLike, b: TemporalPlainDateLike) => number;
+  };
+  PlainTime?: {
+    from: (value: string) => TemporalPlainTimeLike;
+    compare: (a: TemporalPlainTimeLike, b: TemporalPlainTimeLike) => number;
   };
 }
 
@@ -146,6 +155,62 @@ export const isValidDateRange = (from?: string, to?: string): boolean => {
   }
   const cmp = comparePlainDates(from, to);
   return cmp !== null && cmp <= 0;
+};
+
+const parseIsoPlainTime = (value?: string | null): { hour: number; minute: number } | null => {
+  if (!value) {
+    return null;
+  }
+  const match = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const hour = Number.parseInt(match[1], 10);
+  const minute = Number.parseInt(match[2], 10);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return null;
+  }
+  return { hour, minute };
+};
+
+/**
+ * Compares two HH:mm wall-clock times without timezone drift.
+ * Uses native Temporal.PlainTime when supported, falling back to numeric H/M comparison.
+ */
+export const comparePlainTimes = (a: string, b: string): number | null => {
+  const temporal = (globalThis as { Temporal?: TemporalApiLike }).Temporal;
+  if (temporal?.PlainTime) {
+    try {
+      return temporal.PlainTime.compare(temporal.PlainTime.from(a), temporal.PlainTime.from(b));
+    } catch {
+      return null;
+    }
+  }
+  const ta = parseIsoPlainTime(a);
+  const tb = parseIsoPlainTime(b);
+  if (!ta || !tb) {
+    return null;
+  }
+  if (ta.hour !== tb.hour) {
+    return ta.hour < tb.hour ? -1 : 1;
+  }
+  if (ta.minute !== tb.minute) {
+    return ta.minute < tb.minute ? -1 : 1;
+  }
+  return 0;
+};
+
+export const isValidTimeWindow = (timeFrom?: string | null, timeTo?: string | null): boolean => {
+  const fromTrimmed = timeFrom?.trim() ?? '';
+  const toTrimmed = timeTo?.trim() ?? '';
+  if (!fromTrimmed && !toTrimmed) {
+    return true;
+  }
+  if (!fromTrimmed || !toTrimmed) {
+    return false;
+  }
+  const cmp = comparePlainTimes(fromTrimmed, toTrimmed);
+  return cmp !== null && cmp < 0;
 };
 
 export const formatPlainDate = (plainDate?: string | null): string => {

@@ -33,19 +33,22 @@ describe('Header', () => {
     ribbonEnv: 'dev',
     isInProduction: false,
     isOpenAPIEnabled: true,
+    hasSidebar: true,
+    sidebarOpen: false,
   };
 
   beforeEach(() => {
     // Keep clean DOM per test
   });
 
-  it('should render Admin menu and dev ribbon when authenticated as ADMIN in dev profile', () => {
+  it('should render sidebar toggle and dev ribbon instead of topbar admin dropdown when authenticated as ADMIN in dev profile', () => {
     const html = renderHeader(baseProps);
 
     expect(html).toContain('navbar');
-    expect(html).toContain('admin-menu');
+    expect(html).toContain('controlPanelToggleBtn');
     expect(html).toContain('account-menu');
     expect(html).toContain('ribbon');
+    expect(html).not.toContain('admin-menu');
     expect(html).not.toContain('entity-menu');
   });
 
@@ -57,7 +60,7 @@ describe('Header', () => {
       isOpenAPIEnabled: false,
     });
 
-    expect(html).toContain('admin-menu');
+    expect(html).toContain('controlPanelToggleBtn');
     expect(html).not.toContain('ribbon');
   });
 
@@ -65,13 +68,14 @@ describe('Header', () => {
     const html = renderHeader({
       ...baseProps,
       isAdmin: false,
+      hasSidebar: false,
       authorities: [Authority.CUSTOMER],
       userEmail: 'customer@loyalty.local',
       role: 'CUSTOMER',
       isInProduction: true,
     });
 
-    expect(html).not.toContain('admin-menu');
+    expect(html).not.toContain('controlPanelToggleBtn');
     expect(html).toContain('/customer/rewards');
     expect(html).toContain('/customer/vouchers');
     expect(html).toContain('/customer/ledger');
@@ -83,13 +87,14 @@ describe('Header', () => {
       ...baseProps,
       isAuthenticated: false,
       isAdmin: false,
+      hasSidebar: false,
       authorities: [],
       userEmail: undefined,
       role: undefined,
       isInProduction: true,
     });
 
-    expect(html).not.toContain('admin-menu');
+    expect(html).not.toContain('controlPanelToggleBtn');
     expect(html).toContain('/login');
     expect(html).toContain('/account/register');
   });

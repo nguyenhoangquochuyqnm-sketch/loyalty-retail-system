@@ -9,6 +9,7 @@ import { parseBackendError } from 'app/shared/reducers/reducer.utils';
 
 import {
   comparePlainDates,
+  comparePlainTimes,
   formatBusinessDateTime,
   formatDiscountLabel,
   formatPlainDate,
@@ -17,6 +18,7 @@ import {
   formatVnd,
   generateIdempotencyKey,
   isValidDateRange,
+  isValidTimeWindow,
 } from './format-utils';
 
 describe('format-utils & backend error parsing', () => {
@@ -46,6 +48,19 @@ describe('format-utils & backend error parsing', () => {
     expect(isValidDateRange('2026-10-01', '2026-10-31')).toBe(true);
     expect(isValidDateRange('2026-10-31', '2026-10-01')).toBe(false);
     expect(formatPlainDate('2026-10-05')).toBe('05/10/2026');
+  });
+
+  it('compares and validates location-agnostic wall-clock time windows', () => {
+    expect(comparePlainTimes('14:00', '17:00')).toBe(-1);
+    expect(comparePlainTimes('14:00', '14:00')).toBe(0);
+    expect(comparePlainTimes('17:00', '14:00')).toBe(1);
+    expect(comparePlainTimes('25:00', '14:00')).toBeNull();
+    expect(isValidTimeWindow('', '')).toBe(true);
+    expect(isValidTimeWindow('14:00', '')).toBe(false);
+    expect(isValidTimeWindow('', '17:00')).toBe(false);
+    expect(isValidTimeWindow('14:00', '14:00')).toBe(false);
+    expect(isValidTimeWindow('17:00', '14:00')).toBe(false);
+    expect(isValidTimeWindow('14:00', '17:00')).toBe(true);
   });
 
   it('generates valid UUID v4 idempotency keys', () => {

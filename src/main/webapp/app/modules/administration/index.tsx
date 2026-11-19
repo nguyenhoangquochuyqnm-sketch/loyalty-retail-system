@@ -1,6 +1,11 @@
 import React from 'react';
 import { Route } from 'react-router';
 
+import CatalogManagement from 'app/modules/admin/catalog-management';
+import EarningRulesManagement from 'app/modules/admin/earning-rules-management';
+import RewardsVouchersManagement from 'app/modules/admin/rewards-vouchers-management';
+import StoreManagersManagement from 'app/modules/admin/store-managers-management';
+import StoresManagement from 'app/modules/admin/stores-management';
 import PhasePlaceholder from 'app/shared/components/phase-placeholder';
 import ErrorBoundaryRoutes from 'app/shared/error/error-boundary-routes';
 import PageNotFound from 'app/shared/error/page-not-found';
@@ -11,28 +16,11 @@ import Health from './health/health';
 const AdministrationRoutes = () => (
   <div>
     <ErrorBoundaryRoutes>
-      <Route
-        path="stores"
-        element={<PhasePlaceholder title="Stores Management" phase="Phase 3" description="Branch setup and deactivation controls." />}
-      />
-      <Route
-        path="store-managers"
-        element={
-          <PhasePlaceholder title="Store Manager Accounts" phase="Phase 3" description="Manager provisioning and store assignment." />
-        }
-      />
-      <Route
-        path="catalog"
-        element={<PhasePlaceholder title="Products & Categories" phase="Phase 3" description="Catalog and category lifecycle." />}
-      />
-      <Route
-        path="earning-rules"
-        element={<PhasePlaceholder title="Earning Rules Engine" phase="Phase 3" description="Point calculation rules and schedules." />}
-      />
-      <Route
-        path="rewards"
-        element={<PhasePlaceholder title="Rewards & Vouchers" phase="Phase 3" description="Reward stock & issued voucher controls." />}
-      />
+      <Route path="stores" element={<StoresManagement />} />
+      <Route path="store-managers" element={<StoreManagersManagement />} />
+      <Route path="catalog" element={<CatalogManagement />} />
+      <Route path="earning-rules" element={<EarningRulesManagement />} />
+      <Route path="rewards" element={<RewardsVouchersManagement />} />
       <Route
         path="membership-tiers"
         element={<PhasePlaceholder title="Membership Tiers" phase="Phase 4" description="Tier thresholds, multipliers, and benefits." />}

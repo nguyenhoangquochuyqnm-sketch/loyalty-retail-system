@@ -23,7 +23,7 @@ import { hasAnyAuthority } from 'app/shared/auth/private-route';
 import { Authority } from 'app/shared/jhipster/constants';
 import { Role } from 'app/shared/model/loyalty-api.model';
 
-import { AccountMenu, AdminMenu } from '../menus';
+import { AccountMenu } from '../menus';
 import { Brand } from './header-components';
 
 export interface IHeaderProps {
@@ -36,6 +36,10 @@ export interface IHeaderProps {
   isInProduction: boolean;
   isOpenAPIEnabled: boolean;
   currentLocale?: string;
+  hasSidebar?: boolean;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
+  sidebarToggleRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 const Header = (props: IHeaderProps) => {
@@ -169,10 +173,24 @@ const Header = (props: IHeaderProps) => {
       <header
         ref={headerRef}
         data-cy="navbar"
-        className={`site-header navbar ${isWide ? 'is-wide' : ''} ${isMeasuring ? 'is-measuring' : ''}`.trim()}
+        className={`site-header navbar ${isWide ? 'is-wide' : ''} ${isMeasuring ? 'is-measuring' : ''} ${props.hasSidebar ? 'has-sidebar' : ''}`.trim()}
       >
         <div ref={innerRef} className="header-inner">
           <div className="brand-cluster">
+            {props.hasSidebar && (
+              <button
+                ref={props.sidebarToggleRef}
+                type="button"
+                className="sidebar-toggle-button"
+                aria-label="Toggle Control Panel"
+                aria-expanded={Boolean(props.sidebarOpen)}
+                aria-controls="control-panel-sidebar"
+                onClick={props.onToggleSidebar}
+                data-cy="controlPanelToggleBtn"
+              >
+                <FontAwesomeIcon icon={faBars} aria-hidden="true" />
+              </button>
+            )}
             <Brand />
             {renderDevRibbon()}
           </div>
@@ -251,10 +269,6 @@ const Header = (props: IHeaderProps) => {
                     </Link>
                   </li>
                 </>
-              )}
-
-              {props.isAuthenticated && isAdmin && (
-                <AdminMenu showOpenAPI={props.isOpenAPIEnabled} isWide={isWide} onItemNavigate={closeCollapsedMenu} />
               )}
 
               <AccountMenu

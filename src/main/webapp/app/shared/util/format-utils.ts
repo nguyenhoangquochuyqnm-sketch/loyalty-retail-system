@@ -210,7 +210,7 @@ export const isValidTimeWindow = (timeFrom?: string | null, timeTo?: string | nu
     return false;
   }
   const cmp = comparePlainTimes(fromTrimmed, toTrimmed);
-  return cmp !== null && cmp < 0;
+  return cmp !== null && cmp !== 0;
 };
 
 export const formatPlainDate = (plainDate?: string | null): string => {

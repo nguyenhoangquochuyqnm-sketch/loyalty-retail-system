@@ -59,7 +59,8 @@ describe('format-utils & backend error parsing', () => {
     expect(isValidTimeWindow('14:00', '')).toBe(false);
     expect(isValidTimeWindow('', '17:00')).toBe(false);
     expect(isValidTimeWindow('14:00', '14:00')).toBe(false);
-    expect(isValidTimeWindow('17:00', '14:00')).toBe(false);
+    expect(isValidTimeWindow('08:00', '00:00')).toBe(true);
+    expect(isValidTimeWindow('22:00', '02:00')).toBe(true);
     expect(isValidTimeWindow('14:00', '17:00')).toBe(true);
   });
 

@@ -296,12 +296,14 @@ describe('Admin Phase 3 Management Modules (UC 11–UC 15)', () => {
 
     await waitFor(() => expect(screen.getByText('Happy Hour Beverages')).toBeTruthy());
 
-    // Attempt creating an overlapping rule
+    // Attempt creating an overlapping rule (including midnight-ending 08:00 - 00:00 window)
     fireEvent.click(container.querySelector('[data-cy="addRuleBtn"]') as HTMLElement);
     fireEvent.change(container.querySelector('[data-cy="ruleNameInput"]') as HTMLInputElement, { target: { value: 'Overlap Rule' } });
     fireEvent.change(container.querySelector('[data-cy="ruleAmountInput"]') as HTMLInputElement, { target: { value: '5000' } });
     fireEvent.change(container.querySelector('[data-cy="ruleValidFromInput"]') as HTMLInputElement, { target: { value: '2026-10-05' } });
     fireEvent.change(container.querySelector('[data-cy="ruleValidToInput"]') as HTMLInputElement, { target: { value: '2026-10-20' } });
+    fireEvent.change(container.querySelector('[data-cy="ruleTimeFromInput"]') as HTMLInputElement, { target: { value: '08:00' } });
+    fireEvent.change(container.querySelector('[data-cy="ruleTimeToInput"]') as HTMLInputElement, { target: { value: '00:00' } });
     fireEvent.submit(container.querySelector('[data-cy="ruleFormDialog"] form') as HTMLFormElement);
 
     await waitFor(() => expect(container.querySelector('[data-cy="ruleFormErrorAlert"]')).toBeTruthy());

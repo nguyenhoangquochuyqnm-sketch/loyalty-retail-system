@@ -56,7 +56,7 @@ const validateRuleFields = (
     errors.amountPerPoint = 'Amount per point must be greater than 0 VND.';
   }
   if (!isValidTimeWindow(timeFrom, timeTo)) {
-    errors.timeWindow = 'Provide both start and end times with start strictly before end, or leave both blank for all day.';
+    errors.timeWindow = 'Provide both start and end times (they cannot be identical), or leave both blank for all day.';
   }
   if (!validFrom || !validTo) {
     errors.dateRange = 'Both valid-from and valid-to dates are required.';

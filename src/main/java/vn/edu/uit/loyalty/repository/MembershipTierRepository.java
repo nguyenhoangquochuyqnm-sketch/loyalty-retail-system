@@ -17,8 +17,11 @@ public interface MembershipTierRepository extends JpaRepository<MembershipTier, 
 
     Optional<MembershipTier> findFirstByOrderByRankOrderAsc();
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<MembershipTier> findAllByOrderByRankOrderAsc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from MembershipTier t order by t.rankOrder asc")
+    List<MembershipTier> findAllForUpdateOrderByRankOrderAsc();
 
     @Query(
         """

@@ -6,7 +6,6 @@ import Home from 'app/modules/home/home';
 import Login from 'app/modules/login/login';
 import Logout from 'app/modules/login/logout';
 import PrivateRoute from 'app/shared/auth/private-route';
-import PhasePlaceholder from 'app/shared/components/phase-placeholder';
 import ErrorBoundaryRoutes from 'app/shared/error/error-boundary-routes';
 import PageNotFound from 'app/shared/error/page-not-found';
 import { Authority } from 'app/shared/jhipster/constants';
@@ -16,6 +15,7 @@ const loading = <div>loading ...</div>;
 const Customer = React.lazy(() => import('app/modules/customer'));
 const Pos = React.lazy(() => import('app/modules/pos'));
 const CashierManagement = React.lazy(() => import('app/modules/manager/cashier-management'));
+const ReportsPage = React.lazy(() => import('app/modules/reports/reports-page'));
 const Admin = React.lazy(() => import('app/modules/administration'));
 
 const AppRoutes = () => {
@@ -55,11 +55,7 @@ const AppRoutes = () => {
             path="reports/*"
             element={
               <PrivateRoute hasAnyAuthorities={[Authority.STORE_MANAGER, Authority.ADMIN]}>
-                <PhasePlaceholder
-                  title="Business Analytics & Reports"
-                  phase="Phase 4"
-                  description="Revenue, points, and membership tier distribution reports."
-                />
+                <ReportsPage />
               </PrivateRoute>
             }
           />

@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import jakarta.persistence.LockModeType;
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -20,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import vn.edu.uit.loyalty.domain.AuditLog;
@@ -204,7 +207,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Platinum")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold, diamond));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold, diamond));
 
         when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(invocation -> {
             MembershipTier tier = invocation.getArgument(0);
@@ -281,7 +284,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Diamond")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
 
         when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(invocation -> {
             MembershipTier tier = invocation.getArgument(0);
@@ -343,7 +346,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Bronze Plus")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold, diamond));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold, diamond));
 
         when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(invocation -> {
             MembershipTier tier = invocation.getArgument(0);
@@ -410,7 +413,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Free")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver));
 
         CreateMembershipTierRequestDTO zeroThreshold = new CreateMembershipTierRequestDTO(
             "Free",
@@ -453,7 +456,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Special")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
 
         CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
             "Special",
@@ -496,7 +499,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Invalid Order")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
 
         CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
             "Invalid Order",
@@ -539,7 +542,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Invalid Multiplier")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
 
         CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
             "Invalid Multiplier",
@@ -572,7 +575,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Displace Silver")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver));
 
         CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
             "Displace Silver",
@@ -605,7 +608,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.existsByNameIgnoreCase("Too Far")).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver));
 
         CreateMembershipTierRequestDTO request = new CreateMembershipTierRequestDTO(
             "Too Far",
@@ -1065,7 +1068,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.findById(1L)).thenReturn(Optional.of(silver));
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver));
 
         UpdateMembershipTierRequestDTO request = new UpdateMembershipTierRequestDTO(
             BigDecimal.valueOf(1000000),
@@ -1123,7 +1126,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(gold));
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold, diamond));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold, diamond));
 
         UpdateMembershipTierRequestDTO request = new UpdateMembershipTierRequestDTO(
             BigDecimal.valueOf(35000000),
@@ -1169,7 +1172,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(gold));
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
 
         UpdateMembershipTierRequestDTO request = new UpdateMembershipTierRequestDTO(
             BigDecimal.valueOf(10000000),
@@ -1218,7 +1221,7 @@ class MembershipTierServiceTest {
         Member m2 = Member.builder().id(102L).tier(gold).build();
 
         when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(gold));
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
         when(memberRepository.findAllWithRelationshipsBy()).thenReturn(List.of(m1, m2));
         when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(101L), any(Instant.class))).thenReturn(BigDecimal.valueOf(12000000));
         when(invoiceRepository.sumTotalByMemberIdAndPaidAtAfter(eq(102L), any(Instant.class))).thenReturn(BigDecimal.valueOf(20000000));
@@ -1271,7 +1274,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(gold));
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
         when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(invocation -> {
             MembershipTier saved = invocation.getArgument(0);
             saved.setVersion(3L);
@@ -1334,7 +1337,7 @@ class MembershipTierServiceTest {
             .build();
 
         when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(gold));
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(silver, gold));
         when(memberRepository.findAllWithRelationshipsBy()).thenReturn(List.of());
         when(membershipTierRepository.saveAndFlush(any(MembershipTier.class))).thenAnswer(inv -> inv.getArgument(0));
         when(memberRepository.countByTierId(2L)).thenReturn(0L);
@@ -1531,7 +1534,7 @@ class MembershipTierServiceTest {
         when(membershipTierRepository.findById(3L)).thenReturn(Optional.of(platinum));
         when(memberRepository.existsByTierId(3L)).thenReturn(false);
         when(tierHistoryRepository.existsByFromTierIdOrToTierId(3L, 3L)).thenReturn(false);
-        when(membershipTierRepository.findAllByOrderByRankOrderAsc()).thenReturn(List.of(diamond));
+        when(membershipTierRepository.findAllForUpdateOrderByRankOrderAsc()).thenReturn(List.of(diamond));
 
         membershipTierService.deleteMembershipTier(3L);
 
@@ -1644,5 +1647,16 @@ class MembershipTierServiceTest {
 
         verify(membershipTierRepository, never()).delete(any(MembershipTier.class));
         verify(auditLogRepository, never()).save(any());
+    }
+
+    @Test
+    void membershipTierRepository_readQueryHasNoLockAndForUpdateQueryUsesPessimisticWrite() throws NoSuchMethodException {
+        Method readQuery = MembershipTierRepository.class.getMethod("findAllByOrderByRankOrderAsc");
+        Method writeLockQuery = MembershipTierRepository.class.getMethod("findAllForUpdateOrderByRankOrderAsc");
+
+        assertThat(readQuery.getAnnotation(Lock.class)).isNull();
+        Lock writeLock = writeLockQuery.getAnnotation(Lock.class);
+        assertThat(writeLock).isNotNull();
+        assertThat(writeLock.value()).isEqualTo(LockModeType.PESSIMISTIC_WRITE);
     }
 }

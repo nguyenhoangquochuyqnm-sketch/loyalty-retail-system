@@ -98,7 +98,7 @@ public class MembershipTierService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.DUPLICATE_NAME);
         }
 
-        List<MembershipTier> existingTiers = this.membershipTierRepository.findAllByOrderByRankOrderAsc();
+        List<MembershipTier> existingTiers = this.membershipTierRepository.findAllForUpdateOrderByRankOrderAsc();
 
         boolean duplicateThreshold = existingTiers.stream().anyMatch(t -> t.getThreshold().compareTo(request.threshold()) == 0);
         if (duplicateThreshold) {
@@ -180,7 +180,7 @@ public class MembershipTierService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ErrorConstants.VERSION_CONFLICT);
         }
 
-        List<MembershipTier> allTiers = this.membershipTierRepository.findAllByOrderByRankOrderAsc();
+        List<MembershipTier> allTiers = this.membershipTierRepository.findAllForUpdateOrderByRankOrderAsc();
 
         List<MembershipTier> simulatedTiers = new ArrayList<>();
         for (MembershipTier tier : allTiers) {
@@ -322,7 +322,7 @@ public class MembershipTierService {
         this.membershipTierRepository.flush();
 
         List<MembershipTier> tiersToShift = this.membershipTierRepository
-            .findAllByOrderByRankOrderAsc()
+            .findAllForUpdateOrderByRankOrderAsc()
             .stream()
             .filter(t -> t.getRankOrder() > deletedRankOrder)
             .toList();

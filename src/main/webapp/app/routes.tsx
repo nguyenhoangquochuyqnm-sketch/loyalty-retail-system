@@ -15,6 +15,7 @@ const loading = <div>loading ...</div>;
 
 const Customer = React.lazy(() => import('app/modules/customer'));
 const Pos = React.lazy(() => import('app/modules/pos'));
+const CashierManagement = React.lazy(() => import('app/modules/manager/cashier-management'));
 const Admin = React.lazy(() => import('app/modules/administration'));
 
 const AppRoutes = () => {
@@ -46,7 +47,7 @@ const AppRoutes = () => {
             path="manager/cashiers/*"
             element={
               <PrivateRoute hasAnyAuthorities={[Authority.STORE_MANAGER]}>
-                <PhasePlaceholder title="Cashier Accounts Management" phase="Phase 3" description="Manage store-scoped cashier accounts." />
+                <CashierManagement />
               </PrivateRoute>
             }
           />

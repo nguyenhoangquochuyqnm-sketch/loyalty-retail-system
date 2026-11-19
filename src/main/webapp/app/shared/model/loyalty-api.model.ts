@@ -406,4 +406,171 @@ export interface AuditLogResponseDTO {
   createdAt: string;
 }
 
+// ── Phase 3 Store Manager & Admin Requests / Status Responses ───
+
+export interface AccountStatusResponseDTO {
+  id: number;
+  status: AccountStatus;
+}
+
+export interface StoreStatusResponseDTO {
+  id: number;
+  status: StoreStatus;
+}
+
+export interface AssignStoreManagerResponseDTO {
+  id: number;
+  storeId: number | null;
+  message: string;
+}
+
+export interface CategoryStatusResponseDTO {
+  id: number;
+  status: CategoryStatus;
+}
+
+export interface ProductStatusResponseDTO {
+  id: number;
+  status: ProductStatus;
+}
+
+export interface EarningRuleStatusResponseDTO {
+  id: number;
+  status: RuleStatus;
+}
+
+export interface RewardStockResponseDTO {
+  id: number;
+  stockQuantity: number;
+  previousQuantity: number;
+  version: number;
+}
+
+export interface RewardStatusResponseDTO {
+  id: number;
+  status: RewardStatus;
+}
+
+export interface CancelVoucherResponseDTO {
+  id: number;
+  status: VoucherStatus;
+}
+
+export interface CreateCashierRequestDTO {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface UpdateCashierRequestDTO {
+  name: string;
+}
+
+export interface UpdateAccountStatusRequestDTO {
+  status: AccountStatus;
+}
+
+export interface CreateStoreRequestDTO {
+  name: string;
+  address: string;
+  phone: string;
+  managerId?: number | null;
+}
+
+export interface UpdateStoreRequestDTO {
+  name: string;
+  address: string;
+  phone: string;
+}
+
+export interface UpdateStoreStatusRequestDTO {
+  status: StoreStatus;
+  confirm?: boolean;
+}
+
+export interface CreateStoreManagerRequestDTO {
+  name: string;
+  email: string;
+  password: string;
+  storeId?: number | null;
+}
+
+export interface AssignStoreManagerRequestDTO {
+  storeId: number | null;
+}
+
+export interface CategoryRequestDTO {
+  name: string;
+}
+
+export interface UpdateCategoryStatusRequestDTO {
+  status: CategoryStatus;
+  confirm?: boolean;
+}
+
+export interface ProductRequestDTO {
+  code: string;
+  name: string;
+  price: number;
+  categoryId: number;
+}
+
+export interface UpdateProductStatusRequestDTO {
+  status: ProductStatus;
+}
+
+export interface CreateEarningRuleRequestDTO {
+  name: string;
+  amountPerPoint: number;
+  categoryId: number | null;
+  timeFrom: string | null;
+  timeTo: string | null;
+  validFrom: string;
+  validTo: string;
+}
+
+export interface UpdateEarningRuleRequestDTO extends CreateEarningRuleRequestDTO {
+  version: number;
+}
+
+export interface UpdateEarningRuleStatusRequestDTO {
+  status: RuleStatus;
+}
+
+export interface CreateRewardRequestDTO {
+  name: string;
+  description?: string | null;
+  discountType: DiscountType;
+  discountValue: number;
+  minInvoiceAmount?: number;
+  pointsRequired: number;
+  stockQuantity: number;
+  validityDays: number;
+}
+
+export interface UpdateRewardRequestDTO {
+  name: string;
+  description?: string | null;
+  discountType: DiscountType;
+  discountValue: number;
+  minInvoiceAmount?: number;
+  pointsRequired: number;
+  validityDays: number;
+  version: number;
+}
+
+export interface UpdateRewardStockRequestDTO {
+  delta: number;
+  reason: string;
+  version: number;
+}
+
+export interface UpdateRewardStatusRequestDTO {
+  status: RewardStatus;
+}
+
+export interface CancelVoucherRequestDTO {
+  reason: string;
+}
+
 export { Role };

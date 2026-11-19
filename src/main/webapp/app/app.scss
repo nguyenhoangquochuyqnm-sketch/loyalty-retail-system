@@ -61,11 +61,19 @@ p {
   flex-direction: column;
   background: radial-gradient(circle at top right, rgba(79, 70, 229, 0.05), transparent 42%), var(--loyalty-bg-canvas);
 
+  .app-shell {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
   .view-container {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     inline-size: 100%;
+    min-inline-size: 0;
     padding-block: 1.25rem 0;
     padding-inline: clamp(0.875rem, 2.5vw, 2rem);
   }
@@ -76,6 +84,18 @@ p {
     max-inline-size: 1380px;
     margin-inline: auto;
     padding-block-end: 2rem;
+  }
+
+  @media (width >= 62rem) {
+    .app-shell--with-sidebar {
+      display: grid;
+      grid-template-columns: 16.5rem minmax(0, 1fr);
+      align-items: start;
+
+      .app-main-container {
+        max-inline-size: none;
+      }
+    }
   }
 }
 
@@ -221,5 +241,51 @@ a.anchor-btn:hover {
   .btn,
   .border-hover {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   Accessible In-Page Tablists
+   ========================================================================== */
+.loyalty-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--loyalty-border-strong);
+  scroll-snap-type: inline proximity;
+}
+
+.loyalty-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  padding: 0.625rem 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--loyalty-ink-muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--loyalty-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--loyalty-accent);
+    outline-offset: -2px;
+  }
+
+  &[aria-selected='true'] {
+    color: var(--loyalty-accent);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--loyalty-accent);
+    }
   }
 }

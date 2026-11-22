@@ -18,26 +18,26 @@ export const ApiPagination = ({ pagination, onPageChange, onSizeChange, disabled
   const lastItem = Math.min(page * size, totalElements);
 
   return (
-    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3" data-cy="apiPagination">
-      <div className="text-muted small">
+    <div className="loyalty-pagination" data-cy="apiPagination">
+      <div className="loyalty-pagination__meta text-muted small">
         Showing {firstItem}–{lastItem} of {totalElements} items
       </div>
-      <div className="d-flex align-items-center gap-2">
+      <div className="loyalty-pagination__controls">
         {onSizeChange && (
           <Form.Select
             size="sm"
+            className="loyalty-select"
             aria-label="Items per page"
             value={size}
             disabled={disabled}
             onChange={e => onSizeChange(Number.parseInt(e.target.value, 10))}
-            style={{ width: 'auto' }}
           >
             <option value={10}>10 / page</option>
             <option value={20}>20 / page</option>
             <option value={50}>50 / page</option>
           </Form.Select>
         )}
-        <div className="btn-group btn-group-sm" role="group" aria-label="Pagination controls">
+        <div className="btn-group btn-group-sm loyalty-pagination__pager" role="group" aria-label="Pagination controls">
           <Button variant="outline-secondary" disabled={disabled || page <= 1} onClick={() => onPageChange(1)}>
             First
           </Button>

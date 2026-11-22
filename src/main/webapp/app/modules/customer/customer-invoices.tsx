@@ -219,11 +219,11 @@ export const CustomerInvoices = () => {
                 </Form.Group>
               </Col>
               <Col md={4} className="d-flex gap-2">
-                <Button type="submit" variant="primary" disabled={loading || !dateRangeValid}>
+                <Button type="submit" variant="primary" className="flex-fill" disabled={loading || !dateRangeValid}>
                   <FontAwesomeIcon icon={faFilter} className="me-1" aria-hidden="true" />
                   Apply
                 </Button>
-                <Button type="button" variant="outline-secondary" onClick={handleResetFilters} disabled={loading}>
+                <Button type="button" variant="outline-secondary" className="flex-fill" onClick={handleResetFilters} disabled={loading}>
                   Reset
                 </Button>
               </Col>

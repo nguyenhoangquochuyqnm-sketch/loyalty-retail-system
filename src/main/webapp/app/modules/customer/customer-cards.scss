@@ -1,0 +1,672 @@
+/* ==========================================================================
+   Customer Rewards Catalog & My Vouchers Visual Themes
+   ========================================================================== */
+
+.loyalty-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
+  gap: 1.125rem;
+  align-items: stretch;
+}
+
+@media (width < 36rem) {
+  .loyalty-page-toolbar {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Theme palette tokens (all combinations satisfy WCAG AA >= 4.5:1 text contrast) */
+.loyalty-theme--vip {
+  --loyalty-theme-bg: linear-gradient(135deg, #1e1b4b, #312e81 60%, #4338ca);
+  --loyalty-theme-bg-oklab: linear-gradient(135deg var(--in-oklab), #1e1b4b, #312e81 60%, #4338ca);
+  --loyalty-theme-ink: #f8fafc;
+  --loyalty-theme-subink: #fde68a;
+  --loyalty-theme-accent: #f59e0b;
+  --loyalty-theme-chip-bg: rgba(251, 191, 36, 0.2);
+  --loyalty-theme-chip-border: rgba(251, 191, 36, 0.45);
+  --loyalty-theme-chip-ink: #fef3c7;
+  --loyalty-theme-icon-bg: rgba(255, 255, 255, 0.14);
+  --loyalty-theme-icon-ink: #fde68a;
+  --loyalty-theme-border: rgba(79, 70, 229, 0.28);
+  --loyalty-theme-pattern: rgba(251, 191, 36, 0.12);
+  --loyalty-ticket-stripe: #3730a3;
+  --loyalty-ticket-tint: #eef2ff;
+  --loyalty-ticket-ink: #312e81;
+}
+
+.loyalty-theme--beverage {
+  --loyalty-theme-bg: linear-gradient(135deg, #fef3c7, #fde68a);
+  --loyalty-theme-bg-oklab: linear-gradient(135deg var(--in-oklab), #fef3c7, #fde68a);
+  --loyalty-theme-ink: #451a03;
+  --loyalty-theme-subink: #92400e;
+  --loyalty-theme-accent: #b45309;
+  --loyalty-theme-chip-bg: rgba(146, 64, 14, 0.12);
+  --loyalty-theme-chip-border: rgba(146, 64, 14, 0.24);
+  --loyalty-theme-chip-ink: #78350f;
+  --loyalty-theme-icon-bg: #ffffff;
+  --loyalty-theme-icon-ink: #b45309;
+  --loyalty-theme-border: rgba(217, 119, 6, 0.28);
+  --loyalty-theme-pattern: rgba(180, 83, 9, 0.08);
+  --loyalty-ticket-stripe: #d97706;
+  --loyalty-ticket-tint: #fffbeb;
+  --loyalty-ticket-ink: #78350f;
+}
+
+.loyalty-theme--dining {
+  --loyalty-theme-bg: linear-gradient(135deg, #ffe4e6, #fecdd3);
+  --loyalty-theme-bg-oklab: linear-gradient(135deg var(--in-oklab), #ffe4e6, #fecdd3);
+  --loyalty-theme-ink: #4c0519;
+  --loyalty-theme-subink: #9f1239;
+  --loyalty-theme-accent: #be123c;
+  --loyalty-theme-chip-bg: rgba(159, 18, 57, 0.1);
+  --loyalty-theme-chip-border: rgba(159, 18, 57, 0.22);
+  --loyalty-theme-chip-ink: #881337;
+  --loyalty-theme-icon-bg: #ffffff;
+  --loyalty-theme-icon-ink: #be123c;
+  --loyalty-theme-border: rgba(225, 29, 72, 0.24);
+  --loyalty-theme-pattern: rgba(190, 18, 60, 0.08);
+  --loyalty-ticket-stripe: #e11d48;
+  --loyalty-ticket-tint: #fff1f2;
+  --loyalty-ticket-ink: #881337;
+}
+
+.loyalty-theme--merch {
+  --loyalty-theme-bg: linear-gradient(135deg, #ccfbf1, #99f6e4);
+  --loyalty-theme-bg-oklab: linear-gradient(135deg var(--in-oklab), #ccfbf1, #99f6e4);
+  --loyalty-theme-ink: #042f2e;
+  --loyalty-theme-subink: #115e59;
+  --loyalty-theme-accent: #0f766e;
+  --loyalty-theme-chip-bg: rgba(17, 94, 89, 0.12);
+  --loyalty-theme-chip-border: rgba(17, 94, 89, 0.24);
+  --loyalty-theme-chip-ink: #134e4a;
+  --loyalty-theme-icon-bg: #ffffff;
+  --loyalty-theme-icon-ink: #0f766e;
+  --loyalty-theme-border: rgba(13, 148, 136, 0.28);
+  --loyalty-theme-pattern: rgba(15, 118, 110, 0.08);
+  --loyalty-ticket-stripe: #0d9488;
+  --loyalty-ticket-tint: #f0fdfa;
+  --loyalty-ticket-ink: #134e4a;
+}
+
+.loyalty-theme--percent {
+  --loyalty-theme-bg: linear-gradient(135deg, #e0f2fe, #bae6fd);
+  --loyalty-theme-bg-oklab: linear-gradient(135deg var(--in-oklab), #e0f2fe, #bae6fd);
+  --loyalty-theme-ink: #082f49;
+  --loyalty-theme-subink: #075985;
+  --loyalty-theme-accent: #0369a1;
+  --loyalty-theme-chip-bg: rgba(7, 89, 133, 0.11);
+  --loyalty-theme-chip-border: rgba(7, 89, 133, 0.22);
+  --loyalty-theme-chip-ink: #0c4a6e;
+  --loyalty-theme-icon-bg: #ffffff;
+  --loyalty-theme-icon-ink: #0284c7;
+  --loyalty-theme-border: rgba(2, 132, 199, 0.26);
+  --loyalty-theme-pattern: rgba(3, 105, 161, 0.08);
+  --loyalty-ticket-stripe: #0284c7;
+  --loyalty-ticket-tint: #f0f9ff;
+  --loyalty-ticket-ink: #0c4a6e;
+}
+
+.loyalty-theme--cash {
+  --loyalty-theme-bg: linear-gradient(135deg, #d1fae5, #a7f3d0);
+  --loyalty-theme-bg-oklab: linear-gradient(135deg var(--in-oklab), #d1fae5, #a7f3d0);
+  --loyalty-theme-ink: #022c22;
+  --loyalty-theme-subink: #065f46;
+  --loyalty-theme-accent: #047857;
+  --loyalty-theme-chip-bg: rgba(6, 95, 70, 0.11);
+  --loyalty-theme-chip-border: rgba(6, 95, 70, 0.22);
+  --loyalty-theme-chip-ink: #064e3b;
+  --loyalty-theme-icon-bg: #ffffff;
+  --loyalty-theme-icon-ink: #059669;
+  --loyalty-theme-border: rgba(5, 150, 105, 0.28);
+  --loyalty-theme-pattern: rgba(4, 120, 87, 0.08);
+  --loyalty-ticket-stripe: #059669;
+  --loyalty-ticket-tint: #ecfdf5;
+  --loyalty-ticket-ink: #064e3b;
+}
+
+/* ==========================================================================
+   Reward Catalog Cards
+   ========================================================================== */
+
+.reward-card {
+  container: reward-card / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: var(--loyalty-radius-card, 0.875rem);
+  border: 1px solid var(--loyalty-theme-border, var(--loyalty-border));
+  background-color: var(--loyalty-surface, #ffffff);
+  box-shadow: var(--loyalty-shadow-sm);
+  overflow: hidden;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
+
+  &.reward-card--ready:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--loyalty-shadow-md);
+  }
+
+  &.reward-card--unavailable {
+    border-style: dashed;
+    border-color: rgba(100, 116, 139, 0.35);
+
+    .reward-card__banner {
+      background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+      background: linear-gradient(135deg var(--in-oklab), #e2e8f0, #cbd5e1);
+      color: #334155;
+      --loyalty-theme-ink: #1e293b;
+      --loyalty-theme-subink: #475569;
+      --loyalty-theme-chip-bg: rgba(15, 23, 42, 0.08);
+      --loyalty-theme-chip-border: rgba(15, 23, 42, 0.18);
+      --loyalty-theme-chip-ink: #334155;
+      --loyalty-theme-icon-bg: #f8fafc;
+      --loyalty-theme-icon-ink: #475569;
+      --loyalty-theme-pattern: rgba(51, 65, 85, 0.09);
+    }
+
+    .reward-card__body {
+      opacity: 0.82;
+    }
+  }
+
+  &.reward-card--locked .reward-card__footer {
+    background-color: var(--loyalty-surface-subtle, #f8fafc);
+  }
+}
+
+.reward-card__banner {
+  position: relative;
+  padding: 0.95rem 1.125rem;
+  background: var(--loyalty-theme-bg);
+  background: var(--loyalty-theme-bg-oklab, var(--loyalty-theme-bg));
+  color: var(--loyalty-theme-ink);
+  border-bottom: 1px solid var(--loyalty-theme-border, var(--loyalty-border));
+  overflow: hidden;
+
+  &.loyalty-pattern--dots::before,
+  &.loyalty-pattern--stripes::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  &.loyalty-pattern--dots::before {
+    --dot: radial-gradient(circle, var(--loyalty-theme-pattern) 2px, transparent 2.5px);
+    background:
+      var(--dot) 0 0,
+      var(--dot) 9px 9px;
+    background-size: 18px 18px;
+  }
+
+  &.loyalty-pattern--stripes::before {
+    background: repeating-linear-gradient(-45deg, var(--loyalty-theme-pattern) 0 6px, transparent 6px 16px);
+  }
+}
+
+.reward-card__banner-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.reward-card__top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.reward-card__category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: var(--loyalty-theme-chip-bg);
+  border: 1px solid var(--loyalty-theme-chip-border);
+  color: var(--loyalty-theme-chip-ink);
+}
+
+.reward-card__hero-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reward-card__medallion {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 0.75rem;
+  background-color: var(--loyalty-theme-icon-bg);
+  color: var(--loyalty-theme-icon-ink);
+  font-size: 1.05rem;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.reward-card__discount {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  line-height: 1.1;
+}
+
+.reward-card__discount-value {
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--loyalty-theme-ink);
+}
+
+.reward-card__discount-unit {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--loyalty-theme-subink);
+}
+
+.reward-card__type-pill {
+  margin-inline-start: auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.4rem;
+  background: rgba(255, 255, 255, 0.75);
+  color: #0f172a;
+}
+
+.reward-card.loyalty-theme--vip:not(.reward-card--unavailable) .reward-card__type-pill {
+  background: rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+}
+
+.reward-card__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem;
+}
+
+.reward-card__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: auto 0 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.625rem;
+  background-color: var(--loyalty-surface-subtle, #f8fafc);
+  border: 1px solid var(--loyalty-border);
+
+  dt {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--loyalty-ink-muted);
+    margin: 0 0 0.1rem;
+  }
+
+  dd {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--loyalty-ink);
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+  }
+}
+
+.reward-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.125rem;
+  border-top: 1px solid var(--loyalty-border);
+  background-color: var(--loyalty-surface, #ffffff);
+}
+
+.reward-card__cost-value {
+  font-size: 1.1875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--loyalty-accent);
+  line-height: 1.2;
+}
+
+.reward-card--unavailable .reward-card__cost-value,
+.reward-card--locked .reward-card__cost-value {
+  color: var(--loyalty-ink-muted);
+}
+
+@container reward-card (inline-size < 270px) {
+  .reward-card__meta {
+    grid-template-columns: 1fr;
+  }
+
+  .reward-card__footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ==========================================================================
+   Voucher Ticket Cards (Shaped Cutouts + Status Hierarchy)
+   ========================================================================== */
+
+.voucher-ticket-shell {
+  height: 100%;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.14)) drop-shadow(0 6px 14px rgba(15, 23, 42, 0.06));
+  transition:
+    transform 0.16s ease,
+    filter 0.16s ease;
+
+  &.voucher-ticket-shell--active:hover {
+    transform: translateY(-2px);
+    filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18)) drop-shadow(0 10px 22px rgba(15, 23, 42, 0.11));
+  }
+}
+
+.voucher-ticket {
+  container: voucher-ticket / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  --ticket-surface: #ffffff;
+  --ticket-stub-surface: #f8fafc;
+  --ticket-divider: rgba(15, 23, 42, 0.16);
+}
+
+.voucher-ticket__face {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem 0.75rem;
+  padding-inline-start: 1.375rem;
+  background-color: var(--ticket-surface);
+  border-radius: 1rem 1rem 0 0;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 0.425rem;
+    background-color: var(--loyalty-ticket-stripe, #059669);
+  }
+}
+
+.voucher-ticket__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.voucher-ticket__hero {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.voucher-ticket__medallion {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.35rem;
+  block-size: 2.35rem;
+  border-radius: 0.65rem;
+  background-color: var(--loyalty-ticket-tint, #ecfdf5);
+  color: var(--loyalty-ticket-ink, #064e3b);
+  border: 1px solid var(--loyalty-theme-border, rgba(15, 23, 42, 0.1));
+  font-size: 0.95rem;
+}
+
+.voucher-ticket__discount-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--loyalty-ink);
+  line-height: 1.1;
+}
+
+.voucher-ticket__category {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--loyalty-ticket-ink, var(--loyalty-ink-muted));
+}
+
+.voucher-ticket__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: auto 0 0;
+  font-size: 0.84rem;
+  color: var(--loyalty-ink-muted);
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  dt {
+    font-weight: 500;
+    margin: 0;
+  }
+
+  dd {
+    font-weight: 600;
+    color: var(--loyalty-ink);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    margin: 0;
+  }
+}
+
+/* Pure decorative perforation strip — zero text inside so radial cutouts never clip content */
+.voucher-ticket__perforation {
+  position: relative;
+  flex: 0 0 auto;
+  block-size: 1.25rem;
+  background: linear-gradient(to bottom, var(--ticket-surface) 50%, var(--ticket-stub-surface) 50%);
+  -webkit-mask-image:
+    radial-gradient(circle 0.55rem at 0 50%, transparent 0.52rem, #000 0.56rem),
+    radial-gradient(circle 0.55rem at 100% 50%, transparent 0.52rem, #000 0.56rem);
+  -webkit-mask-size:
+    51% 100%,
+    51% 100%;
+  -webkit-mask-position:
+    left center,
+    right center;
+  -webkit-mask-repeat: no-repeat;
+  mask-image:
+    radial-gradient(circle 0.55rem at 0 50%, transparent 0.52rem, #000 0.56rem),
+    radial-gradient(circle 0.55rem at 100% 50%, transparent 0.52rem, #000 0.56rem);
+  mask-size:
+    51% 100%,
+    51% 100%;
+  mask-repeat: no-repeat;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: 0.85rem;
+    border-block-start: 2px dashed var(--ticket-divider);
+    transform: translateY(-50%);
+  }
+}
+
+.voucher-ticket__stub {
+  padding: 0.55rem 1.125rem 0.9rem;
+  padding-inline-start: 1.375rem;
+  background-color: var(--ticket-stub-surface);
+  border-radius: 0 0 1rem 1rem;
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 0.425rem;
+    background-color: var(--loyalty-ticket-stripe, #059669);
+    opacity: 0.55;
+  }
+}
+
+.voucher-ticket--active {
+  .voucher-ticket__face {
+    background: linear-gradient(to bottom, var(--loyalty-ticket-tint, #f8fafc) 0%, var(--ticket-surface) 4.75rem);
+  }
+}
+
+/* Status-specific ticket treatments */
+.voucher-ticket--pending {
+  --ticket-surface: #fffbeb;
+  --ticket-stub-surface: #fef3c7;
+  --ticket-divider: rgba(180, 83, 9, 0.35);
+  --loyalty-ticket-stripe: #d97706;
+}
+
+.voucher-ticket--used {
+  --ticket-surface: #f8fafc;
+  --ticket-stub-surface: #eef2ff;
+  --ticket-divider: rgba(79, 70, 229, 0.25);
+  --loyalty-ticket-stripe: #6366f1;
+
+  .voucher-ticket__medallion {
+    background-color: #e2e8f0;
+    color: #475569;
+  }
+
+  .voucher-ticket__discount-value {
+    color: #334155;
+  }
+}
+
+.voucher-ticket--expired {
+  --ticket-surface: #f8fafc;
+  --ticket-stub-surface: #f1f5f9;
+  --ticket-divider: rgba(100, 116, 139, 0.28);
+  --loyalty-ticket-stripe: #94a3b8;
+
+  .voucher-ticket__face {
+    opacity: 0.78;
+  }
+
+  .voucher-ticket__medallion {
+    background-color: #e2e8f0;
+    color: #64748b;
+  }
+
+  .voucher-ticket__discount-value {
+    color: #475569;
+  }
+}
+
+.voucher-ticket--cancelled {
+  --ticket-surface: #fff5f5;
+  --ticket-stub-surface: #fee2e2;
+  --ticket-divider: rgba(220, 38, 38, 0.28);
+  --loyalty-ticket-stripe: #dc2626;
+
+  .voucher-ticket__face {
+    opacity: 0.85;
+  }
+
+  .voucher-ticket__medallion {
+    background-color: #fee2e2;
+    color: #991b1b;
+  }
+
+  .voucher-ticket__discount-value {
+    color: #7f1d1d;
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+  }
+}
+
+.voucher-ticket__code-pill {
+  display: inline-block;
+  max-inline-size: 100%;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.45rem;
+  background-color: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--loyalty-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+@container voucher-ticket (inline-size < 270px) {
+  .voucher-ticket__meta > div {
+    flex-direction: column;
+    gap: 0.05rem;
+
+    dd {
+      text-align: start;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .reward-card {
+    border: 1px solid CanvasText;
+  }
+
+  .voucher-ticket-shell {
+    filter: none;
+  }
+
+  .voucher-ticket {
+    border: 1px solid CanvasText;
+    border-radius: 1rem;
+  }
+
+  .voucher-ticket__perforation {
+    -webkit-mask-image: none;
+    mask-image: none;
+
+    &::before {
+      border-block-start: 2px dashed CanvasText;
+    }
+  }
+
+  .voucher-ticket__face::before,
+  .voucher-ticket__stub::before {
+    background-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reward-card,
+  .voucher-ticket-shell {
+    transition: none;
+  }
+}

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Col, Row, Spinner } from 'react-bootstrap';
+import { Alert, Badge, Button, Spinner } from 'react-bootstrap';
 import { Link } from 'react-router';
 
-import { faCheckCircle, faCoins, faGift, faSync, faTicket } from '@fortawesome/free-solid-svg-icons';
+import { faBan, faCheckCircle, faCoins, faFire, faGift, faLock, faSync, faTicket } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import ApiPagination from 'app/shared/components/api-pagination';
@@ -13,6 +13,8 @@ import { parseBackendError } from 'app/shared/reducers/reducer.utils';
 import { formatBusinessDateTime, formatDiscountLabel, formatPoints, formatVnd, generateIdempotencyKey } from 'app/shared/util/format-utils';
 
 import { getActiveRewards, getCustomerWallet, redeemReward } from './customer-api';
+import './customer-cards.scss';
+import { formatDiscountHero, getRewardVisualTheme } from './reward-visuals';
 
 export const CustomerRewards = () => {
   const [rewards, setRewards] = useState<RewardResponseDTO[]>([]);
@@ -93,7 +95,7 @@ export const CustomerRewards = () => {
           <h1 className="h3 mb-1">Rewards Catalog</h1>
           <p className="text-muted mb-0">Redeem your points for instant discount vouchers.</p>
         </div>
-        <div className="d-flex align-items-center gap-2">
+        <div className="loyalty-page-toolbar d-flex align-items-center gap-2">
           <Badge bg="primary" className="fs-6 px-3 py-2" data-cy="rewardsWalletBalance">
             <FontAwesomeIcon icon={faCoins} className="me-2" aria-hidden="true" />
             Balance: {formatPoints(availableBalance)} pts
@@ -127,61 +129,103 @@ export const CustomerRewards = () => {
         <Alert variant="info">No active rewards are currently available.</Alert>
       ) : (
         <>
-          <Row className="g-3">
+          <div className="loyalty-card-grid">
             {rewards.map(reward => {
               const outOfStock = reward.stockQuantity <= 0;
+              const lowStock = !outOfStock && reward.stockQuantity <= 5;
               const notEnoughPoints = availableBalance < reward.pointsRequired;
               const disabled = outOfStock || notEnoughPoints;
+              const theme = getRewardVisualTheme({
+                name: reward.name,
+                description: reward.description,
+                discountType: reward.discountType,
+                discountValue: reward.discountValue,
+                pointsRequired: reward.pointsRequired,
+              });
+              const hero = formatDiscountHero(reward.discountType, reward.discountValue);
+              const stateClass = outOfStock ? 'reward-card--unavailable' : notEnoughPoints ? 'reward-card--locked' : 'reward-card--ready';
 
               return (
-                <Col key={reward.id} md={6} xl={4}>
-                  <Card className="h-100 shadow-sm" data-cy={`reward-card-${reward.id}`}>
-                    <Card.Body className="d-flex flex-column justify-content-between gap-3">
-                      <div>
-                        <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-                          <Badge bg="success">{formatDiscountLabel(reward.discountType, reward.discountValue)}</Badge>
-                          <Badge bg={outOfStock ? 'danger' : 'light'} text={outOfStock ? undefined : 'dark'} className="border">
-                            {outOfStock ? 'Out of stock' : `${reward.stockQuantity} left`}
+                <article key={reward.id} className={`reward-card ${theme.themeClass} ${stateClass}`} data-cy={`reward-card-${reward.id}`}>
+                  <div className={`reward-card__banner ${theme.patternClass}`}>
+                    <div className="reward-card__banner-inner">
+                      <div className="reward-card__top-row">
+                        <span className="reward-card__category-chip">
+                          <FontAwesomeIcon icon={theme.icon} aria-hidden="true" />
+                          <span>{theme.categoryLabel}</span>
+                        </span>
+                        {outOfStock ? (
+                          <Badge bg="danger" className="d-inline-flex align-items-center gap-1">
+                            <FontAwesomeIcon icon={faBan} aria-hidden="true" />
+                            <span>Out of stock</span>
                           </Badge>
-                        </div>
-                        <h2 className="h5 card-title mb-1">{reward.name}</h2>
-                        {reward.description && <p className="text-muted small mb-2">{reward.description}</p>}
-                        <ul className="list-unstyled small text-muted mb-0 d-flex flex-column gap-1">
-                          <li>
-                            Minimum invoice:{' '}
-                            <strong>{reward.minInvoiceAmount > 0 ? formatVnd(reward.minInvoiceAmount) : 'No minimum'}</strong>
-                          </li>
-                          <li>
-                            Validity after redemption: <strong>{reward.validityDays} days</strong>
-                          </li>
-                        </ul>
+                        ) : lowStock ? (
+                          <Badge bg="warning" text="dark" className="d-inline-flex align-items-center gap-1">
+                            <FontAwesomeIcon icon={faFire} aria-hidden="true" />
+                            <span>Only {reward.stockQuantity} left</span>
+                          </Badge>
+                        ) : (
+                          <Badge bg="light" text="dark" className="border">
+                            {reward.stockQuantity} left
+                          </Badge>
+                        )}
                       </div>
 
-                      <div className="border-top pt-3 d-flex justify-content-between align-items-center gap-2">
-                        <div>
-                          <div className="text-muted small">Cost</div>
-                          <div className="fw-bold text-primary fs-5">{formatPoints(reward.pointsRequired)} pts</div>
+                      <div className="reward-card__hero-row">
+                        <span className="reward-card__medallion" aria-hidden="true">
+                          <FontAwesomeIcon icon={theme.icon} />
+                        </span>
+                        <div className="reward-card__discount">
+                          <span className="reward-card__discount-value">{hero.value}</span>
+                          <span className="reward-card__discount-unit">{hero.unit}</span>
                         </div>
-                        <Button
-                          variant={disabled ? 'outline-secondary' : 'primary'}
-                          disabled={disabled}
-                          onClick={() => openConfirmModal(reward)}
-                          data-cy={`redeem-btn-${reward.id}`}
-                        >
-                          <FontAwesomeIcon icon={faGift} className="me-1" aria-hidden="true" />
-                          {outOfStock
-                            ? 'Out of stock'
-                            : notEnoughPoints
-                              ? `Need ${formatPoints(reward.pointsRequired - availableBalance)} more`
-                              : 'Redeem'}
-                        </Button>
+                        <span className="reward-card__type-pill">{theme.discountTypeLabel}</span>
                       </div>
-                    </Card.Body>
-                  </Card>
-                </Col>
+                    </div>
+                  </div>
+
+                  <div className="reward-card__body">
+                    <header>
+                      <h2 className="h5 mb-1">{reward.name}</h2>
+                      {reward.description && <p className="text-muted small mb-0">{reward.description}</p>}
+                    </header>
+
+                    <dl className="reward-card__meta">
+                      <div>
+                        <dt>Minimum invoice</dt>
+                        <dd>{reward.minInvoiceAmount > 0 ? formatVnd(reward.minInvoiceAmount) : 'No minimum'}</dd>
+                      </div>
+                      <div>
+                        <dt>Validity</dt>
+                        <dd>{reward.validityDays} days</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <footer className="reward-card__footer">
+                    <div>
+                      <div className="text-muted small">Cost</div>
+                      <div className="reward-card__cost-value">{formatPoints(reward.pointsRequired)} pts</div>
+                    </div>
+                    <Button
+                      variant={disabled ? 'outline-secondary' : 'primary'}
+                      disabled={disabled}
+                      onClick={() => openConfirmModal(reward)}
+                      aria-label={!disabled ? `Redeem ${reward.name}` : undefined}
+                      data-cy={`redeem-btn-${reward.id}`}
+                    >
+                      <FontAwesomeIcon icon={outOfStock ? faBan : notEnoughPoints ? faLock : faGift} className="me-1" aria-hidden="true" />
+                      {outOfStock
+                        ? 'Out of stock'
+                        : notEnoughPoints
+                          ? `Need ${formatPoints(reward.pointsRequired - availableBalance)} more`
+                          : 'Redeem'}
+                    </Button>
+                  </footer>
+                </article>
               );
             })}
-          </Row>
+          </div>
 
           <ApiPagination
             pagination={pagination}

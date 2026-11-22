@@ -76,10 +76,28 @@ describe('Header', () => {
     });
 
     expect(html).not.toContain('controlPanelToggleBtn');
+    expect(html).toContain('customerMobileNav');
     expect(html).toContain('/customer/rewards');
     expect(html).toContain('/customer/vouchers');
     expect(html).toContain('/customer/ledger');
     expect(html).toContain('/customer/invoices');
+  });
+
+  it('should omit customerMobileNav for non-customer roles and guests', () => {
+    const adminHtml = renderHeader(baseProps);
+    expect(adminHtml).not.toContain('customerMobileNav');
+
+    const guestHtml = renderHeader({
+      ...baseProps,
+      isAuthenticated: false,
+      isAdmin: false,
+      hasSidebar: false,
+      authorities: [],
+      userEmail: undefined,
+      role: undefined,
+      isInProduction: true,
+    });
+    expect(guestHtml).not.toContain('customerMobileNav');
   });
 
   it('should render guest Home and Account links when unauthenticated', () => {

@@ -1,0 +1,184 @@
+/* ==========================================================================
+   Business Analytics & Revenue Reports Visuals
+   ========================================================================== */
+
+.report-kpi-card {
+  position: relative;
+  border: 1px solid var(--loyalty-border);
+  border-block-start: 3px solid var(--kpi-accent, var(--loyalty-accent));
+  border-radius: var(--loyalty-radius-card, 0.875rem);
+  background: var(--loyalty-surface, #ffffff);
+  box-shadow: var(--loyalty-shadow-sm);
+  overflow: hidden;
+
+  &.report-kpi-card--indigo {
+    --kpi-accent: #4f46e5;
+    --kpi-soft: #eef2ff;
+    --kpi-ink: #4338ca;
+  }
+
+  &.report-kpi-card--emerald {
+    --kpi-accent: #059669;
+    --kpi-soft: #d1fae5;
+    --kpi-ink: #047857;
+  }
+
+  &.report-kpi-card--amber {
+    --kpi-accent: #d97706;
+    --kpi-soft: #fef3c7;
+    --kpi-ink: #b45309;
+  }
+}
+
+.report-kpi-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.report-kpi-card__label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--loyalty-ink-muted, #475569);
+}
+
+.report-kpi-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 0.65rem;
+  background-color: var(--kpi-soft, #eef2ff);
+  color: var(--kpi-ink, #4338ca);
+  font-size: 0.95rem;
+}
+
+.report-kpi-card__value {
+  margin-block: 0.45rem 0.2rem;
+  font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--loyalty-ink, #0f172a);
+}
+
+.report-kpi-card--indigo .report-kpi-card__value {
+  color: #3730a3;
+}
+
+.report-kpi-card__sub {
+  font-size: 0.8rem;
+  color: var(--loyalty-ink-muted, #475569);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-chart-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+
+.report-chart-readout {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background-color: var(--loyalty-surface-subtle, #f8fafc);
+  border: 1px solid var(--loyalty-border-strong, rgba(15, 23, 42, 0.14));
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--loyalty-ink, #0f172a);
+}
+
+.report-chart-readout__badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background-color: #eef2ff;
+  color: #3730a3;
+}
+
+.report-chart-scroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  padding-block-end: 0.25rem;
+}
+
+.report-chart-svg {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 32rem;
+  block-size: auto;
+}
+
+.report-chart-bar {
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease,
+    filter 0.15s ease;
+
+  &:focus-visible {
+    outline: 2px solid var(--loyalty-accent, #4f46e5);
+    outline-offset: 2px;
+  }
+}
+
+.report-store-share {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  min-inline-size: 7.5rem;
+}
+
+.report-store-share__track {
+  flex: 1 1 auto;
+  max-inline-size: 6.5rem;
+  block-size: 0.45rem;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  overflow: hidden;
+}
+
+.report-store-share__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #0ea5e9);
+  background: linear-gradient(90deg var(--in-oklab), #6366f1, #0ea5e9);
+}
+
+@media (forced-colors: active) {
+  .report-kpi-card,
+  .report-chart-readout {
+    border: 1px solid CanvasText;
+  }
+
+  .report-store-share__track {
+    border: 1px solid CanvasText;
+  }
+
+  .report-store-share__fill {
+    background: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-chart-bar {
+    transition: none;
+  }
+}

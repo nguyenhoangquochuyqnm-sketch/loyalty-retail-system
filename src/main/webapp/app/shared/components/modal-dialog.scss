@@ -88,4 +88,27 @@ dialog.loyalty-dialog {
   padding: 0.875rem 1.25rem;
   border-top: 1px solid #e2e8f0;
   background: #f8fafc;
+
+  @media (width < 36rem) {
+    padding: 0.75rem 1rem;
+
+    > * {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+  }
+}
+
+@media (width < 36rem) {
+  dialog.loyalty-dialog {
+    width: min(94vw, 34rem);
+  }
+
+  .loyalty-dialog__header {
+    padding: 0.875rem 1rem;
+  }
+
+  .loyalty-dialog__body {
+    padding: 1rem;
+  }
 }

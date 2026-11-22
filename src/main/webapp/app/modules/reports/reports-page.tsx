@@ -1,7 +1,16 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Alert, Badge, Button, Card, Col, Form, Row, Spinner } from 'react-bootstrap';
 
-import { faChartBar, faExclamationTriangle, faPlay, faStore, faSync } from '@fortawesome/free-solid-svg-icons';
+import {
+  faChartBar,
+  faChartLine,
+  faCoins,
+  faExclamationTriangle,
+  faPlay,
+  faReceipt,
+  faStore,
+  faSync,
+} from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import ResponsiveTable, { ResponsiveColumn } from 'app/shared/components/responsive-table';
@@ -18,6 +27,7 @@ import { BUSINESS_TIME_ZONE, formatPoints, formatVnd, isValidDateRange } from 'a
 
 import { PointsGroupedBarChart, RevenueBarChart, TiersDistributionChart } from './report-charts';
 import { getPointsReport, getReportOptions, getRevenueReport, getTiersReport } from './reports-api';
+import './reports.scss';
 
 interface TemporalNowLike {
   Now?: {
@@ -76,6 +86,10 @@ const RevenueReportView = ({ report }: { report: RevenueReportResponseDTO }) => 
     },
   ];
 
+  const totalStoreRevenue = report.summary.totalRevenue > 0 ? report.summary.totalRevenue : 1;
+  const peakPeriod =
+    report.series.length > 0 ? report.series.reduce((best, item) => (item.revenue > best.revenue ? item : best), report.series[0]) : null;
+
   const storeColumns: ResponsiveColumn<{ storeId: number; storeName: string; revenue: number; invoiceCount: number }>[] = [
     { key: 'storeName', header: 'Store', render: row => <span className="fw-semibold">{row.storeName}</span> },
     {
@@ -83,6 +97,22 @@ const RevenueReportView = ({ report }: { report: RevenueReportResponseDTO }) => 
       header: 'Paid Invoices',
       align: 'end',
       render: row => <span className="tabular-nums">{formatPoints(row.invoiceCount)}</span>,
+    },
+    {
+      key: 'share',
+      header: 'Share',
+      align: 'end',
+      render(row) {
+        const pct = Math.min(100, Math.round((row.revenue / totalStoreRevenue) * 100));
+        return (
+          <div className="report-store-share">
+            <span className="report-store-share__track" aria-hidden="true">
+              <span className="report-store-share__fill" style={{ width: `${pct}%` }} />
+            </span>
+            <span className="tabular-nums small fw-semibold">{pct}%</span>
+          </div>
+        );
+      },
     },
     {
       key: 'revenue',
@@ -105,31 +135,57 @@ const RevenueReportView = ({ report }: { report: RevenueReportResponseDTO }) => 
 
       <Row className="g-3">
         <Col md={4}>
-          <Card className="h-100 shadow-sm">
+          <Card className="h-100 report-kpi-card report-kpi-card--indigo">
             <Card.Body>
-              <div className="text-muted small text-uppercase fw-semibold">Total Revenue</div>
-              <div className="h3 mb-0 mt-1 tabular-nums text-primary" data-cy="kpiTotalRevenue">
+              <div className="report-kpi-card__top">
+                <span className="report-kpi-card__label">Total Revenue</span>
+                <span className="report-kpi-card__icon" aria-hidden="true">
+                  <FontAwesomeIcon icon={faCoins} />
+                </span>
+              </div>
+              <div className="report-kpi-card__value" data-cy="kpiTotalRevenue">
                 {formatVnd(report.summary.totalRevenue)}
               </div>
-            </Card.Body>
-          </Card>
-        </Col>
-        <Col md={4}>
-          <Card className="h-100 shadow-sm">
-            <Card.Body>
-              <div className="text-muted small text-uppercase fw-semibold">Paid Invoices</div>
-              <div className="h3 mb-0 mt-1 tabular-nums" data-cy="kpiTotalInvoices">
-                {formatPoints(report.summary.totalInvoices)}
+              <div className="report-kpi-card__sub">
+                {peakPeriod ? `Peak: ${peakPeriod.period} (${formatVnd(peakPeriod.revenue)})` : 'No period activity'}
               </div>
             </Card.Body>
           </Card>
         </Col>
         <Col md={4}>
-          <Card className="h-100 shadow-sm">
+          <Card className="h-100 report-kpi-card report-kpi-card--emerald">
             <Card.Body>
-              <div className="text-muted small text-uppercase fw-semibold">Average Order Value</div>
-              <div className="h3 mb-0 mt-1 tabular-nums" data-cy="kpiAverageOrderValue">
+              <div className="report-kpi-card__top">
+                <span className="report-kpi-card__label">Paid Invoices</span>
+                <span className="report-kpi-card__icon" aria-hidden="true">
+                  <FontAwesomeIcon icon={faReceipt} />
+                </span>
+              </div>
+              <div className="report-kpi-card__value" data-cy="kpiTotalInvoices">
+                {formatPoints(report.summary.totalInvoices)}
+              </div>
+              <div className="report-kpi-card__sub">
+                {report.series.length > 0 ? `Across ${report.series.length} period bucket(s)` : 'No paid transactions'}
+              </div>
+            </Card.Body>
+          </Card>
+        </Col>
+        <Col md={4}>
+          <Card className="h-100 report-kpi-card report-kpi-card--amber">
+            <Card.Body>
+              <div className="report-kpi-card__top">
+                <span className="report-kpi-card__label">Average Order Value</span>
+                <span className="report-kpi-card__icon" aria-hidden="true">
+                  <FontAwesomeIcon icon={faChartLine} />
+                </span>
+              </div>
+              <div className="report-kpi-card__value" data-cy="kpiAverageOrderValue">
                 {formatVnd(report.summary.averageOrderValue)}
+              </div>
+              <div className="report-kpi-card__sub">
+                {report.byStore && report.byStore.length > 1
+                  ? `Across ${report.byStore.length} active stores`
+                  : 'Mean paid invoice net total'}
               </div>
             </Card.Body>
           </Card>
@@ -144,7 +200,6 @@ const RevenueReportView = ({ report }: { report: RevenueReportResponseDTO }) => 
         <>
           <Card className="shadow-sm">
             <Card.Body>
-              <h2 className="h5 mb-3">Revenue Over Time</h2>
               <RevenueBarChart series={report.series} />
             </Card.Body>
           </Card>

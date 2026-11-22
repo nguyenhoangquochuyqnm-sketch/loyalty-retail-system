@@ -197,6 +197,116 @@ describe('Customer Portal modules', () => {
     await waitFor(() => expect(screen.getByText('ACTIVE-CODE-1')).toBeTruthy());
   });
 
+  it('applies distinct visual themes, discount patterns, and status classes to rewards and vouchers', async () => {
+    vi.spyOn(axios, 'get').mockImplementation(url => {
+      if (url === '/api/v1/rewards') {
+        return Promise.resolve({
+          data: {
+            data: [
+              {
+                id: 21,
+                name: '30K Morning Coffee Voucher',
+                description: '30,000 VND off coffee',
+                discountType: DiscountType.FIXED,
+                discountValue: 30000,
+                minInvoiceAmount: 100000,
+                pointsRequired: 60,
+                stockQuantity: 3,
+                validityDays: 45,
+                status: RewardStatus.ACTIVE,
+              },
+              {
+                id: 22,
+                name: '20% Platinum Lounge Discount',
+                description: '20% off premium orders',
+                discountType: DiscountType.PERCENT,
+                discountValue: 20,
+                minInvoiceAmount: 300000,
+                pointsRequired: 250,
+                stockQuantity: 0,
+                validityDays: 90,
+                status: RewardStatus.ACTIVE,
+              },
+            ],
+            pagination: { page: 1, size: 12, totalElements: 2, totalPages: 1 },
+          },
+        });
+      }
+      if (url === '/api/v1/me/wallet') {
+        return Promise.resolve({ data: { availableBalance: 500, totalEarned: 500, totalRedeemed: 0, totalExpired: 0 } });
+      }
+      if (url === '/api/v1/me/vouchers') {
+        return Promise.resolve({
+          data: {
+            data: [
+              {
+                id: 31,
+                code: 'BEV-1',
+                rewardName: '15% Bakery Pair Discount',
+                discountType: DiscountType.PERCENT,
+                discountValue: 15,
+                minInvoiceAmount: 120000,
+                status: VoucherStatus.ACTIVE,
+                issuedAt: '2026-10-01T00:00:00Z',
+                expiryDate: '2026-12-01T00:00:00Z',
+              },
+              {
+                id: 32,
+                code: 'VIP-2',
+                rewardName: '50K Discount Voucher',
+                discountType: DiscountType.FIXED,
+                discountValue: 50000,
+                minInvoiceAmount: 200000,
+                status: VoucherStatus.USED,
+                issuedAt: '2026-10-01T00:00:00Z',
+                expiryDate: '2026-12-01T00:00:00Z',
+                usedAt: '2026-10-15T00:00:00Z',
+                invoiceNo: 'INV-20261015-001',
+              },
+            ],
+            pagination: { page: 1, size: 12, totalElements: 2, totalPages: 1 },
+          },
+        });
+      }
+      return Promise.reject(new Error(`Unexpected GET: ${url}`));
+    });
+
+    const rewardsView = render(
+      <MemoryRouter>
+        <CustomerRewards />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText('30K Morning Coffee Voucher')).toBeTruthy());
+    const coffeeCard = rewardsView.container.querySelector('[data-cy="reward-card-21"]') as HTMLElement;
+    const loungeCard = rewardsView.container.querySelector('[data-cy="reward-card-22"]') as HTMLElement;
+    expect(coffeeCard.className).toContain('loyalty-theme--beverage');
+    expect(coffeeCard.className).toContain('reward-card--ready');
+    expect(coffeeCard.querySelector('.loyalty-pattern--stripes')).toBeTruthy();
+    expect(screen.getByText('Only 3 left')).toBeTruthy();
+
+    expect(loungeCard.className).toContain('loyalty-theme--vip');
+    expect(loungeCard.className).toContain('reward-card--unavailable');
+    expect(loungeCard.querySelector('.loyalty-pattern--dots')).toBeTruthy();
+
+    rewardsView.unmount();
+
+    const vouchersView = render(
+      <MemoryRouter>
+        <CustomerVouchers />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText('15% Bakery Pair Discount')).toBeTruthy());
+    const bakeryTicket = vouchersView.container.querySelector('[data-cy="voucher-card-31"]') as HTMLElement;
+    const cashUsedTicket = vouchersView.container.querySelector('[data-cy="voucher-card-32"]') as HTMLElement;
+    expect(bakeryTicket.className).toContain('loyalty-theme--dining');
+    expect(bakeryTicket.className).toContain('voucher-ticket--active');
+    expect(cashUsedTicket.className).toContain('loyalty-theme--cash');
+    expect(cashUsedTicket.className).toContain('voucher-ticket--used');
+    expect(screen.getByText(/INV-20261015-001/)).toBeTruthy();
+  });
+
   it('loads CustomerLedger and validates date ranges', async () => {
     vi.spyOn(axios, 'get').mockResolvedValue({
       data: {

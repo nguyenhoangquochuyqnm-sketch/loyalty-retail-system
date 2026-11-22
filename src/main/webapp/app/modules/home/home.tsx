@@ -87,7 +87,7 @@ export const Home = () => {
               across every branch.
             </p>
 
-            <div className="d-flex flex-wrap gap-2 mb-4">
+            <div className="loyalty-hero__actions d-flex flex-wrap gap-2 mb-4">
               <Link to="/login" className="btn btn-primary btn-lg px-4" data-cy="homeSignInBtn">
                 <FontAwesomeIcon icon={faSignInAlt} className="me-2" aria-hidden="true" />
                 Sign In
@@ -116,7 +116,7 @@ export const Home = () => {
 
           <Col lg={5}>
             <div className="loyalty-demo-card" aria-label="Digital loyalty pass preview">
-              <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+              <div className="loyalty-demo-card__header d-flex justify-content-between align-items-start gap-2 mb-3">
                 <div>
                   <div className="small text-white-50 text-uppercase fw-semibold">Digital Membership Pass</div>
                   <div className="h5 mb-0 fw-bold text-white mt-1">Minh Anh Nguyen</div>

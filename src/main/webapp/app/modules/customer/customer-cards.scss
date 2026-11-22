@@ -9,6 +9,13 @@
   align-items: stretch;
 }
 
+@media (width < 36rem) {
+  .loyalty-page-toolbar {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+}
+
 /* Theme palette tokens (all combinations satisfy WCAG AA >= 4.5:1 text contrast) */
 .loyalty-theme--vip {
   --loyalty-theme-bg: linear-gradient(135deg, #1e1b4b, #312e81 60%, #4338ca);

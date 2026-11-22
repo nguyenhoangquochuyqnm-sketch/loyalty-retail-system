@@ -18,13 +18,25 @@
   --loyalty-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(15, 23, 42, 0.06);
   --loyalty-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.1), 0 24px 48px rgba(15, 23, 42, 0.08);
   --loyalty-radius-card: 0.875rem;
+  --loyalty-target-size: 24px;
   --in-oklab: ;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --loyalty-target-size: 44px;
+  }
 }
 
 @supports (background: linear-gradient(in oklab, white, black)) {
   :root {
     --in-oklab: in oklab;
   }
+}
+
+html {
+  scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px));
+  scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 html,
@@ -34,7 +46,18 @@ body {
   line-height: 1.5;
   margin: 0;
   text-align: start;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
+}
+
+img,
+video {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+:where(button, select, input:not([type='checkbox'], [type='radio']), .btn, .loyalty-filter-tab, .loyalty-select) {
+  min-block-size: var(--loyalty-target-size);
 }
 
 h1,
@@ -96,6 +119,12 @@ p {
         max-inline-size: none;
       }
     }
+  }
+}
+
+@media (width < 48rem) {
+  .app-container:has(#app-header .mobile-bottom-nav) {
+    padding-block-end: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -311,6 +340,63 @@ a.anchor-btn:hover {
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  @media (width < 36rem) {
+    inline-size: 100%;
+  }
+}
+
+/* ==========================================================================
+   Responsive Pagination Bar
+   ========================================================================== */
+.loyalty-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+}
+
+.loyalty-pagination__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.loyalty-pagination__pager {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+@media (width < 36rem) {
+  .loyalty-pagination {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+  }
+
+  .loyalty-pagination__meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .loyalty-pagination__controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .loyalty-pagination__pager {
+    inline-size: 100%;
+
+    > .btn {
+      flex: 1 1 auto;
+      padding-inline: 0.35rem;
+      font-size: 0.8125rem;
+    }
   }
 }
 

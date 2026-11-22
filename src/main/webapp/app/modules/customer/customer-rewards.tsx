@@ -95,7 +95,7 @@ export const CustomerRewards = () => {
           <h1 className="h3 mb-1">Rewards Catalog</h1>
           <p className="text-muted mb-0">Redeem your points for instant discount vouchers.</p>
         </div>
-        <div className="d-flex align-items-center gap-2">
+        <div className="loyalty-page-toolbar d-flex align-items-center gap-2">
           <Badge bg="primary" className="fs-6 px-3 py-2" data-cy="rewardsWalletBalance">
             <FontAwesomeIcon icon={faCoins} className="me-2" aria-hidden="true" />
             Balance: {formatPoints(availableBalance)} pts

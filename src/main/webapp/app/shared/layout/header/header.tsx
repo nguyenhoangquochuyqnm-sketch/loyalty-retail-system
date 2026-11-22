@@ -282,6 +282,30 @@ const Header = (props: IHeaderProps) => {
           </nav>
         </div>
       </header>
+      {props.isAuthenticated && isCustomer && (
+        <nav className="mobile-bottom-nav" aria-label="Customer mobile" data-cy="customerMobileNav">
+          <Link to="/customer" end className="mobile-bottom-nav__link">
+            <FontAwesomeIcon icon={faHome} aria-hidden="true" />
+            <span>Dashboard</span>
+          </Link>
+          <Link to="/customer/rewards" className="mobile-bottom-nav__link">
+            <FontAwesomeIcon icon={faGift} aria-hidden="true" />
+            <span>Rewards</span>
+          </Link>
+          <Link to="/customer/vouchers" className="mobile-bottom-nav__link">
+            <FontAwesomeIcon icon={faTicket} aria-hidden="true" />
+            <span>Vouchers</span>
+          </Link>
+          <Link to="/customer/ledger" className="mobile-bottom-nav__link">
+            <FontAwesomeIcon icon={faClockRotateLeft} aria-hidden="true" />
+            <span>Ledger</span>
+          </Link>
+          <Link to="/customer/invoices" className="mobile-bottom-nav__link">
+            <FontAwesomeIcon icon={faReceipt} aria-hidden="true" />
+            <span>Invoices</span>
+          </Link>
+        </nav>
+      )}
     </div>
   );
 };

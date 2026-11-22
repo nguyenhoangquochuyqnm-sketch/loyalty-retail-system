@@ -16,7 +16,8 @@ Responsive Accessible Site Header
   inset-block-start: 0;
   inset-inline: 0;
   z-index: 1030;
-  padding: 0;
+  padding-block: env(safe-area-inset-top, 0px) 0;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   background-color: $header-bg;
   backdrop-filter: blur(10px);
   color: $header-color;
@@ -31,13 +32,18 @@ Responsive Accessible Site Header
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.5rem;
     min-block-size: 3.75rem;
     inline-size: 100%;
     max-inline-size: 1380px;
     margin-inline: auto;
     padding-inline: clamp(0.875rem, 2.5vw, 2rem);
     overflow: hidden;
+  }
+
+  &.is-wide .header-inner,
+  &.is-measuring .header-inner {
+    gap: 1rem;
 
     > * {
       flex-shrink: 0;
@@ -45,10 +51,22 @@ Responsive Accessible Site Header
     }
   }
 
+  &:not(.is-wide):not(.is-measuring) {
+    .brand-cluster {
+      min-inline-size: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+
+    .site-nav {
+      flex-shrink: 0;
+    }
+  }
+
   .brand-cluster {
     display: inline-flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.5rem;
   }
 
   &.has-sidebar .header-inner {
@@ -109,7 +127,7 @@ Responsive Accessible Site Header
     }
 
     .brand-title {
-      font-size: 1.075rem;
+      font-size: clamp(0.95rem, 3.8vw, 1.075rem);
       letter-spacing: -0.015em;
       color: $header-color;
     }
@@ -134,6 +152,17 @@ Responsive Accessible Site Header
     color: #fde68a;
     background: rgba(245, 158, 11, 0.18);
     border: 1px solid rgba(251, 191, 36, 0.38);
+  }
+
+  @media (width < 36rem) {
+    .brand-logo .navbar-version {
+      display: none;
+    }
+
+    .ribbon.env-badge {
+      padding: 0.1rem 0.4rem;
+      font-size: 0.625rem;
+    }
   }
 
   .site-nav {
@@ -383,11 +412,88 @@ Responsive Accessible Site Header
   .site-header .site-submenu-link[aria-current='page'] {
     border: 2px solid currentColor;
   }
+
+  .mobile-bottom-nav {
+    border-top: 1px solid CanvasText;
+  }
+
+  .mobile-bottom-nav__link[aria-current='page'] {
+    border: 2px solid Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .site-header .site-nav-link,
-  .site-header .site-submenu-link {
+  .site-header .site-submenu-link,
+  .mobile-bottom-nav__link {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   Mobile Bottom Navigation Bar (Customer Role)
+   ========================================================================== */
+.mobile-bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 1025;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.125rem;
+  padding-block: 0.25rem max(0.35rem, env(safe-area-inset-bottom, 0px));
+  padding-inline: max(0.35rem, env(safe-area-inset-left, 0px)) max(0.35rem, env(safe-area-inset-right, 0px));
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--loyalty-border-strong, rgba(15, 23, 42, 0.14));
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+
+  @media (width >= 48rem) {
+    display: none;
+  }
+}
+
+.mobile-bottom-nav__link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  min-block-size: 3.125rem;
+  padding: 0.25rem 0.15rem;
+  border-radius: 0.5rem;
+  color: var(--loyalty-ink-muted, #475569);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-decoration: none;
+  text-align: center;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background-color: var(--loyalty-surface-subtle, #f8fafc);
+    color: var(--loyalty-ink, #0f172a);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--loyalty-accent, #4f46e5);
+    outline-offset: -2px;
+  }
+
+  &[aria-current='page'] {
+    color: var(--loyalty-accent, #4f46e5);
+    background-color: var(--loyalty-accent-soft, #eef2ff);
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 22%;
+      border-block-start: 2px solid var(--loyalty-accent, #4f46e5);
+      border-radius: 999px;
+    }
   }
 }

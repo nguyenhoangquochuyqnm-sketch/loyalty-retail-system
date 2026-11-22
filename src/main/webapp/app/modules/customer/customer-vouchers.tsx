@@ -1,8 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Nav, Spinner } from 'react-bootstrap';
+import { Alert, Badge, Button, Spinner } from 'react-bootstrap';
 
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { faBan, faCheckCircle, faClock, faHourglassHalf, faQrcode, faReceipt, faSync } from '@fortawesome/free-solid-svg-icons';
+import {
+  faBan,
+  faCheckCircle,
+  faClock,
+  faHourglassHalf,
+  faLayerGroup,
+  faQrcode,
+  faReceipt,
+  faSync,
+} from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import ApiPagination from 'app/shared/components/api-pagination';
@@ -17,13 +26,13 @@ import { getCustomerVouchers } from './customer-api';
 import './customer-cards.scss';
 import { formatDiscountHero, getRewardVisualTheme } from './reward-visuals';
 
-const STATUS_TABS: { key: string; label: string }[] = [
-  { key: '', label: 'All' },
-  { key: VoucherStatus.ACTIVE, label: 'Active' },
-  { key: VoucherStatus.PENDING_USE, label: 'In Use' },
-  { key: VoucherStatus.USED, label: 'Used' },
-  { key: VoucherStatus.EXPIRED, label: 'Expired' },
-  { key: VoucherStatus.CANCELLED, label: 'Cancelled' },
+const STATUS_TABS: { key: string; label: string; icon: IconDefinition }[] = [
+  { key: '', label: 'All', icon: faLayerGroup },
+  { key: VoucherStatus.ACTIVE, label: 'Active', icon: faCheckCircle },
+  { key: VoucherStatus.PENDING_USE, label: 'In Use', icon: faHourglassHalf },
+  { key: VoucherStatus.USED, label: 'Used', icon: faReceipt },
+  { key: VoucherStatus.EXPIRED, label: 'Expired', icon: faClock },
+  { key: VoucherStatus.CANCELLED, label: 'Cancelled', icon: faBan },
 ];
 
 const getStatusBadge = (
@@ -88,15 +97,28 @@ export const CustomerVouchers = () => {
         </Button>
       </div>
 
-      <Nav variant="pills" className="gap-1 flex-wrap" aria-label="Filter vouchers by status">
-        {STATUS_TABS.map(tab => (
-          <Nav.Item key={tab.key || 'ALL'}>
-            <Nav.Link active={statusFilter === tab.key} onClick={() => setStatusFilter(tab.key)} as="button" type="button">
-              {tab.label}
-            </Nav.Link>
-          </Nav.Item>
-        ))}
-      </Nav>
+      <div className="loyalty-filter-bar" role="group" aria-label="Filter vouchers by status">
+        {STATUS_TABS.map(tab => {
+          const isSelected = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key || 'ALL'}
+              type="button"
+              className="loyalty-filter-tab"
+              aria-pressed={isSelected}
+              onClick={e => {
+                setStatusFilter(tab.key);
+                if (typeof e.currentTarget.scrollIntoView === 'function') {
+                  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }
+              }}
+            >
+              <FontAwesomeIcon icon={tab.icon} aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {errorMessage && <Alert variant="danger">{errorMessage}</Alert>}
 

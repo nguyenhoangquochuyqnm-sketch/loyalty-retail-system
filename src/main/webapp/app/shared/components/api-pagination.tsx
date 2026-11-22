@@ -26,11 +26,11 @@ export const ApiPagination = ({ pagination, onPageChange, onSizeChange, disabled
         {onSizeChange && (
           <Form.Select
             size="sm"
+            className="loyalty-select"
             aria-label="Items per page"
             value={size}
             disabled={disabled}
             onChange={e => onSizeChange(Number.parseInt(e.target.value, 10))}
-            style={{ width: 'auto' }}
           >
             <option value={10}>10 / page</option>
             <option value={20}>20 / page</option>

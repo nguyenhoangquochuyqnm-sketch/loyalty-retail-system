@@ -141,6 +141,13 @@ describe('ReportsPage (UC 17)', () => {
 
     await waitFor(() => expect(container.querySelector('[data-cy="revenueByStoreTable"]')).toBeTruthy());
     expect(container.querySelector('[data-cy="excludedStoresNotice"]')?.textContent).toContain('99');
+    expect(container.querySelector('[data-cy="revenueChartReadout"]')?.textContent).toContain('2026-10-02');
+    expect(container.querySelectorAll('.report-store-share__fill').length).toBe(2);
+
+    const bars = container.querySelectorAll('.report-chart-bar');
+    expect(bars.length).toBe(2);
+    fireEvent.focus(bars[0]);
+    expect(container.querySelector('[data-cy="revenueChartReadout"]')?.textContent).toContain('2026-10-01');
 
     // Filter by Store 1 explicitly
     fireEvent.click(container.querySelector('[data-cy="reportStoreCheckbox-1"]') as HTMLElement);

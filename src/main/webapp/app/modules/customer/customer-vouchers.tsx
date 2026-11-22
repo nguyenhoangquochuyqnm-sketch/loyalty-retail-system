@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, Col, Nav, Row, Spinner } from 'react-bootstrap';
+import { Alert, Badge, Button, Nav, Spinner } from 'react-bootstrap';
 
-import { faQrcode, faSync } from '@fortawesome/free-solid-svg-icons';
+import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
+import { faBan, faCheckCircle, faClock, faHourglassHalf, faQrcode, faReceipt, faSync } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import ApiPagination from 'app/shared/components/api-pagination';
@@ -13,6 +14,8 @@ import { parseBackendError } from 'app/shared/reducers/reducer.utils';
 import { formatBusinessDateTime, formatDiscountLabel, formatVnd } from 'app/shared/util/format-utils';
 
 import { getCustomerVouchers } from './customer-api';
+import './customer-cards.scss';
+import { formatDiscountHero, getRewardVisualTheme } from './reward-visuals';
 
 const STATUS_TABS: { key: string; label: string }[] = [
   { key: '', label: 'All' },
@@ -23,20 +26,22 @@ const STATUS_TABS: { key: string; label: string }[] = [
   { key: VoucherStatus.CANCELLED, label: 'Cancelled' },
 ];
 
-const getStatusBadge = (status: VoucherStatus): { bg: string; label: string } => {
+const getStatusBadge = (
+  status: VoucherStatus,
+): { bg: string; label: string; icon: IconDefinition; stateClass: 'active' | 'pending' | 'used' | 'expired' | 'cancelled' } => {
   switch (status) {
     case VoucherStatus.ACTIVE:
-      return { bg: 'success', label: 'ACTIVE' };
+      return { bg: 'success', label: 'ACTIVE', icon: faCheckCircle, stateClass: 'active' };
     case VoucherStatus.PENDING_USE:
-      return { bg: 'warning', label: 'In use at checkout' };
+      return { bg: 'warning', label: 'In use at checkout', icon: faHourglassHalf, stateClass: 'pending' };
     case VoucherStatus.USED:
-      return { bg: 'primary', label: 'USED' };
+      return { bg: 'primary', label: 'USED', icon: faReceipt, stateClass: 'used' };
     case VoucherStatus.EXPIRED:
-      return { bg: 'secondary', label: 'EXPIRED' };
+      return { bg: 'secondary', label: 'EXPIRED', icon: faClock, stateClass: 'expired' };
     case VoucherStatus.CANCELLED:
-      return { bg: 'danger', label: 'CANCELLED' };
+      return { bg: 'danger', label: 'CANCELLED', icon: faBan, stateClass: 'cancelled' };
     default:
-      return { bg: 'secondary', label: status };
+      return { bg: 'secondary', label: status, icon: faClock, stateClass: 'expired' };
   }
 };
 
@@ -104,72 +109,104 @@ export const CustomerVouchers = () => {
         <Alert variant="info">No vouchers found for the selected filter.</Alert>
       ) : (
         <>
-          <Row className="g-3">
+          <div className="loyalty-card-grid">
             {vouchers.map(voucher => {
               const badge = getStatusBadge(voucher.status);
               const isActive = voucher.status === VoucherStatus.ACTIVE;
               const isPending = voucher.status === VoucherStatus.PENDING_USE;
               const isCancelled = voucher.status === VoucherStatus.CANCELLED;
+              const theme = getRewardVisualTheme({
+                name: voucher.rewardName,
+                discountType: voucher.discountType,
+                discountValue: voucher.discountValue,
+              });
+              const hero = formatDiscountHero(voucher.discountType, voucher.discountValue);
 
               return (
-                <Col key={voucher.id} md={6} xl={4}>
-                  <Card className={`h-100 shadow-sm ${!isActive ? 'bg-light' : ''}`} data-cy={`voucher-card-${voucher.id}`}>
-                    <Card.Body className="d-flex flex-column justify-content-between gap-3">
-                      <div>
-                        <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-                          <Badge bg={isActive ? 'success' : 'secondary'}>
-                            {formatDiscountLabel(voucher.discountType, voucher.discountValue)}
-                          </Badge>
-                          <Badge bg={badge.bg} text={badge.bg === 'warning' ? 'dark' : undefined}>
-                            {badge.label}
-                          </Badge>
-                        </div>
-
-                        <h2 className="h5 mb-1">{voucher.rewardName}</h2>
-                        <div className="small text-muted d-flex flex-column gap-1 mt-2">
+                <div key={voucher.id} className={`voucher-ticket-shell ${isActive ? 'voucher-ticket-shell--active' : ''}`}>
+                  <article
+                    className={`voucher-ticket ${theme.themeClass} voucher-ticket--${badge.stateClass}`}
+                    data-cy={`voucher-card-${voucher.id}`}
+                  >
+                    <div className="voucher-ticket__face">
+                      <div className="voucher-ticket__top">
+                        <div className="voucher-ticket__hero">
+                          <span className="voucher-ticket__medallion" aria-hidden="true">
+                            <FontAwesomeIcon icon={theme.icon} />
+                          </span>
                           <div>
-                            Min invoice:{' '}
-                            <strong>{voucher.minInvoiceAmount > 0 ? formatVnd(voucher.minInvoiceAmount) : 'No minimum'}</strong>
-                          </div>
-                          <div>
-                            Expires: <strong>{formatBusinessDateTime(voucher.expiryDate)}</strong>
-                          </div>
-                          {voucher.status === VoucherStatus.USED && voucher.invoiceNo && (
-                            <div>
-                              Used on <strong>{voucher.invoiceNo}</strong> ({formatBusinessDateTime(voucher.usedAt)})
+                            <div className="voucher-ticket__discount-value">
+                              {hero.value} {hero.unit}
                             </div>
-                          )}
+                            <div className="voucher-ticket__category">
+                              {theme.categoryLabel} &middot; {theme.discountTypeLabel}
+                            </div>
+                          </div>
                         </div>
+                        <Badge
+                          bg={badge.bg}
+                          text={badge.bg === 'warning' ? 'dark' : undefined}
+                          className="d-inline-flex align-items-center gap-1"
+                        >
+                          <FontAwesomeIcon icon={badge.icon} aria-hidden="true" />
+                          <span>{badge.label}</span>
+                        </Badge>
                       </div>
 
-                      <div className="border-top pt-2">
-                        {isActive ? (
-                          <Button
-                            variant="outline-primary"
-                            size="sm"
-                            className="w-100"
-                            onClick={() => setActiveVoucherModal(voucher)}
-                            data-cy={`show-voucher-btn-${voucher.id}`}
-                          >
-                            <FontAwesomeIcon icon={faQrcode} className="me-1" aria-hidden="true" />
-                            Show Voucher Code
-                          </Button>
-                        ) : isPending ? (
-                          <div className="text-warning-emphasis small fw-semibold text-center py-1">
-                            In use at checkout — code view disabled
+                      <h2 className="h5 mb-0">{voucher.rewardName}</h2>
+
+                      <dl className="voucher-ticket__meta">
+                        <div>
+                          <dt>Min invoice</dt>
+                          <dd>{voucher.minInvoiceAmount > 0 ? formatVnd(voucher.minInvoiceAmount) : 'No minimum'}</dd>
+                        </div>
+                        <div>
+                          <dt>Expires</dt>
+                          <dd>{formatBusinessDateTime(voucher.expiryDate)}</dd>
+                        </div>
+                        {voucher.status === VoucherStatus.USED && voucher.invoiceNo && (
+                          <div>
+                            <dt>Used on</dt>
+                            <dd>
+                              {voucher.invoiceNo} ({formatBusinessDateTime(voucher.usedAt)})
+                            </dd>
                           </div>
-                        ) : isCancelled ? (
-                          <div className="text-danger small text-center py-1">Cancelled — detail view disabled</div>
-                        ) : (
-                          <div className="text-muted small text-center py-1">Code: {voucher.code}</div>
                         )}
-                      </div>
-                    </Card.Body>
-                  </Card>
-                </Col>
+                      </dl>
+                    </div>
+
+                    <div className="voucher-ticket__perforation" aria-hidden="true" />
+
+                    <footer className="voucher-ticket__stub">
+                      {isActive ? (
+                        <Button
+                          variant="outline-primary"
+                          size="sm"
+                          className="w-100"
+                          onClick={() => setActiveVoucherModal(voucher)}
+                          aria-label={`Show Voucher Code for ${voucher.rewardName}`}
+                          data-cy={`show-voucher-btn-${voucher.id}`}
+                        >
+                          <FontAwesomeIcon icon={faQrcode} className="me-1" aria-hidden="true" />
+                          Show Voucher Code
+                        </Button>
+                      ) : isPending ? (
+                        <div className="text-warning-emphasis small fw-semibold text-center py-1">
+                          In use at checkout — code view disabled
+                        </div>
+                      ) : isCancelled ? (
+                        <div className="text-danger small text-center py-1">Cancelled — detail view disabled</div>
+                      ) : (
+                        <div className="text-center py-1">
+                          <span className="voucher-ticket__code-pill">Code: {voucher.code}</span>
+                        </div>
+                      )}
+                    </footer>
+                  </article>
+                </div>
               );
             })}
-          </Row>
+          </div>
 
           <ApiPagination
             pagination={pagination}

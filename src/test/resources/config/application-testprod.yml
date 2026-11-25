@@ -1,16 +1,9 @@
 # ===================================================================
-# Spring Boot configuration.
-#
-# This configuration is used for unit/integration tests with testcontainers database containers.
-#
-# To activate this configuration launch integration tests with the 'testcontainers' profile
-#
-# More information on database containers: https://www.testcontainers.org/modules/databases/
+# Test configuration for the "testprod" profile (Testcontainers).
 # ===================================================================
 
 spring:
   datasource:
-    type: com.zaxxer.hikari.HikariDataSource
     hikari:
       poolName: Hikari
       auto-commit: false
@@ -20,12 +13,8 @@ spring:
     hibernate:
       ddl-auto: create-drop
     properties:
-      hibernate.id.new_generator_mappings: true
       hibernate.connection.provider_disables_autocommit: true
       hibernate.cache.use_second_level_cache: false
-      hibernate.cache.use_query_cache: false
-      hibernate.generate_statistics: false
-      hibernate.hbm2ddl.auto: create-drop
       hibernate.type.preferred_instant_jdbc_type: TIMESTAMP
       hibernate.jdbc.time_zone: UTC
       hibernate.timezone.default_storage: NORMALIZE

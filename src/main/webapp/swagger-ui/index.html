@@ -42,22 +42,11 @@
         };
       }
 
-      async function fetchUrls(serverBaseUri, axiosConfig, baseUrl) {
-        let urls;
-
-        if (!urls || urls.length === 0) {
-          try {
-            const response = await axios.get('/management/jhiopenapigroups', axiosConfig);
-            if (Array.isArray(response.data)) {
-              urls = response.data.map(({ group, description }) => ({ name: description, url: `${serverBaseUri}${baseUrl}/${group}` }));
-            }
-          } catch (error) {
-            console.error('Failed to fetch default API docs', error);
-          }
-        }
-        console.log(`Swagger urls`, urls);
-
-        return urls?.length ? urls : [{ name: 'default', url: `${serverBaseUri}${baseUrl}` }];
+      async function fetchUrls(serverBaseUri, _axiosConfig, baseUrl) {
+        return [
+          { name: 'Loyalty System API (default)', url: `${serverBaseUri}${baseUrl}/default` },
+          { name: 'Loyalty System API (management)', url: `${serverBaseUri}${baseUrl}/management` },
+        ];
       }
 
       function sortUrls(urls) {

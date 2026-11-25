@@ -1,5 +1,5 @@
 # ===================================================================
-# Common Spring Boot & JHipster configuration
+# Common Spring Boot configuration
 # Profile-specific overrides live in application-dev.yml / application-prod.yml.
 # ===================================================================
 
@@ -15,9 +15,8 @@ management:
           - flyway
           - health
           - info
-          - jhimetrics
-          - jhiopenapigroups
           - loggers
+          - metrics
           - prometheus
           - threaddump
   endpoint:
@@ -29,8 +28,6 @@ management:
       group:
         readiness:
           include: readinessState,db
-    jhimetrics:
-      access: read-only
   info:
     git:
       mode: full
@@ -105,8 +102,8 @@ springdoc:
 info:
   display-ribbon-on-profiles: 'dev'
 
-jhipster:
-  clientApp:
+application:
+  client-app:
     name: 'loyaltySystemApp'
   mail:
     from: loyaltySystem@localhost

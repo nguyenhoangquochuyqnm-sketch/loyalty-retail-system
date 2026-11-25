@@ -3,6 +3,8 @@ package vn.edu.uit.loyalty.web.rest.errors;
 import static org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation;
 
 import jakarta.validation.ConstraintViolationException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -32,8 +34,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-import tech.jhipster.config.JHipsterConstants;
-import tech.jhipster.web.util.HeaderUtil;
+import vn.edu.uit.loyalty.config.Constants;
 import vn.edu.uit.loyalty.security.UserNotActivatedException;
 
 /**
@@ -56,8 +57,8 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(ExceptionTranslator.class);
 
-    @Value("${jhipster.clientApp.name:loyaltySystem}")
-    private String applicationName;
+    @Value("${application.client-app.name:loyaltySystemApp}")
+    private String applicationName = "loyaltySystemApp";
 
     private final Environment env;
 
@@ -258,7 +259,7 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
      */
     private String getProductionSafeMessage(Throwable ex) {
         Collection<String> activeProfiles = List.of(env.getActiveProfiles());
-        if (activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_PRODUCTION)) {
+        if (activeProfiles.contains(Constants.SPRING_PROFILE_PRODUCTION)) {
             if (ex instanceof HttpMessageConversionException) return "Unable to convert http message";
             if (ex instanceof DataAccessException) return "Failure during data access";
             if (ex.getMessage() != null && containsPackageName(ex.getMessage())) return "Unexpected runtime exception";
@@ -339,20 +340,20 @@ public class ExceptionTranslator extends ResponseEntityExceptionHandler {
     // ──────────────────────────────────────────────────────────────
 
     /**
-     * Build special alert headers for {@link BadRequestAlertException} (JHipster
-     * frontend toast notifications).
+     * Build special alert headers for {@link BadRequestAlertException} (frontend toast notifications).
      */
     @Nullable
     private HttpHeaders buildHeaders(Throwable err) {
-        return err instanceof BadRequestAlertException badRequestAlertException
-            ? HeaderUtil.createFailureAlert(
-                  applicationName,
-                  true,
-                  badRequestAlertException.getEntityName(),
-                  badRequestAlertException.getErrorKey(),
-                  badRequestAlertException.getMessage()
-              )
-            : null;
+        if (err instanceof BadRequestAlertException badRequestAlertException) {
+            HttpHeaders headers = new HttpHeaders();
+            headers.add("X-" + applicationName + "-error", "error." + badRequestAlertException.getErrorKey());
+            headers.add(
+                "X-" + applicationName + "-params",
+                URLEncoder.encode(badRequestAlertException.getEntityName(), StandardCharsets.UTF_8)
+            );
+            return headers;
+        }
+        return null;
     }
 
     // private String extractURI(NativeWebRequest request) {

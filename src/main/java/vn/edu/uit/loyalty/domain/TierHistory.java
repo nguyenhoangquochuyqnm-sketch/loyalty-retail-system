@@ -58,8 +58,6 @@ public class TierHistory implements Serializable {
     @NotNull
     private MembershipTier toTier;
 
-    // jhipster-needle-entity-add-field - JHipster will add fields here
-
     public TierHistory id(Long id) {
         this.setId(id);
         return this;
@@ -94,8 +92,6 @@ public class TierHistory implements Serializable {
         this.setToTier(membershipTier);
         return this;
     }
-
-    // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
 
     @Override
     public boolean equals(Object o) {

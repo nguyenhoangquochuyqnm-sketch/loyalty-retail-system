@@ -23,7 +23,6 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
-import tech.jhipster.config.JHipsterProperties;
 import tools.jackson.databind.json.JsonMapper;
 import vn.edu.uit.loyalty.security.*;
 import vn.edu.uit.loyalty.web.filter.SpaWebFilter;
@@ -32,14 +31,18 @@ import vn.edu.uit.loyalty.web.filter.SpaWebFilter;
 @EnableMethodSecurity(securedEnabled = true)
 public class SecurityConfiguration {
 
-    private final JHipsterProperties jHipsterProperties;
+    private final ApplicationProperties applicationProperties;
 
     private final AccountStatusChecker accountStatusChecker;
 
     private final JsonMapper jsonMapper;
 
-    public SecurityConfiguration(JHipsterProperties jHipsterProperties, AccountStatusChecker accountStatusChecker, JsonMapper jsonMapper) {
-        this.jHipsterProperties = jHipsterProperties;
+    public SecurityConfiguration(
+        ApplicationProperties applicationProperties,
+        AccountStatusChecker accountStatusChecker,
+        JsonMapper jsonMapper
+    ) {
+        this.applicationProperties = applicationProperties;
         this.accountStatusChecker = accountStatusChecker;
         this.jsonMapper = jsonMapper;
     }
@@ -81,7 +84,7 @@ public class SecurityConfiguration {
             .addFilterAfter(new AccountStatusFilter(accountStatusChecker, jsonMapper), BearerTokenAuthenticationFilter.class)
             .headers(headers ->
                 headers
-                    .contentSecurityPolicy(csp -> csp.policyDirectives(jHipsterProperties.getSecurity().getContentSecurityPolicy()))
+                    .contentSecurityPolicy(csp -> csp.policyDirectives(applicationProperties.getSecurity().getContentSecurityPolicy()))
                     .frameOptions(FrameOptionsConfig::sameOrigin)
                     .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                     .permissionsPolicyHeader(permissions ->
@@ -123,7 +126,6 @@ public class SecurityConfiguration {
                         .permitAll()
                         .requestMatchers("/api/admin/**").hasAuthority(AuthoritiesConstants.ADMIN)
                         .requestMatchers("/v3/api-docs/**").permitAll()
-                        .requestMatchers("/management/jhiopenapigroups").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .requestMatchers("/management/health").permitAll()
                         .requestMatchers("/management/health/**").permitAll()

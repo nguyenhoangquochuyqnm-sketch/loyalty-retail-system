@@ -37,10 +37,7 @@ public class JwtUtil {
 
     public record AccessTokenClaims(Long userId, String jti, Instant expiresAt) {}
 
-    public JwtUtil(
-        JwtEncoder jwtEncoder,
-        @Value("${jhipster.security.authentication.jwt.token-validity-in-seconds:0}") long tokenValidityInSeconds
-    ) {
+    public JwtUtil(JwtEncoder jwtEncoder, @Value("${application.security.jwt.token-validity-in-seconds:0}") long tokenValidityInSeconds) {
         this.jwtEncoder = jwtEncoder;
         this.tokenValidityInSeconds = tokenValidityInSeconds;
     }

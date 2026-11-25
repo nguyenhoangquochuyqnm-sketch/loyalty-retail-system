@@ -10,8 +10,8 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgresql:5432/loyaltySystem
       - SPRING_DATASOURCE_USERNAME=loyaltySystem
       - SPRING_DATASOURCE_PASSWORD=
-      - JHIPSTER_CACHE_REDIS_SERVER=redis://redis:6379
-      - JHIPSTER_CACHE_REDIS_CLUSTER=false
+      - APPLICATION_CACHE_REDIS_SERVER=redis://redis:6379
+      - APPLICATION_CACHE_REDIS_CLUSTER=false
     ports:
       - 127.0.0.1:8080:8080
     healthcheck:

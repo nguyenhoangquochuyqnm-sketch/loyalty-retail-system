@@ -16,7 +16,6 @@ import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCusto
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import tech.jhipster.config.JHipsterProperties;
 
 @Configuration
 @EnableCaching
@@ -24,22 +23,21 @@ public class CacheConfiguration {
 
     @Bean
     @SuppressWarnings("deprecation")
-    public javax.cache.configuration.Configuration<Object, Object> jcacheConfiguration(JHipsterProperties jHipsterProperties) {
+    public javax.cache.configuration.Configuration<Object, Object> jcacheConfiguration(ApplicationProperties applicationProperties) {
         MutableConfiguration<Object, Object> jcacheConfig = new MutableConfiguration<>();
 
-        URI redisUri = URI.create(jHipsterProperties.getCache().getRedis().getServer()[0]);
+        var redis = applicationProperties.getCache().getRedis();
+        URI redisUri = URI.create(redis.getServer()[0]);
 
         Config config = new Config();
-        // Fix Hibernate lazy initialization
-        // https://github.com/jhipster/generator-jhipster/issues/22889
         config.setCodec(new org.redisson.codec.SerializationCodec());
-        if (jHipsterProperties.getCache().getRedis().isCluster()) {
+        if (redis.isCluster()) {
             ClusterServersConfig clusterServersConfig = config
                 .useClusterServers()
-                .setMasterConnectionPoolSize(jHipsterProperties.getCache().getRedis().getConnectionPoolSize())
-                .setMasterConnectionMinimumIdleSize(jHipsterProperties.getCache().getRedis().getConnectionMinimumIdleSize())
-                .setSubscriptionConnectionPoolSize(jHipsterProperties.getCache().getRedis().getSubscriptionConnectionPoolSize())
-                .addNodeAddress(jHipsterProperties.getCache().getRedis().getServer());
+                .setMasterConnectionPoolSize(redis.getConnectionPoolSize())
+                .setMasterConnectionMinimumIdleSize(redis.getConnectionMinimumIdleSize())
+                .setSubscriptionConnectionPoolSize(redis.getSubscriptionConnectionPoolSize())
+                .addNodeAddress(redis.getServer());
 
             if (redisUri.getUserInfo() != null) {
                 clusterServersConfig.setPassword(redisUri.getUserInfo().substring(redisUri.getUserInfo().indexOf(':') + 1));
@@ -47,19 +45,17 @@ public class CacheConfiguration {
         } else {
             SingleServerConfig singleServerConfig = config
                 .useSingleServer()
-                .setConnectionPoolSize(jHipsterProperties.getCache().getRedis().getConnectionPoolSize())
-                .setConnectionMinimumIdleSize(jHipsterProperties.getCache().getRedis().getConnectionMinimumIdleSize())
-                .setSubscriptionConnectionPoolSize(jHipsterProperties.getCache().getRedis().getSubscriptionConnectionPoolSize())
-                .setAddress(jHipsterProperties.getCache().getRedis().getServer()[0]);
+                .setConnectionPoolSize(redis.getConnectionPoolSize())
+                .setConnectionMinimumIdleSize(redis.getConnectionMinimumIdleSize())
+                .setSubscriptionConnectionPoolSize(redis.getSubscriptionConnectionPoolSize())
+                .setAddress(redis.getServer()[0]);
 
             if (redisUri.getUserInfo() != null) {
                 singleServerConfig.setPassword(redisUri.getUserInfo().substring(redisUri.getUserInfo().indexOf(':') + 1));
             }
         }
         jcacheConfig.setStatisticsEnabled(true);
-        jcacheConfig.setExpiryPolicyFactory(
-            CreatedExpiryPolicy.factoryOf(new Duration(TimeUnit.SECONDS, jHipsterProperties.getCache().getRedis().getExpiration()))
-        );
+        jcacheConfig.setExpiryPolicyFactory(CreatedExpiryPolicy.factoryOf(new Duration(TimeUnit.SECONDS, redis.getExpiration())));
         return RedissonConfiguration.fromInstance(Redisson.create(config), jcacheConfig);
     }
 
@@ -92,7 +88,6 @@ public class CacheConfiguration {
             createCache(cm, vn.edu.uit.loyalty.domain.AuditLog.class.getName(), jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.SystemConfig.class.getName(), jcacheConfiguration);
             createCache(cm, vn.edu.uit.loyalty.domain.IdempotencyKey.class.getName(), jcacheConfiguration);
-            // jhipster-needle-redis-add-entry
         };
     }
 

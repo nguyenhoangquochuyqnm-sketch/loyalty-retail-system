@@ -6,7 +6,6 @@
 logging:
   level:
     ROOT: INFO
-    tech.jhipster: INFO
     vn.edu.uit.loyalty: INFO
 
 management:
@@ -33,7 +32,7 @@ server:
     mime-types: text/html,text/xml,text/plain,text/css,application/javascript,application/json,image/svg+xml
     min-response-size: 1024
 
-jhipster:
+application:
   cache:
     redis:
       expiration: 3600
@@ -41,6 +40,5 @@ jhipster:
       # server: redis://localhost:6379,redis://localhost:16379,redis://localhost:26379
       # cluster: true
   security:
-    authentication:
-      jwt:
-        token-validity-in-seconds: 86400
+    jwt:
+      token-validity-in-seconds: 86400

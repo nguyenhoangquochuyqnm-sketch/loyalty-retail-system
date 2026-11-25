@@ -33,16 +33,15 @@ server:
   port: 10344
   address: localhost
 
-jhipster:
-  clientApp:
+application:
+  client-app:
     name: 'loyaltySystemApp'
   mail:
     from: loyaltySystem@localhost.com
   security:
-    authentication:
-      jwt:
-        base64-secret: ZjliZDA2MDM0ZWU2ODE4NzNiNWFjZjg1YzdkYjQzNGU3ZTUxMjdlZjY1Yzc0ZTdjYzBmNzNmYTQ2ZDY2NjNiNTBhN2FjZGVmZWM1NjMxNjIwYzJiMTJmZGNkOTkxNGExMjgyZDQxODE2ODNlZmY1Zjk3MWViYzY2MTVkMWUwNmQ=
-        token-validity-in-seconds: 86400
+    jwt:
+      base64-secret: ZjliZDA2MDM0ZWU2ODE4NzNiNWFjZjg1YzdkYjQzNGU3ZTUxMjdlZjY1Yzc0ZTdjYzBmNzNmYTQ2ZDY2NjNiNTBhN2FjZGVmZWM1NjMxNjIwYzJiMTJmZGNkOTkxNGExMjgyZDQxODE2ODNlZmY1Zjk3MWViYzY2MTVkMWUwNmQ=
+      token-validity-in-seconds: 86400
 
 management:
   health:

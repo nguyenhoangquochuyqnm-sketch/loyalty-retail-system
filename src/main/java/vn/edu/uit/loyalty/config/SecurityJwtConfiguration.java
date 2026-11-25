@@ -26,7 +26,7 @@ public class SecurityJwtConfiguration {
 
     private static final Logger LOG = LoggerFactory.getLogger(SecurityJwtConfiguration.class);
 
-    @Value("${jhipster.security.authentication.jwt.base64-secret}")
+    @Value("${application.security.jwt.base64-secret}")
     private String jwtKey;
 
     @Autowired

@@ -6,7 +6,6 @@
 logging:
   level:
     ROOT: DEBUG
-    tech.jhipster: DEBUG
     org.hibernate.SQL: DEBUG
     vn.edu.uit.loyalty: DEBUG
 
@@ -33,7 +32,7 @@ server:
   port: 8080
   forward-headers-strategy: native
 
-jhipster:
+application:
   cache:
     redis:
       expiration: 3600
@@ -45,10 +44,9 @@ jhipster:
     allowed-origin-patterns: 'https://*.githubpreview.dev'
     allowed-methods: '*'
     allowed-headers: '*'
-    exposed-headers: 'Authorization,Link,X-Total-Count,X-${jhipster.clientApp.name}-alert,X-${jhipster.clientApp.name}-error,X-${jhipster.clientApp.name}-params'
+    exposed-headers: 'Authorization,Link,X-Total-Count,X-${application.client-app.name}-alert,X-${application.client-app.name}-error,X-${application.client-app.name}-params'
     allow-credentials: true
     max-age: 1800
   security:
-    authentication:
-      jwt:
-        token-validity-in-seconds: 86400
+    jwt:
+      token-validity-in-seconds: 86400

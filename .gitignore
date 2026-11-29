@@ -153,3 +153,10 @@ coverage/
 .nyc_output/
 node_modules
 *.tsbuildinfo
+
+######################
+# Environment files
+######################
+.env
+.env.*
+!.env.*.example

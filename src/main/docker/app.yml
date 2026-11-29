@@ -1,24 +1,30 @@
-# This configuration is intended for development purpose, it's **your** responsibility to harden it for production
+# Local full-stack Docker Compose using the production container image.
+# For testing with real secrets, copy .env.prod.example to .env.prod and run:
+#   docker compose --env-file .env.prod -f src/main/docker/app.yml up --wait
 name: loyaltysystem
 services:
   app:
     image: loyaltysystem
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
     environment:
-      - _JAVA_OPTIONS=-Xmx512m -Xms256m
-      - SPRING_PROFILES_ACTIVE=prod,api-docs,secret-samples
-      - MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED=true
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgresql:5432/loyaltySystem
-      - SPRING_DATASOURCE_USERNAME=loyaltySystem
-      - SPRING_DATASOURCE_PASSWORD=
-      - APPLICATION_CACHE_REDIS_SERVER=redis://redis:6379
-      - APPLICATION_CACHE_REDIS_CLUSTER=false
+      - JAVA_OPTS=${JAVA_OPTS:--Xmx512m -Xms256m -XX:+ExitOnOutOfMemoryError}
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-prod}
+      - MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED=${MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED:-false}
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgresql:5432/loyaltySystem}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME:-loyaltySystem}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-}
+      - APPLICATION_CACHE_REDIS_SERVER=${APPLICATION_CACHE_REDIS_SERVER:-redis://redis:6379}
+      - APPLICATION_CACHE_REDIS_CLUSTER=${APPLICATION_CACHE_REDIS_CLUSTER:-false}
+      - APPLICATION_SECURITY_JWT_BASE64_SECRET=${APPLICATION_SECURITY_JWT_BASE64_SECRET:?Set APPLICATION_SECURITY_JWT_BASE64_SECRET or pass --env-file .env.prod}
     ports:
       - 127.0.0.1:8080:8080
     healthcheck:
       test:
         - CMD-SHELL
         - "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET
-          /management/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3;
+          /management/health/liveness HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3;
           grep -q \"\\\"status\\\":\\\"UP\\\"\" <&3'"
       interval: 5s
       timeout: 5s

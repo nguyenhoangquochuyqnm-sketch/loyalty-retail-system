@@ -96,7 +96,7 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(authz ->
                 // prettier-ignore
                 authz
-                        .requestMatchers("/index.html", "/*.js", "/*.txt", "/*.json", "/*.map", "/*.css").permitAll()
+                        .requestMatchers("/index.html", "/404.html", "/*.js", "/*.txt", "/*.json", "/*.map", "/*.css").permitAll()
                         .requestMatchers("/*.ico", "/*.png", "/*.svg", "/*.webapp").permitAll()
                         .requestMatchers("/assets/**").permitAll()
                         .requestMatchers("/swagger-ui/**").permitAll()
@@ -130,7 +130,6 @@ public class SecurityConfiguration {
                         .requestMatchers("/management/health").permitAll()
                         .requestMatchers("/management/health/**").permitAll()
                         .requestMatchers("/management/info").permitAll()
-                        .requestMatchers("/management/prometheus").permitAll()
                         .requestMatchers("/management/**").hasAuthority(AuthoritiesConstants.ADMIN)
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

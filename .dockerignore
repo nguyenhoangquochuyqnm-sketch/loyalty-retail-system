@@ -1,0 +1,15 @@
+.git
+.github
+.husky
+.vscode
+.idea
+target
+node_modules
+.npm
+coverage
+cypress
+doc
+*.md
+*.log
+.env
+.env.*

@@ -7,6 +7,7 @@ import javax.cache.expiry.CreatedExpiryPolicy;
 import javax.cache.expiry.Duration;
 import org.hibernate.cache.jcache.ConfigSettings;
 import org.redisson.Redisson;
+import org.redisson.config.BaseConfig;
 import org.redisson.config.ClusterServersConfig;
 import org.redisson.config.Config;
 import org.redisson.config.SingleServerConfig;
@@ -39,9 +40,7 @@ public class CacheConfiguration {
                 .setSubscriptionConnectionPoolSize(redis.getSubscriptionConnectionPoolSize())
                 .addNodeAddress(redis.getServer());
 
-            if (redisUri.getUserInfo() != null) {
-                clusterServersConfig.setPassword(redisUri.getUserInfo().substring(redisUri.getUserInfo().indexOf(':') + 1));
-            }
+            applyCommonConfig(clusterServersConfig, redis, redisUri);
         } else {
             SingleServerConfig singleServerConfig = config
                 .useSingleServer()
@@ -50,13 +49,32 @@ public class CacheConfiguration {
                 .setSubscriptionConnectionPoolSize(redis.getSubscriptionConnectionPoolSize())
                 .setAddress(redis.getServer()[0]);
 
-            if (redisUri.getUserInfo() != null) {
-                singleServerConfig.setPassword(redisUri.getUserInfo().substring(redisUri.getUserInfo().indexOf(':') + 1));
-            }
+            applyCommonConfig(singleServerConfig, redis, redisUri);
         }
         jcacheConfig.setStatisticsEnabled(true);
         jcacheConfig.setExpiryPolicyFactory(CreatedExpiryPolicy.factoryOf(new Duration(TimeUnit.SECONDS, redis.getExpiration())));
         return RedissonConfiguration.fromInstance(Redisson.create(config), jcacheConfig);
+    }
+
+    private void applyCommonConfig(BaseConfig<?> baseConfig, ApplicationProperties.Cache.Redis redis, URI redisUri) {
+        baseConfig
+            .setTimeout(redis.getTimeout())
+            .setConnectTimeout(redis.getConnectTimeout())
+            .setRetryAttempts(redis.getRetryAttempts())
+            .setKeepAlive(redis.isKeepAlive());
+
+        String userInfo = redisUri.getUserInfo();
+        if (userInfo == null || userInfo.isEmpty()) {
+            return;
+        }
+        int colonIndex = userInfo.indexOf(':');
+        if (colonIndex > 0) {
+            baseConfig.setUsername(userInfo.substring(0, colonIndex));
+        }
+        String password = colonIndex >= 0 ? userInfo.substring(colonIndex + 1) : userInfo;
+        if (!password.isEmpty()) {
+            baseConfig.setPassword(password);
+        }
     }
 
     @Bean

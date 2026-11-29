@@ -72,6 +72,10 @@ public class ApplicationProperties {
             private int connectionPoolSize = 64;
             private int connectionMinimumIdleSize = 24;
             private int subscriptionConnectionPoolSize = 50;
+            private int timeout = 10000;
+            private int connectTimeout = 10000;
+            private int retryAttempts = 3;
+            private boolean keepAlive = true;
         }
     }
 

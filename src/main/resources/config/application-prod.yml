@@ -15,17 +15,34 @@ management:
         enabled: false
 
 spring:
+  docker:
+    compose:
+      enabled: false
   datasource:
-    url: jdbc:postgresql://localhost:5432/loyaltySystem
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/loyaltySystem}
     hikari:
       poolName: Hikari
       auto-commit: false
+      maximum-pool-size: ${SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE:5}
+      minimum-idle: ${SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE:0}
+      idle-timeout: ${SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT:120000}
+      max-lifetime: ${SPRING_DATASOURCE_HIKARI_MAX_LIFETIME:300000}
+      connection-timeout: ${SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT:20000}
   mail:
-    host: localhost
-    port: 25
+    host: ${SPRING_MAIL_HOST:smtp.gmail.com}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:true}
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: native
   shutdown: graceful
   compression:
     enabled: true
@@ -33,12 +50,16 @@ server:
     min-response-size: 1024
 
 application:
+  mail:
+    from: ${APPLICATION_MAIL_FROM:loyaltySystem@localhost}
   cache:
     redis:
-      expiration: 3600
-      server: redis://localhost:6379
-      # server: redis://localhost:6379,redis://localhost:16379,redis://localhost:26379
-      # cluster: true
+      expiration: ${APPLICATION_CACHE_REDIS_EXPIRATION:3600}
+      server: ${APPLICATION_CACHE_REDIS_SERVER:redis://localhost:6379}
+      cluster: ${APPLICATION_CACHE_REDIS_CLUSTER:false}
+      connection-pool-size: ${APPLICATION_CACHE_REDIS_CONNECTION_POOL_SIZE:8}
+      connection-minimum-idle-size: ${APPLICATION_CACHE_REDIS_CONNECTION_MINIMUM_IDLE_SIZE:1}
+      subscription-connection-pool-size: ${APPLICATION_CACHE_REDIS_SUBSCRIPTION_CONNECTION_POOL_SIZE:4}
   security:
     jwt:
-      token-validity-in-seconds: 86400
+      token-validity-in-seconds: ${APPLICATION_SECURITY_JWT_TOKEN_VALIDITY_IN_SECONDS:86400}
